@@ -55,5 +55,12 @@
 	"home_empty_body": "Events appear here as soon as a business publishes them.",
 	"home_error_title": "The events did not load",
 	"home_error_body": "The box office is not answering right now. Try again in a moment.",
-	"home_retry": "Try again"
+	"home_retry": "Try again",
+	"event_prices": "Tickets",
+	"event_seated": "Seated",
+	"event_standing": "Standing",
+	"event_places": "{count} places",
+	"event_limit_per_order": "Up to {count} tickets per order.",
+	"event_limit_per_account": "One purchase per account.",
+	"event_share_description": "{date} · {venue}, {city} · {from}"
 }

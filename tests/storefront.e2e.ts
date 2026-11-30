@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { REAL } from './accounts.js';
+import { REAL, registerBuyer } from './accounts.js';
 
 // Storefront v1 (SPEC-storefront.md). Against the mock the sample events are known; against
 // ticketmesh only their shape is.
@@ -50,6 +50,70 @@ test.describe('S1: the home page lists what is on sale', () => {
 			await expect(
 				page.getByRole('region', { name: 'On sale' }).getByRole('article').first()
 			).toBeVisible();
+		});
+	});
+});
+
+test.describe('S2: the event page opens from a shared link', () => {
+	// Against ticketmesh the slug comes from the first card on the home page.
+	async function anEvent(page: import('@playwright/test').Page) {
+		if (!REAL) return '/events/sample-band-live';
+		await page.goto('/');
+		return (await page
+			.getByRole('region', { name: 'On sale' })
+			.getByRole('link')
+			.first()
+			.getAttribute('href'))!;
+	}
+
+	test('the show leads: date, name, venue, then tickets and the limit', async ({ page }) => {
+		const path = await anEvent(page);
+		await page.goto(path);
+		const h1 = page.getByRole('heading', { level: 1 });
+		await expect(h1).toBeVisible();
+		// The LCP element never waits for Anton.
+		expect(await h1.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Geist/);
+		await expect(
+			page.getByRole('region', { name: 'Tickets' }).getByRole('listitem').first()
+		).toBeVisible();
+		if (!REAL) {
+			await expect(h1).toHaveText('Sample band live (sample data)');
+			await expect(page.getByText('Sample theatre · Cuenca')).toBeVisible();
+			await expect(page.getByText('Up to 6 tickets per order.')).toBeVisible();
+			const pista = page.getByRole('listitem').filter({ hasText: 'Pista' });
+			await expect(pista).toContainText('Standing · 120 places');
+			await expect(pista).toContainText('$15');
+		}
+	});
+
+	test('a shared link gets a preview and a cacheable page', async ({ page, request }) => {
+		const path = await anEvent(page);
+		const response = await request.get(path);
+		expect(response.headers()['cache-control']).toContain('s-maxage=60');
+		const html = await response.text();
+		expect(html).toMatch(/<meta property="og:title" content="[^"]+"/);
+		expect(html).toMatch(/<meta property="og:description" content="[^"]+ · [^"]+"/);
+		expect(html).toContain('<link rel="canonical"');
+	});
+
+	test('a signed-in visit is never cached for others', async ({ page }) => {
+		const path = await anEvent(page);
+		await registerBuyer(page);
+		const response = await page.goto(path);
+		expect(response?.headers()['cache-control']).toBe('private, no-store');
+	});
+
+	test('an unknown slug is the designed 404', async ({ page }) => {
+		const response = await page.goto('/events/nothing-here');
+		expect(response?.status()).toBe(404);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not on the bill');
+	});
+
+	test.describe('without JavaScript', () => {
+		test.use({ javaScriptEnabled: false });
+		test('the page is complete in the server HTML', async ({ page }) => {
+			await page.goto(REAL ? '/' : '/events/sample-band-live');
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		});
 	});
 });

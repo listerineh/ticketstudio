@@ -55,5 +55,12 @@
 	"home_empty_body": "Los eventos aparecen aquí en cuanto un negocio los publica.",
 	"home_error_title": "No se cargaron los eventos",
 	"home_error_body": "La boletería no responde ahora. Intenta de nuevo en un momento.",
-	"home_retry": "Intentar de nuevo"
+	"home_retry": "Intentar de nuevo",
+	"event_prices": "Entradas",
+	"event_seated": "Con asiento",
+	"event_standing": "De pie",
+	"event_places": "{count} lugares",
+	"event_limit_per_order": "Hasta {count} entradas por compra.",
+	"event_limit_per_account": "Una compra por cuenta.",
+	"event_share_description": "{date} · {venue}, {city} · {from}"
 }
