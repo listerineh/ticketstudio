@@ -2,10 +2,11 @@
 
 **Powered by [ticketmesh](https://github.com/listerineh/ticketmesh).** [Leer en español](README.es.md)
 
-TicketStudio is the web product on top of ticketmesh, a flash-sale ticketing backend. It has two areas in one SvelteKit app:
+TicketStudio is the web product on top of ticketmesh, a ticketing backend that never sells a seat twice, for small and medium events. Its goal is to be the fastest way to create an event and to buy a ticket. One SvelteKit app has three areas:
 
-- **Box office:** buyers find an event, pick seats on a live map, hold them with a countdown, pay, and watch the outcome arrive in real time.
-- **Studio:** organizers create events and seat maps, publish them, and follow their sales.
+- **Box office:** buyers find events near them, pick seats or standing tickets, hold them with a countdown, pay, and watch the outcome arrive in real time.
+- **Studio:** businesses create events and venue layouts from blocks (seated sections and standing zones), publish, share them, hand out referral links, and follow their sales.
+- **Admin:** operators create business accounts, control events (back to draft, cancel with refunds) and see revenue and reports.
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
@@ -61,14 +62,17 @@ The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves
 
 ## Roadmap
 
-| Phase | Module          | What it delivers                                                                                   | Status         |
-| ----- | --------------- | -------------------------------------------------------------------------------------------------- | -------------- |
-| 1     | `design-system` | Tokens, light and dark themes, accessible components on Bits UI, Storybook                         | 🚧 in progress |
-| 1     | `platform`      | App shell, BFF session (register, log in, log out), typed gateway client, guards, security headers | 🚧 in progress |
-| 2     | `storefront`    | Events, seat map, holds with a countdown, checkout, live order status, my orders                   | 🗓 planned      |
-| 3     | `studio`        | Event and seat-map editor, publish flow; sales and occupancy once ticketmesh serves them           | 🗓 planned      |
+Each frontend phase lands with the ticketmesh phase it needs, and the whole system runs locally while both grow ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-Backend work that the frontend depends on is tracked in the ticketmesh plan: buyer and organizer reads, the organizer role, seat push, a real payment gateway (phase 11), reporting (phase 12) and analytics (phase 13).
+| Phase | What it delivers                                                                                       | ticketmesh phase               | Status         |
+| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | -------------- |
+| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | 🚧 in progress |
+| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | 🗓 planned      |
+| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🗓 planned      |
+| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned      |
+| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned      |
+| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned      |
+| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned      |
 
 ## Documentation
 

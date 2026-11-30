@@ -2,10 +2,11 @@
 
 **Powered by [ticketmesh](https://github.com/listerineh/ticketmesh).** [Read in English](README.md)
 
-TicketStudio es el producto web sobre ticketmesh, un backend de venta de entradas para preventas masivas. Tiene dos áreas en una sola app de SvelteKit:
+TicketStudio es el producto web sobre ticketmesh, un backend de venta de entradas que nunca vende un asiento dos veces, para eventos pequeños y medianos. Su meta es ser la forma más rápida de crear un evento y de comprar una entrada. Una sola app de SvelteKit tiene tres áreas:
 
-- **Boletería:** el comprador encuentra un evento, elige asientos en un mapa en vivo, los reserva con una cuenta regresiva, paga y ve llegar el resultado en tiempo real.
-- **Estudio:** el organizador crea eventos y mapas de asientos, los publica y sigue sus ventas.
+- **Boletería:** el comprador encuentra eventos cerca, elige asientos o entradas de pie, los reserva con una cuenta regresiva, paga y ve llegar el resultado en tiempo real.
+- **Estudio:** el negocio crea eventos y distribuciones de venue con bloques (secciones con asientos y zonas de pie), publica, comparte, reparte links de referidos y sigue sus ventas.
+- **Admin:** los operadores crean cuentas de negocio, controlan eventos (volver a borrador, cancelar con reembolsos) y ven ingresos y reportes.
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
@@ -61,20 +62,17 @@ La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo
 
 ## Roadmap
 
-| Fase | Módulo          | Qué entrega                                                                                                     | Estado        |
-| ---- | --------------- | --------------------------------------------------------------------------------------------------------------- | ------------- |
-| 1    | `design-system` | Tokens, temas claro y oscuro, componentes accesibles sobre Bits UI, Storybook                                   | 🚧 en curso   |
-| 1    | `platform`      | Shell de la app, sesión BFF (registro, login, logout), cliente tipado del gateway, guards, headers de seguridad | 🚧 en curso   |
-| 2    | `storefront`    | Eventos, mapa de asientos, reservas con cuenta regresiva, checkout, estado de la orden en vivo, mis órdenes     | 🗓 planificada |
-| 3    | `studio`        | Editor de eventos y mapas de asientos, publicación; ventas y ocupación cuando ticketmesh las sirva              | 🗓 planificada |
+Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y todo el sistema corre en local mientras ambos crecen ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-El trabajo de backend del que depende el frontend está en el plan de ticketmesh:
-
-- lecturas para el comprador y el organizador;
-- el rol de organizador;
-- push de asientos;
-- una pasarela de pagos real (fase 11);
-- reportería (fase 12) y analítica (fase 13).
+| Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado        |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- |
+| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | 🚧 en curso   |
+| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | 🗓 planificada |
+| F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🗓 planificada |
+| F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada |
+| F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada |
+| F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada |
+| F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada |
 
 ## Documentación
 

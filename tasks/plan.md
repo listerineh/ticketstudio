@@ -84,7 +84,19 @@ When it is done, a person can open the app, switch language and theme, register,
 
 ### Checkpoint B
 
-- [ ] Storybook builds; every story passes axe; the components look right in light, dark, en and es. **Review the visual direction with you before building pages on it.**
+- [x] Storybook builds; every story passes axe; the components look right in light, dark, en and es. **Review the visual direction with you before building pages on it.** (Approved by the owner on 2026-11-30.)
+
+### Phase B2: brand mark
+
+- [ ] **Task 5b: logo mark, favicon and social preview.**
+  - A mark of its own in the chicha poster world, designed with the impeccable flow (directions on the decision page, the owner chooses), drawn as SVG: a symbol, the wordmark lockup, and one-colour versions for black and paper.
+  - Shipped as the favicon (SVG plus PNG fallbacks), the Apple touch icon, the web manifest icons, and a default Open Graph image for pages without their own.
+  - Acceptance:
+    - the symbol stays legible at 16 px and works on black, on paper and on every band ink;
+    - the wordmark lockup includes "Powered by ticketmesh" without crowding;
+    - every icon file is referenced from `app.html` or the manifest and loads without errors.
+  - Verify: Storybook page for the mark at every size; the favicon in a real browser tab in both themes; Lighthouse finds the manifest icons.
+  - Files: `static/` (icons, manifest, OG image), `src/app.html`, `src/lib/brand/*`. Size: M.
 
 ### Phase C: platform
 
@@ -123,7 +135,7 @@ When it is done, a person can open the app, switch language and theme, register,
   - Verify: Playwright against the mock (register → logged in; wrong password; logout); a cookie-attribute assertion.
   - Files: `src/routes/auth/{login,register,logout}/*`, `src/lib/server/session.ts`, `src/hooks.server.ts`. Size: M.
 - [ ] **Task 9: guards and security headers.**
-  - `studio/*` requires the organizer role, buyer-only pages require a buyer, and anonymous users are redirected.
+  - Guards per role: `studio/*` requires a business member, `admin/*` an admin, buyer-only pages a buyer, and anonymous users are redirected. Until ticketmesh B11 adds the business and admin roles, the seeded organizer stands in for a business.
   - An expired or rejected token ends the session and redirects (spec gap 6).
   - CSP with nonces, `frame-ancestors 'none'`, Referrer-Policy and Permissions-Policy.
   - Acceptance:
