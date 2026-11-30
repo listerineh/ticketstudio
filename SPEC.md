@@ -4,31 +4,46 @@
 
 ## Objective
 
-TicketStudio is the web product on top of [ticketmesh](https://github.com/listerineh/ticketmesh), the flash-sale ticketing backend. It has two areas in one app:
+TicketStudio is the web product on top of [ticketmesh](https://github.com/listerineh/ticketmesh), a ticketing backend built so that a seat is never sold twice. It serves small and medium events (bars, theatres, fairs, small concerts) in three areas of one app:
 
-- **Studio (console):** organizers create events and seat maps, publish them, and follow their sales.
-- **Box office (storefront):** buyers find an event, pick seats on a live map, hold them, pay, and see the outcome arrive in real time.
+- **Box office (storefront):** buyers discover events near them, pick seats or standing tickets, hold them, pay, and see the outcome arrive in real time.
+- **Studio (business console):** businesses create events and venue layouts with a block editor, publish, share on social media, hand out referral links with discounts, and follow their sales.
+- **Admin:** platform operators create business accounts, control events (unpublish to draft, cancel by regulation with refunds), and see revenue, reports and problems.
 
-It is a portfolio and learning project. Like the backend, it is built in phases, explained as it is built, and only measured numbers are claimed.
+**The differentiator is speed.** TicketStudio must be the fastest and most efficient way to create an event and to buy a ticket: no bottlenecks and no slow screens, with every page held to a budget measured in CI ([Performance](#performance)).
 
-**What success looks like:**
+It is a portfolio and learning project. Like the backend, it is built in phases, explained as it is built, and only measured numbers are claimed. Product truth lives in [PRODUCT.md](PRODUCT.md); the visual direction in `.impeccable/surfaces/`.
 
-- **Design:** UI and UX on par with the best product consoles, in English and Spanish.
-- **Seat picker:** stays fluid during a flash sale. It handles 409 conflicts, hold countdowns and payment outcomes without the buyer ever wondering what happened.
-- **Cost:** $0 to run (free tiers), like the backend.
+### Business rules (confirmed)
 
-### User stories (first release)
+| #   | Rule                                                                                                                                                                                                                                                                                          | Where it lives                                                      |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| R1  | A venue layout is built from blocks: **seated sections** (rows × seats, numbering, aisles, removed seats) and **standing zones** (a capacity). Each block has a price. One event can mix both.                                                                                                | ticketmesh catalog (layout) and inventory (seats and zone counters) |
+| R2  | Each event sets a **maximum of tickets per order**, or **one per person**: one purchase per buyer account with a verified email.                                                                                                                                                              | ticketmesh orders (enforced), Studio (configured)                   |
+| R3  | **Three roles:** buyer, business, admin. Admins create business accounts; a business can have members.                                                                                                                                                                                        | ticketmesh auth                                                     |
+| R4  | A **block editor** for layouts: add, edit, reorder blocks with a live preview; no free-hand drawing.                                                                                                                                                                                          | Studio                                                              |
+| R5  | **Nearby events:** the buyer picks a city (suggested from an approximate location) and may share their location to sort by distance. Venues are placed with a pin on a map (OpenStreetMap).                                                                                                   | ticketmesh catalog (geo index), Box office                          |
+| R6  | **Referral links** with a code per promoter or channel, optionally carrying a **discount**: a fixed amount or a percentage, with no cap, so 100% makes a free ticket. A discount never takes a price below zero, and a free order skips payment. The business sees visits and sales per link. | ticketmesh promotions and orders (price), Studio                    |
+| R7  | **Event lifecycle:** draft → published → (ended); an admin can **unpublish to draft** (sales stop) or **cancel with a reason** (paid orders are refunded, buyers notified).                                                                                                                   | ticketmesh catalog, orders, payments, notifier; Admin               |
+| R8  | Every event has a **public, shareable page** with social previews (Open Graph).                                                                                                                                                                                                               | Box office (SSR + edge cache)                                       |
+| R9  | **A venue library:** a venue and its layout are saved once and reused by later events, so a business that already built bar X's layout picks it instead of drawing it again. An event takes a copy of the layout, so editing one event never changes another.                                 | ticketmesh catalog (venues), Studio                                 |
 
-| As a…     | I want to…                                                                    | So that…                                                           |
-| --------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| buyer     | browse published events and see seats available right now                     | I know what I can still get                                        |
-| buyer     | select seats on a map and hold them with a visible countdown                  | I don't lose them while I pay                                      |
-| buyer     | see clearly when someone else took my seat (409) and pick another in one step | a conflict costs me seconds, not the sale                          |
-| buyer     | pay and watch the order go from processing to paid or cancelled live          | I never refresh to know if I have a ticket                         |
-| buyer     | see my orders and notifications                                               | I can find my tickets later                                        |
-| organizer | create an event with a seat-map layout (sections, rows, seats, prices)        | I can sell any venue                                               |
-| organizer | publish an event and see its seats materialise                                | I know it is on sale                                               |
-| organizer | see sales and occupancy per event                                             | I know how a sale is going (**needs backend reporting, phase 12**) |
+### User stories
+
+| As a…    | I want to…                                                                                   | So that…                                  |
+| -------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| buyer    | see events in my city, sorted by distance when I share my location                           | I find something to do tonight            |
+| buyer    | open an event from a shared link and see it instantly                                        | the link I was sent is worth tapping      |
+| buyer    | pick seats on a map or a quantity in a standing zone, and hold them with a visible countdown | I don't lose them while I pay             |
+| buyer    | recover from a taken seat in one step                                                        | a conflict costs me seconds, not the sale |
+| buyer    | pay and watch the order settle live, and find my tickets later                               | I never refresh to know if I'm in         |
+| business | create an event and its layout from blocks in a few minutes                                  | selling is not a project                  |
+| business | set price per block and the purchase limit (max per order, or one per person)                | the sale follows my rules                 |
+| business | publish, share to social media and create referral links with a discount                     | I can promote it and see what works       |
+| business | see sales, occupancy and referral results per event                                          | I know how the sale is going              |
+| admin    | create a business account                                                                    | businesses can start selling              |
+| admin    | unpublish an event to draft, or cancel it with a reason and refunds                          | the platform stays within the rules       |
+| admin    | see revenue, reports and problems (failed payments, dead letters)                            | I can run the platform                    |
 
 ## Tech stack
 
@@ -58,18 +73,61 @@ It is a portfolio and learning project. Like the backend, it is built in phases,
 
 ## Capability map
 
-| Module id       | Responsibility                                                                                                                                                         | Depends on      |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `design-system` | Tokens (color, type, spacing, radius, motion), light and dark themes, accessible components on Bits UI, Storybook, reduced motion                                      | —               |
-| `platform`      | App shell and routing, BFF auth (login, register, logout, session refresh), typed gateway client, error, loading and empty states, i18n, telemetry hooks               | `design-system` |
-| `storefront`    | Event discovery, event page, seat map and selection, holds with countdown, checkout with `paymentToken`, live order status over WebSocket, my orders and notifications | `platform`      |
-| `studio`        | Event and seat-map editor, publish flow, event list; sales and occupancy once the backend exposes them                                                                 | `platform`      |
-
-Build order: `design-system` → `platform` → `storefront` → `studio`.
-
-The storefront comes before the studio because the flash-sale experience is the heart of the product, and the backend already seeds an event to buy from. The studio's editor is its own large piece (a seat-map editor), and its sales view waits for the reporting phase in the backend.
+| Module id       | Responsibility                                                                                                                                              | Depends on      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `design-system` | Tokens (the chicha poster world), light and dark themes, accessible components on Bits UI, Storybook                                                        | —               |
+| `platform`      | App shell and routing, BFF session (register, log in, log out, roles), typed gateway client, guards per role, security headers, performance instrumentation | `design-system` |
+| `storefront`    | Box office: discovery (city, near me), public event page, seat map and standing zones, holds with countdown, checkout, live order status, my orders         | `platform`      |
+| `studio`        | Business console: event wizard, venue block editor, prices and purchase limits, publish, share, referral links with discounts, sales and occupancy          | `platform`      |
+| `admin`         | Admin console: business accounts, event controls (unpublish, cancel with refunds), revenue, reports, problems                                               | `platform`      |
 
 Each module gets its own spec (`SPEC-<module>.md`) when its turn comes. The map is the index.
+
+## Build order: frontend and backend together
+
+Everything runs locally end to end: ticketmesh in Compose (`make up`) and TicketStudio against its gateway. So each frontend phase lands together with the backend phase it needs, and both are tested at once (TicketStudio's `test:e2e:stack` drives the real stack).
+
+| Frontend phase                            | Delivers                                                                     | Backend phase it needs (ticketmesh `docs/plan.md`)                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| **F1** `design-system` + `platform` (now) | Tokens, components, shell, session, guards                                   | Existing auth; refresh tokens arrive in B11                                   |
+| **F2** `storefront` v1                    | Event page, seats and standing zones, hold, checkout, live status, my orders | **B12** venues and mixed inventory, purchase limits, buyer order list         |
+| **F3** `studio` v1                        | Event wizard, block editor, prices, limits, publish                          | **B11** accounts and roles (business accounts) · **B12** layout blocks        |
+| **F4** discovery and sharing              | City and near-me lists, public pages with social previews, share             | **B14** discovery and public pages (geo index, list endpoints, cache headers) |
+| **F5** referrals                          | Referral links with discounts, results per link                              | **B15** referrals and discounts                                               |
+| **F6** `admin`                            | Business accounts, unpublish and cancel, revenue and reports                 | **B13** event lifecycle and admin controls · **B16** reporting                |
+| **F7** real payments                      | Hosted payment step in checkout                                              | **B17** real payment gateway                                                  |
+
+The order follows value and dependencies: a buyer can buy (F2) before a business can create (F3) because ticketmesh already seeds an event; F3 needs roles first. Later phases can be reordered if the product asks for it.
+
+## Performance
+
+Speed is the differentiator (PRODUCT.md), so performance is a requirement with numbers, checked in CI, not a polish pass.
+
+### Budgets
+
+| Surface                                       | Metric                                                               | Budget                                           | Measured by                   |
+| --------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------- |
+| Every page                                    | CLS                                                                  | ≤ 0.05                                           | Lighthouse CI                 |
+| Public event page (opened from a shared link) | LCP, mid-range phone on 4G                                           | ≤ 1.2 s                                          | Lighthouse CI, mobile profile |
+| Public event page                             | JavaScript shipped                                                   | ≤ 60 KB gzip (framework baseline today: 22.8 KB) | build manifest script in CI   |
+| Discovery list                                | LCP                                                                  | ≤ 1.5 s                                          | Lighthouse CI                 |
+| Seat map                                      | INP when tapping a seat                                              | ≤ 100 ms, with a 2,000-seat layout               | Playwright + web-vitals       |
+| Hold                                          | tap → hold confirmed on screen, local stack, 4G profile              | p95 ≤ 400 ms                                     | e2e timing                    |
+| Checkout                                      | tap pay → outcome on screen                                          | backend saga time + ≤ 300 ms                     | e2e timing                    |
+| Studio                                        | a first-time business creates and publishes an event with two blocks | ≤ 3 minutes, scripted walkthrough                | e2e timing                    |
+| Studio, Admin                                 | INP of any interaction                                               | ≤ 200 ms                                         | Playwright + web-vitals       |
+
+Backend budgets (availability, holds, publish, list queries) live in ticketmesh's k6 suite and its `verified-facts.md`.
+
+### How the speed is built in
+
+- **Server-rendered first paint, no client fetch before it.** Load functions return what the first viewport needs; anything else is streamed as a promise.
+- **Public pages are cached at the edge.** The event page and discovery lists are the same for everyone, so they carry `s-maxage` plus `stale-while-revalidate`. Live availability is a separate tiny JSON request, so the cached page never goes stale on seats.
+- **Small pages.** No UI framework runtime beyond Svelte; icons imported one by one; the seat map is plain SVG (one element per seat), enough for small and medium venues without virtualization.
+- **Instant navigation.** Preload on intent (hover or touch start), and prefetch the seat map when the event page is idle.
+- **Optimistic holds.** A tapped seat shows as held at once, the server confirms, and a 409 rolls it back with an explanation.
+- **Fonts without layout shift.** Anton and Geist are subset and self-hosted, the display face is preloaded, and the fallback is metric-matched.
+- **One live connection per page at most** (the notifier WebSocket).
 
 ## Backend contract (ticketmesh today)
 
@@ -81,14 +139,18 @@ Through the gateway only:
 - **orders:** `POST /v1/orders`, `GET /v1/orders/{id}`;
 - **notifier:** `POST /v1/notifications/ws-ticket`, `GET /v1/notifications/ws`, `GET /v1/notifications`.
 
-**Gaps the frontend will need** (they become backend work, not frontend workarounds):
+**Gaps the frontend will need** (they become backend work, not frontend workarounds), each owned by a backend phase:
 
-1. **Lists for the buyer:** `GET /v1/orders` (my orders); `GET /v1/inventory/holds?mine` (resume a hold after a reload).
-2. **Organizer reads:** sales, revenue and occupancy per event, and orders per event. These are phase 12 (reporting) in the backend plan.
-3. **Organizer accounts:** today the only organizer is seeded. There is no way to grant the role.
-4. **Live seat availability:** the seat map polls `GET …/seats` (a few seconds apart) until the backend pushes seat changes. Push is a candidate for the notifier.
-5. **Payments:** the client sends a simulated `paymentToken`. A real gateway (phase 11) changes checkout to a hosted payment step.
-6. **Sessions:** auth issues only 15-minute access tokens, with no refresh token. Until it does, the BFF ends the session when the token expires and sends the user back to log in, returning them where they were.
+1. **Buyer lists:** `GET /v1/orders` (my orders) and my current hold, to resume after a reload. → **B12**
+2. **Standing zones and purchase limits:** zone counters in inventory, max per order and one per account in orders. → **B12**
+3. **Live seat availability:** until inventory publishes seat changes to the notifier, the seat map polls a small availability endpoint a few seconds apart. → **B12**
+4. **Roles and business accounts:** today the only organizer is seeded; there is no way to grant a role, and no business entity. → **B11**
+5. **Sessions:** auth issues only 15-minute access tokens, with no refresh token. Until it does, the BFF ends the session when the token expires and returns the user where they were after logging in. → **B11**
+6. **Event lifecycle:** unpublish to draft and cancel with refunds. → **B13**
+7. **Discovery:** list by city, by distance, and public event data with cache headers. → **B14**
+8. **Referrals and discounts.** → **B15**
+9. **Business and admin reads:** sales, revenue, occupancy, referral results, platform revenue. → **B16**
+10. **Payments:** the client sends a simulated `paymentToken`; a real gateway changes checkout to a hosted payment step. → **B17**
 
 ## Commands
 
@@ -169,21 +231,20 @@ The skills `impeccable`, `apple-design` and `frontend-ui-engineering` apply.
 - **Time is visible.** A hold shows its countdown. Payment shows each step. Conflicts explain themselves and offer the next move.
 - **Calm under pressure.** Motion is physical and interruptible and respects `prefers-reduced-motion`. No neon gradients, glassmorphism or generic centered cards.
 - **Accessibility:** WCAG 2.2 AA, checked with axe in CI.
-- **Performance budget, measured in CI:**
-  - storefront LCP < 2.0 s on a mid-range phone over 4G, CLS < 0.05, INP < 200 ms;
-  - JavaScript under 120 KB gzipped on the event page.
+- **The chicha poster world** (`.impeccable/surfaces/`) owns the storefront; Studio and Admin keep its tokens and components but let the task lead: denser, quieter, built for work.
+- **Speed is part of the design:** see [Performance](#performance). A design that breaks a budget is not finished.
 
 ## Testing strategy
 
-| Level         | What                                                                                        | Where                                      |
-| ------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Unit          | Pure logic: seat selection rules, countdown, error mapping, schema parsing                  | `src/**/*.test.ts` (Vitest, node)          |
-| Component     | Each design-system component and its states, keyboard and ARIA                              | Vitest browser mode, next to the component |
-| E2E (mocked)  | Every user story against a mocked gateway (MSW), including 409, 401, 503 and a slow network | `tests/` (Playwright), every PR            |
-| E2E (real)    | Buy a seat end to end against ticketmesh in Compose                                         | `tests/stack/`, nightly or manual          |
-| Accessibility | axe on every page and story                                                                 | Playwright + Storybook test runner         |
-| Visual        | Screenshot diffs of key screens in light, dark, en and es                                   | Playwright                                 |
-| Performance   | Lighthouse CI on the storefront                                                             | CI                                         |
+| Level         | What                                                                                                                                               | Where                                                  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Unit          | Pure logic: seat selection rules, countdown, error mapping, schema parsing                                                                         | `src/**/*.test.ts` (Vitest, node)                      |
+| Component     | Each design-system component and its states, keyboard and ARIA                                                                                     | Vitest browser mode, next to the component             |
+| E2E (mocked)  | Every user story against a mocked gateway (MSW), including 409, 401, 503 and a slow network                                                        | `tests/` (Playwright), every PR                        |
+| E2E (real)    | Buy a seat end to end against ticketmesh in Compose                                                                                                | `tests/stack/`, nightly or manual                      |
+| Accessibility | axe on every page and story                                                                                                                        | Playwright + Storybook test runner                     |
+| Visual        | Screenshot diffs of key screens in light, dark, en and es                                                                                          | Playwright                                             |
+| Performance   | Lighthouse CI on public pages (LCP, CLS); a JS-size check on the build manifest; web-vitals (INP) and timings (hold, checkout, publish) inside e2e | CI, against the budgets in [Performance](#performance) |
 
 ## Boundaries
 
@@ -204,18 +265,24 @@ The skills `impeccable`, `apple-design` and `frontend-ui-engineering` apply.
   - commit secrets;
   - skip or delete a failing test to get green.
 
-## Success criteria (first release: `design-system` + `platform` + `storefront`)
+## Success criteria
 
-- A buyer can register, browse, hold seats, pay with each simulated token (`tok_ok`, `tok_declined`, `tok_flaky`) and see the final state live, against the real ticketmesh stack.
-- A 409 on a hold is recovered in one interaction, covered by an e2e test.
-- Accessibility: axe reports 0 violations; the seat map is fully operable by keyboard and screen reader.
-- The performance budget above holds in CI.
-- English and Spanish are complete.
-- CI is green: check, lint, unit, component, mocked e2e, accessibility, visual.
+Per frontend phase (see [Build order](#build-order-frontend-and-backend-together)); each phase is done when:
+
+- its user stories pass e2e against the mocked gateway in CI **and** against the real ticketmesh stack locally;
+- its pages meet the [performance budgets](#budgets) in CI;
+- axe reports 0 violations, and every visible string exists in English and Spanish;
+- `docs/verified-facts.md` records what was measured.
+
+For F2 in particular: a buyer can register, browse, hold seats or a standing quantity, pay with each simulated token and see the final state live; a 409 on a hold is recovered in one interaction.
+
+## Decisions on the former open questions
+
+1. **Domain:** Vercel's free domain for now; `ticketstudio.online` (or similar) once the owner buys it.
+2. **Logo:** TicketStudio gets its own mark (favicon, app icon, social previews): a task of its own before the shell (phase 1).
+3. **Sample venues:** no real venues in fixtures; sample data is synthetic and labelled. Real venues enter through the venue library (R9) as businesses create them.
+4. **Discounts:** configurable as a fixed amount or a percentage, no cap; 100% gives a free ticket. Validation keeps every price at zero or above, and a free order completes without the payment step (R6).
 
 ## Open questions
 
-1. **Brand:** "TicketStudio · Powered by ticketmesh". Do we want a logo mark and an accent colour of its own, or should it echo your portfolio's Lumen look?
-2. **Domain and hosting:** Vercel's free domain (`ticketstudio.vercel.app`) or a subdomain of yours?
-3. **Live seats:** start with polling (simple) and ask the backend for push later, or add push to the notifier first?
-4. **Mock data:** a fixture venue for the mocked e2e and Storybook. Any real venue you want it to resemble (for example a theatre in Quito)?
+- None blocking phase 1.
