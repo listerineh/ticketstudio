@@ -5,6 +5,10 @@
  */
 import { http, HttpResponse } from 'msw';
 import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
+import { availabilityFor, largeEvent, mixedEvent } from './venues.js';
+
+/** Every event the mock knows, layout v1 and v2. */
+const events = [sample.event, mixedEvent, largeEvent];
 
 export const GATEWAY = 'http://gateway.mock';
 
@@ -67,14 +71,23 @@ export const handlers = [
 		);
 	}),
 
-	http.get(`${GATEWAY}/v1/events`, () =>
-		HttpResponse.json({ items: [sample.event], nextCursor: null })
-	),
-	http.get(`${GATEWAY}/v1/events/:id`, ({ params }) =>
-		params.id === sample.event.id
-			? HttpResponse.json(sample.event)
-			: errorResponse(404, 'not_found', `event ${params.id} not found`)
-	),
+	http.get(`${GATEWAY}/v1/events`, ({ request }) => {
+		const status = new URL(request.url).searchParams.get('status');
+		const items = events.filter((e) => !status || e.status === status);
+		return HttpResponse.json({ items, nextCursor: null });
+	}),
+	http.get(`${GATEWAY}/v1/events/slug/:slug`, ({ params }) => {
+		const event = events.find((e) => e.slug === params.slug);
+		return event
+			? HttpResponse.json(event)
+			: errorResponse(404, 'not_found', `event ${params.slug} not found`);
+	}),
+	http.get(`${GATEWAY}/v1/events/:id`, ({ params }) => {
+		const event = events.find((e) => e.id === params.id);
+		return event
+			? HttpResponse.json(event)
+			: errorResponse(404, 'not_found', `event ${params.id} not found`);
+	}),
 	http.post(
 		`${GATEWAY}/v1/events`,
 		({ request }) =>
@@ -86,6 +99,12 @@ export const handlers = [
 	),
 
 	http.get(`${GATEWAY}/v1/inventory/events/:id/seats`, () => HttpResponse.json(sample.seats)),
+	http.get(`${GATEWAY}/v1/inventory/events/:id/availability`, ({ params }) => {
+		const event = events.find((e) => e.id === params.id && e.status === 'published');
+		return event
+			? HttpResponse.json(availabilityFor(event))
+			: errorResponse(404, 'not_found', `no inventory for event ${params.id}`);
+	}),
 	http.post(
 		`${GATEWAY}/v1/inventory/holds`,
 		({ request }) => signedIn(request) ?? HttpResponse.json(sample.hold, { status: 201 })

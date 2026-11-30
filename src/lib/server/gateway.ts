@@ -9,6 +9,7 @@
 import type { z } from 'zod';
 import {
 	AccessToken,
+	Availability,
 	CatalogEvent,
 	type Credentials,
 	ErrorEnvelope,
@@ -180,6 +181,8 @@ export function createGateway(options: GatewayOptions) {
 			const qs = params.size ? `?${params}` : '';
 			return call({ method: 'GET', path: `/v1/events${qs}`, schema: EventPage });
 		},
+		getEventBySlug: (slug: string) =>
+			call({ method: 'GET', path: `/v1/events/slug/${seg(slug)}`, schema: CatalogEvent }),
 		getEvent: (id: string) =>
 			call({ method: 'GET', path: `/v1/events/${seg(id)}`, schema: CatalogEvent }),
 		createEvent: (token: string, body: EventInput) =>
@@ -193,6 +196,12 @@ export function createGateway(options: GatewayOptions) {
 				method: 'GET',
 				path: `/v1/inventory/events/${seg(eventId)}/seats`,
 				schema: SeatSummary
+			}),
+		availability: (eventId: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/inventory/events/${seg(eventId)}/availability`,
+				schema: Availability
 			}),
 		placeHold: (token: string, body: HoldInput, idempotencyKey: string) =>
 			call({

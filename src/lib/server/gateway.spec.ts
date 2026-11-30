@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { GATEWAY, errorResponse } from '../../mocks/handlers.js';
 import { EVENT_ID, HOLD_ID, sample } from '../../mocks/fixtures.js';
 import { mockGateway } from '../../mocks/node.js';
+import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
 import { ContractError, createGateway } from './gateway.js';
 
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
@@ -199,5 +200,45 @@ describe('gateway client: a response that breaks the contract', () => {
 			})
 		);
 		expect(onContractError.mock.calls[0][0].issues[0].path).toBe('capacity');
+	});
+});
+
+describe('gateway client: storefront contract (C1, C2, C7)', () => {
+	it('reads an event by slug, with layout v2 blocks and limits', async () => {
+		const result = await gateway().getEventBySlug('sample-band-live');
+		expect(result.ok && result.value.id).toBe(MIXED_EVENT_ID);
+		expect(
+			result.ok &&
+				'blocks' in result.value.seatMap &&
+				result.value.seatMap.blocks.map((b) => b.kind)
+		).toEqual(['seated', 'seated', 'standing']);
+		expect(result.ok && result.value.limits).toEqual({ maxPerOrder: 6 });
+	});
+
+	it('still reads layout v1 events, the ones ticketmesh seeds today', async () => {
+		const result = await gateway().getEvent(EVENT_ID);
+		expect(result.ok && 'sections' in result.value.seatMap).toBe(true);
+		expect(result.ok && result.value.limits).toBeUndefined();
+	});
+
+	it('an unknown slug is not_found', async () => {
+		const result = await gateway().getEventBySlug('nothing-here');
+		expect(!result.ok && result.error.kind).toBe('not_found');
+	});
+
+	it('reads availability whose version moves on every change', async () => {
+		const gw = gateway();
+		const first = await gw.availability(MIXED_EVENT_ID);
+		const second = await gw.availability(MIXED_EVENT_ID);
+		expect(first.ok && second.ok).toBe(true);
+		if (!first.ok || !second.ok) return;
+		expect(second.value.version).toBeGreaterThan(first.value.version);
+		expect(Object.values(first.value.seats)).toContain('sold');
+		expect(first.value.zones.pista.available).toBeGreaterThan(0);
+	});
+
+	it('serves a 2,000-seat event for the map budget', async () => {
+		const result = await gateway().availability(LARGE_EVENT_ID);
+		expect(result.ok && Object.keys(result.value.seats)).toHaveLength(2000);
 	});
 });

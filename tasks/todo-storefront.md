@@ -4,7 +4,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 
 ## Slice (a): see the show and its seats
 
-- [ ] a1. Contract for C1, C2, C7: schemas, client, mock, tests (TicketStudio)
+- [x] a1. Contract for C1, C2, C7: schemas, client, mock, tests (TicketStudio)
 - [ ] a2. Layout v2 and event by slug in catalog, event published v2 (ticketmesh)
 - [ ] a3. Per-seat availability in inventory, v2 consumer (ticketmesh)
 - [ ] a4. Home page lists what is on sale (S1)

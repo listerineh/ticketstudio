@@ -49,6 +49,7 @@ export type AccessToken = z.infer<typeof AccessToken>;
 
 // ── catalog: /v1/events ───────────────────────────────────────────────────────────────────
 
+// Layout v1 (today's seeded events): sections of rows × seats.
 export const Row = z.object({ label: z.string().min(1).max(8), seats: z.number().int().min(1) });
 export const Section = z.object({
 	id: z.string().regex(/^[a-z0-9-]{1,32}$/),
@@ -56,7 +57,46 @@ export const Section = z.object({
 	priceCents: cents,
 	rows: z.array(Row).min(1)
 });
-export const SeatMap = z.object({ sections: z.array(Section).min(1) });
+export const SeatMapV1 = z.object({ sections: z.array(Section).min(1) });
+
+// Layout v2 (B12, contract C1): blocks, seated or standing, in one venue.
+const blockId = z.string().regex(/^[a-z0-9-]{1,32}$/);
+const seatNumber = z.number().int().min(1);
+export const SeatedRow = Row.extend({
+	/** An aisle after these seat numbers (an aisle after seat 6 splits 1–6 from 7–…). */
+	gaps: z.array(seatNumber).optional(),
+	/** Seats that do not exist (a pillar, a sound desk). Numbering does not change. */
+	removed: z.array(seatNumber).optional()
+});
+export const SeatedBlock = z.object({
+	kind: z.literal('seated'),
+	id: blockId,
+	name: z.string().min(1),
+	priceCents: cents,
+	rows: z.array(SeatedRow).min(1)
+});
+export const StandingBlock = z.object({
+	kind: z.literal('standing'),
+	id: blockId,
+	name: z.string().min(1),
+	priceCents: cents,
+	capacity: z.number().int().min(1)
+});
+export const Block = z.discriminatedUnion('kind', [SeatedBlock, StandingBlock]);
+export type Block = z.infer<typeof Block>;
+export type SeatedBlock = z.infer<typeof SeatedBlock>;
+export type StandingBlock = z.infer<typeof StandingBlock>;
+export const SeatMapV2 = z.object({ blocks: z.array(Block).min(1) });
+
+export const SeatMap = z.union([SeatMapV2, SeatMapV1]);
+export type SeatMap = z.infer<typeof SeatMap>;
+
+/** Purchase limit per event (R2): a maximum per order, or one purchase per buyer account. */
+export const Limits = z.union([
+	z.object({ maxPerOrder: z.number().int().min(1).max(50) }),
+	z.object({ onePerAccount: z.literal(true) })
+]);
+export type Limits = z.infer<typeof Limits>;
 
 export const EventStatus = z.enum(['draft', 'published', 'cancelled']);
 export type EventStatus = z.infer<typeof EventStatus>;
@@ -73,7 +113,8 @@ export const EventInput = z.object({
 	}),
 	startsAt: timestamp,
 	currency,
-	seatMap: SeatMap
+	seatMap: SeatMap,
+	limits: Limits.optional()
 });
 export type EventInput = z.infer<typeof EventInput>;
 
@@ -110,6 +151,17 @@ export const SeatSummary = z.object({
 	sections: z.array(z.object({ section: z.string(), ...Counts }))
 });
 export type SeatSummary = z.infer<typeof SeatSummary>;
+
+/** Live seat and zone state (contract C2). `version` changes on every hold, release or sale. */
+export const SeatState = z.enum(['available', 'held', 'sold']);
+export type SeatState = z.infer<typeof SeatState>;
+export const Availability = z.object({
+	eventId: uuid,
+	version: z.number().int().min(0),
+	seats: z.record(seatId, SeatState),
+	zones: z.record(blockId, z.object({ available: z.number().int().min(0) }))
+});
+export type Availability = z.infer<typeof Availability>;
 
 export const HoldInput = z.object({ eventId: uuid, seatIds: z.array(seatId).min(1).max(10) });
 export type HoldInput = z.infer<typeof HoldInput>;
