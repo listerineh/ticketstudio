@@ -64,8 +64,8 @@ test('wrong credentials get one message, whichever half was wrong', async ({ pag
 });
 
 test('logging in returns to the page that asked, in its language', async ({ page }) => {
+	// The studio is guarded: the visitor lands on the login page, which remembers the way back.
 	await page.goto('/es/studio');
-	await page.getByRole('banner').getByRole('link', { name: 'Entrar' }).click();
 	await expect(page).toHaveURL(/\/es\/auth\/login\?next=%2Fes%2Fstudio$/);
 	await page.getByLabel(/^Correo/).fill(ORGANIZER.email);
 	await page.getByLabel(/^Contraseña/).fill(ORGANIZER.password);

@@ -3,7 +3,7 @@
  * never read, and expires with the token. The claims are decoded here for the UI only (who is
  * signed in, which areas to show); the sidecars still verify every request's signature.
  */
-import type { Cookies } from '@sveltejs/kit';
+import { type Cookies, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { Role } from '#lib/api/schemas.js';
 
@@ -61,6 +61,23 @@ export function startSession(
 
 export function endSession(cookies: Cookies) {
 	cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, secure: true, sameSite: 'lax' });
+}
+
+/**
+ * The way back in: the login page, then this page. `loginPath` is the localized login path;
+ * `here` the current path and query, which must stay on this site.
+ */
+export function loginRedirect(loginPath: string, here: string): string {
+	return `${loginPath}?next=${encodeURIComponent(here)}`;
+}
+
+/**
+ * For a load or action whose gateway call came back `unauthorized` (token revoked, signing key
+ * rotated, clock skew): the session is over, so forget it and send the visitor to log in.
+ */
+export function sessionRejected(cookies: Cookies, loginPath: string, here: string): never {
+	endSession(cookies);
+	redirect(303, loginRedirect(loginPath, here));
 }
 
 /** Areas a role opens. Until ticketmesh B11, the seeded organizer stands in for a business. */

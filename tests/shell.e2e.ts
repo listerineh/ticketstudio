@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('the header language switch keeps the current page', async ({ page }) => {
-	await page.goto('/studio?from=test');
+	await page.goto('/auth/register?from=test');
 	await page.getByRole('banner').getByRole('link', { name: 'Español' }).click();
-	await expect(page).toHaveURL(/\/es\/studio\?from=test$/);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estudio');
+	await expect(page).toHaveURL(/\/es\/auth\/register\?from=test$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crea tu cuenta');
 });
 
 test('an unknown page is a designed 404, in the visitor language, with no internals', async ({
@@ -31,7 +31,7 @@ test('the skip link is the first stop and lands on the page content', async ({ p
 
 test('the theme switch applies at once and is remembered', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
-	await page.goto('/studio');
+	await page.goto('/auth/login');
 	await page.getByRole('button', { name: 'Dark' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	await expect(page.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
@@ -47,9 +47,9 @@ test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
 	test('the theme switch posts and comes back to the same page', async ({ page }) => {
-		await page.goto('/es/studio');
+		await page.goto('/es/auth/login');
 		await page.getByRole('button', { name: 'Oscuro' }).click();
-		await expect(page).toHaveURL(/\/es\/studio$/);
+		await expect(page).toHaveURL(/\/es\/auth\/login$/);
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	});
 });
@@ -68,7 +68,7 @@ test('the theme endpoint never sends the visitor off the site', async ({ request
 for (const width of [320, 1440]) {
 	test(`the layout holds at ${width} px`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 });
-		for (const path of ['/', '/es/studio', '/missing']) {
+		for (const path of ['/', '/es/auth/register', '/missing']) {
 			await page.goto(path);
 			const overflow = await page.evaluate(
 				() => document.documentElement.scrollWidth - document.documentElement.clientWidth

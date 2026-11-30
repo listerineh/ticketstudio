@@ -87,3 +87,21 @@ describe('canUseStudio', () => {
 		expect(canUseStudio(['admin'])).toBe(true);
 	});
 });
+
+describe('when the gateway rejects the token', () => {
+	it('ends the session and sends the visitor to log in, back to this page', async () => {
+		const { sessionRejected } = await import('./session.js');
+		const cookies = fakeCookies();
+		let thrown: unknown;
+		try {
+			sessionRejected(cookies, '/es/auth/login', '/es/studio?tab=sales');
+		} catch (e) {
+			thrown = e;
+		}
+		expect(cookies.delete).toHaveBeenCalledWith(SESSION_COOKIE, expect.anything());
+		expect(thrown).toMatchObject({
+			status: 303,
+			location: '/es/auth/login?next=%2Fes%2Fstudio%3Ftab%3Dsales'
+		});
+	});
+});

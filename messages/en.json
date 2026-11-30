@@ -44,5 +44,8 @@
 	"auth_error_password": "Use 12 to 128 characters.",
 	"auth_error_taken": "That email already has an account. Log in with it instead.",
 	"auth_error_unavailable": "We can't reach the box office right now. Try again in a moment.",
-	"auth_error_rate_limited": "Too many attempts. Wait a minute and try again."
+	"auth_error_rate_limited": "Too many attempts. Wait a minute and try again.",
+	"error_403_title": "Backstage only",
+	"error_403_message": "The studio is for businesses. Your account can buy tickets; an admin can open a business account for you.",
+	"error_403_studio_note": "Signed in with another account?"
 }

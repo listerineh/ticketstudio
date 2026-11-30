@@ -1,16 +1,23 @@
+import { redirect } from '@sveltejs/kit';
 import { type Handle, type ServerInit, sequence } from '@sveltejs/kit/hooks';
 import { MOCK_GATEWAY } from '$app/env/private';
-import { getTextDirection } from '#lib/paraglide/runtime.js';
+import { deLocalizeHref, getTextDirection, localizeHref } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { THEME_COOKIE, parseTheme, themeAttribute } from '#lib/design/theme.js';
-import { SESSION_COOKIE, decodeSession, endSession } from '#lib/server/session.js';
+import { access } from '#lib/server/guards.js';
+import { SESSION_COOKIE, decodeSession, endSession, loginRedirect } from '#lib/server/session.js';
 
 // MOCK_GATEWAY=1 (Playwright, demos) answers ticketmesh calls with the MSW mock in this
 // process, so the whole app runs without the backend. Never set in production.
+// Dev reloads re-run init; the mock must start once per process.
+const MOCK_STARTED = Symbol.for('ticketstudio.mockGateway');
+
 export const init: ServerInit = async () => {
-	if (MOCK_GATEWAY) {
+	const global = globalThis as { [MOCK_STARTED]?: true };
+	if (MOCK_GATEWAY && !global[MOCK_STARTED]) {
 		const { mockGateway } = await import('./mocks/node.js');
 		mockGateway.listen({ onUnhandledRequest: 'bypass' });
+		global[MOCK_STARTED] = true;
 	}
 };
 
@@ -46,4 +53,44 @@ const handleSession: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-export const handle: Handle = sequence(handleSession, handleTheme, handleParaglide);
+// Guarded areas (guards.ts). Runs inside Paraglide, so the login link is in the page's language.
+// A page view that is forbidden goes on to the area's layout, which renders the designed 403;
+// everything else (form actions, endpoints) is refused here.
+const handleGuard: Handle = ({ event, resolve }) => {
+	const path = deLocalizeHref(event.url.pathname);
+	const decision = access(path, event.locals.session?.roles ?? null);
+	if (decision === 'login') {
+		redirect(
+			303,
+			loginRedirect(localizeHref('/auth/login'), event.url.pathname + event.url.search)
+		);
+	}
+	if (decision === 'forbidden') {
+		const pageView =
+			event.request.method === 'GET' &&
+			(event.isDataRequest || (event.request.headers.get('accept') ?? '').includes('text/html'));
+		if (!pageView) return new Response('Forbidden', { status: 403 });
+	}
+	return resolve(event);
+};
+
+// Headers SvelteKit's CSP (vite.config.ts) does not set.
+const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
+	const response = await resolve(event);
+	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+	response.headers.set('x-content-type-options', 'nosniff');
+	// Location stays possible for "near me" (phase 2), only from this site; the rest is off.
+	response.headers.set(
+		'permissions-policy',
+		'camera=(), microphone=(), payment=(), usb=(), geolocation=(self), interest-cohort=()'
+	);
+	return response;
+};
+
+export const handle: Handle = sequence(
+	handleSecurityHeaders,
+	handleSession,
+	handleTheme,
+	handleParaglide,
+	handleGuard
+);

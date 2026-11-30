@@ -13,5 +13,5 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 - [x] 6. App shell (layout, language and theme switch, 404/error, skip link)
 - [x] 7. Typed gateway client + mocked gateway (Zod, Result, MSW)
 - [x] 8. Session: register, log in, log out (BFF, httpOnly cookie)
-- [ ] 9. Guards and security headers (roles, expiry, CSP)
+- [x] 9. Guards and security headers (roles, expiry, CSP)
 - [ ] Checkpoint C: end-to-end against the mock and ticketmesh; review; then SPEC-storefront.md

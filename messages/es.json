@@ -44,5 +44,8 @@
 	"auth_error_password": "Usa de 12 a 128 caracteres.",
 	"auth_error_taken": "Ese correo ya tiene una cuenta. Entra con él.",
 	"auth_error_unavailable": "No podemos llegar a la boletería ahora. Intenta de nuevo en un momento.",
-	"auth_error_rate_limited": "Demasiados intentos. Espera un minuto e intenta de nuevo."
+	"auth_error_rate_limited": "Demasiados intentos. Espera un minuto e intenta de nuevo.",
+	"error_403_title": "Solo para el backstage",
+	"error_403_message": "El estudio es para negocios. Tu cuenta puede comprar entradas; un administrador puede abrirte una cuenta de negocio.",
+	"error_403_studio_note": "¿Entraste con otra cuenta?"
 }
