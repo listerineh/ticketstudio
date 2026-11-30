@@ -1,9 +1,20 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Availability } from '#lib/api/schemas.js';
-	import { SeatLegend, SeatMap, layoutBlocks } from '#lib/components/seat-map/index.js';
+	import {
+		SeatLegend,
+		SeatMap,
+		VenuePlan,
+		layoutBlocks,
+		parseSeats,
+		pruneTaken,
+		selectionLimit,
+		serializeSeats,
+		toggleSeat
+	} from '#lib/components/seat-map/index.js';
 	import { changedSeats, documentVisibility, poll } from '#lib/components/seat-map/poll.js';
 	import type { SeatState } from '#lib/api/schemas.js';
 	import { eventDate, money } from '#lib/format.js';
@@ -40,6 +51,12 @@
 			for (const [id, state] of changedSeats(seatStates, next.seats)) seatStates.set(id, state);
 			zones = next.zones;
 			loaded = true;
+			// A picked seat someone else took meanwhile leaves the pick, and the buyer is told.
+			const pruned = pruneTaken(picked, seatStates);
+			if (pruned.taken.length) {
+				setPicked(pruned.seats);
+				notice = m.sel_taken({ seats: pruned.taken.map(seatName).join(', ') });
+			}
 		} catch {
 			// The map keeps its last known states; the message says they may be out of date.
 			failed = true;
@@ -52,6 +69,68 @@
 		void refresh();
 		return poll(refresh, { intervalMs: 5000, visibility: documentVisibility() });
 	});
+
+	// The room plan and the open section live in the URL, so links work without JavaScript and
+	// a shared or reloaded URL shows the same thing.
+	const openId = $derived.by(() => {
+		const id = page.url.searchParams.get('section');
+		return layout.some((b) => b.id === id) ? id : null;
+	});
+	const openBlock = $derived(layout.find((b) => b.id === openId) ?? null);
+
+	// The pick lives in `?seats=` too: it survives a reload and the trip through logging in.
+	// Changing it is a shallow URL update: no navigation, no data reload.
+	let picked = $state<string[]>(parseSeats(page.url.searchParams.get('seats')));
+	let notice = $state('');
+	const pickLimit = $derived(selectionLimit(event.limits));
+	const priceOf = $derived(
+		new Map(
+			layout.flatMap((b) =>
+				b.kind === 'seated'
+					? b.rows.flatMap((r) => r.seats.map((s) => [s.id, b.priceCents] as const))
+					: []
+			)
+		)
+	);
+	const total = $derived(picked.reduce((sum, id) => sum + (priceOf.get(id) ?? 0), 0));
+
+	function urlWith(params: Record<string, string | null>) {
+		const url = new URL(page.url.href);
+		for (const [key, value] of Object.entries(params)) {
+			if (value) url.searchParams.set(key, value);
+			else url.searchParams.delete(key);
+		}
+		return url;
+	}
+
+	function setPicked(next: string[]) {
+		picked = next;
+		// Same page, only its query changes: the path is already the resolved, localized one.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		replaceState(urlWith({ seats: serializeSeats(next) || null }), {});
+	}
+
+	function onToggle(id: string) {
+		const result = toggleSeat(picked, id, loaded ? seatStates : null, pickLimit);
+		if (result.refused === 'limit')
+			notice = pickLimit === 1 ? m.sel_limit_one() : m.sel_limit({ count: pickLimit });
+		else if (result.refused === 'unavailable') notice = m.sel_unavailable();
+		else notice = '';
+		if (!result.refused) setPicked(result.seats);
+	}
+
+	/** "Platea B-4": the section's name and the seat's row and number. */
+	function seatName(id: string): string {
+		for (const b of layout) {
+			if (b.kind !== 'seated') continue;
+			for (const row of b.rows)
+				for (const s of row.seats) if (s.id === id) return `${b.name} ${s.row}-${s.number}`;
+		}
+		return id;
+	}
+
+	const sectionHref = (id: string) =>
+		urlWith({ section: id === openId ? null : id }).search + '#section' || '?';
 
 	const limit = $derived(
 		!event.limits
@@ -89,65 +168,101 @@
 		<p class="mt-1 text-sm text-muted">{m.home_sample_notice()}</p>
 	</header>
 
-	<section aria-labelledby="tickets" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
-		<h2 id="tickets" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-			{m.event_prices()}
+	<section aria-labelledby="room" class="mx-auto mt-10 max-w-3xl px-4 sm:px-6">
+		<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
+			{m.plan_title()}
 		</h2>
 		{#if limit}<p class="mt-2 text-muted">{limit}</p>{/if}
-		<ul class="mt-4 divide-y divide-line border-y border-line">
-			{#each event.blocks as block (block.id)}
-				<li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-					<span class="font-semibold">{block.name}</span>
-					<span class="text-sm text-muted">
-						{block.kind === 'standing' ? m.event_standing() : m.event_seated()} ·
-						{m.event_places({ count: block.places })}
-					</span>
-					<span class="numeric ml-auto font-semibold"
-						>{money(block.priceCents, event.currency, locale)}</span
-					>
-				</li>
-			{/each}
-		</ul>
+		<p class="mt-1 text-sm text-muted" aria-live="polite">
+			{failed ? m.map_unavailable() : loaded ? m.plan_hint() : m.map_checking()}
+		</p>
+		<div class="mt-5">
+			<VenuePlan
+				{layout}
+				states={loaded ? seatStates : null}
+				{zones}
+				currency={event.currency}
+				{locale}
+				{openId}
+				hrefFor={sectionHref}
+			/>
+		</div>
 	</section>
 
-	<section aria-labelledby="seats" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
-		<h2 id="seats" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-			{m.map_title()}
-		</h2>
-		<div class="mt-3 flex flex-col gap-2">
-			<SeatLegend />
-			<p class="text-sm text-muted" aria-live="polite">
-				{failed ? m.map_unavailable() : loaded ? m.map_hint() : m.map_checking()}
-			</p>
-		</div>
-		<div class="mt-5 flex flex-col gap-8">
-			{#each layout as block (block.id)}
-				<div>
-					<h3 class="text-lg font-semibold">
-						{block.name}
-						<span class="font-normal text-muted"
-							>· {money(block.priceCents, event.currency, locale)}</span
-						>
-					</h3>
-					{#if block.kind === 'seated'}
-						<div class="mt-3">
-							<SeatMap
-								layout={block}
-								states={loaded ? seatStates : null}
-								currency={event.currency}
-								{locale}
-							/>
-						</div>
-					{:else}
-						{@const zone = zones?.[block.id]}
-						<p class="mt-1 text-muted">
-							{zone
-								? m.map_zone_left({ available: zone.available, capacity: block.capacity })
-								: m.map_zone_capacity({ capacity: block.capacity })}
-						</p>
-					{/if}
+	{#if openBlock}
+		<section
+			id="section"
+			aria-labelledby="section-title"
+			class="mx-auto mt-8 max-w-6xl scroll-mt-4 px-4 sm:px-6"
+		>
+			<h2 id="section-title" class="text-2xl font-bold">
+				{openBlock.name}
+				<span class="font-normal text-muted"
+					>· {money(openBlock.priceCents, event.currency, locale)}</span
+				>
+			</h2>
+			{#if openBlock.kind === 'seated'}
+				<div class="mt-3 flex flex-col gap-2">
+					<SeatLegend />
+					<p class="text-sm text-muted">{m.map_hint()}</p>
 				</div>
-			{/each}
-		</div>
+				<div class="mt-4">
+					<SeatMap
+						layout={openBlock}
+						states={loaded ? seatStates : null}
+						currency={event.currency}
+						{locale}
+						selected={new Set(picked)}
+						ontoggle={onToggle}
+					/>
+				</div>
+			{:else}
+				{@const zone = zones?.[openBlock.id]}
+				<p class="mt-2 text-muted">
+					{zone
+						? m.map_zone_left({ available: zone.available, capacity: openBlock.capacity })
+						: m.map_zone_capacity({ capacity: openBlock.capacity })}
+				</p>
+				<!-- Standing holds arrive with slice (d): shown, disabled and said, never faked. -->
+				<label class="mt-4 flex items-center gap-3">
+					<span class="font-semibold">{m.standing_quantity()}</span>
+					<input
+						type="number"
+						value="1"
+						min="1"
+						disabled
+						class="w-20 border border-line bg-ground px-3 py-2 opacity-50"
+					/>
+				</label>
+				<p class="mt-2 text-sm text-muted">{m.standing_soon()}</p>
+			{/if}
+		</section>
+	{/if}
+
+	<section
+		aria-label={m.sel_summary({
+			count: picked.length,
+			total: money(total, event.currency, locale)
+		})}
+		class="mx-auto mt-8 max-w-6xl px-4 sm:px-6"
+	>
+		<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
+		{#if picked.length}
+			<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line py-3">
+				<p class="numeric font-semibold">
+					{m.sel_summary({ count: picked.length, total: money(total, event.currency, locale) })}
+				</p>
+				<p class="text-sm text-muted">{picked.map(seatName).join(', ')}</p>
+				<button
+					type="button"
+					class="ml-auto min-h-11 text-sm font-semibold underline underline-offset-4"
+					onclick={() => setPicked([])}
+				>
+					{m.sel_clear()}
+				</button>
+			</div>
+		{:else}
+			<p class="mt-2 text-sm text-muted">{m.sel_none()}</p>
+		{/if}
 	</section>
 </article>

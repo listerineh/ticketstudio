@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { blocksOf, fromPriceCents, seatsOf } from '#lib/api/layout.js';
+import { blocksOf, fromPriceCents } from '#lib/api/layout.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import type { PageServerLoad } from './$types';
 
@@ -35,14 +35,7 @@ export const load: PageServerLoad = async ({ params, fetch, locals, setHeaders }
 			limits: event.limits ?? null,
 			fromCents: fromPriceCents(event.seatMap),
 			/** The layout, for the seat map; availability comes separately and is never cached. */
-			layout: blocksOf(event.seatMap),
-			blocks: blocksOf(event.seatMap).map((b) => ({
-				id: b.id,
-				name: b.name,
-				kind: b.kind,
-				priceCents: b.priceCents,
-				places: b.kind === 'standing' ? b.capacity : seatsOf(b).length
-			}))
+			layout: blocksOf(event.seatMap)
 		}
 	};
 };

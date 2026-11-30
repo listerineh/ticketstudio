@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 import type { SeatState } from '#lib/api/schemas.js';
@@ -100,5 +100,81 @@ describe('SeatMap', () => {
 			`2,000 seats: render ${renderMs.toFixed(0)} ms, worst key press ${worst.toFixed(0)} ms`
 		);
 		expect(worst).toBeLessThanOrEqual(100);
+	});
+});
+
+describe('SeatMap, selectable (slice b)', () => {
+	const states = new Map<string, SeatState>([
+		['platea-A-2', 'available'],
+		['platea-A-3', 'sold']
+	]);
+
+	it('marks picked seats with aria-selected and names them as picked', async () => {
+		const { container } = render(SeatMap, {
+			...props(platea, states),
+			selected: new Set(['platea-A-2']),
+			ontoggle: () => {}
+		});
+		await expect
+			.element(page.getByRole('gridcell', { name: 'Platea, row A, seat 2, $35, selected' }))
+			.toHaveAttribute('aria-selected', 'true');
+		expect(container.querySelector('[data-seat="platea-A-3"]')?.getAttribute('aria-selected')).toBe(
+			'false'
+		);
+		await expectNoAxeViolations(container);
+	});
+
+	it('a click or Space asks to toggle the seat; read-only maps have no aria-selected', async () => {
+		const ontoggle = vi.fn();
+		const { container } = render(SeatMap, {
+			...props(platea, states),
+			selected: new Set<string>(),
+			ontoggle
+		});
+		const seat = container.querySelector('[data-seat="platea-A-2"]') as SVGElement;
+		seat.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		expect(ontoggle).toHaveBeenLastCalledWith('platea-A-2');
+		seat.focus();
+		await userEvent.keyboard(' ');
+		expect(ontoggle).toHaveBeenCalledTimes(2);
+
+		const readOnly = render(SeatMap, props(platea, states));
+		expect(readOnly.container.querySelector('[aria-selected]')).toBeNull();
+	});
+
+	it('picking on 2,000 seats stays under 100 ms per press (INP budget)', async () => {
+		const durations: number[] = [];
+		const observer = new PerformanceObserver((list) => {
+			for (const entry of list.getEntries()) durations.push(entry.duration);
+		});
+		observer.observe({
+			type: 'event',
+			buffered: false,
+			durationThreshold: 16
+		} as PerformanceObserverInit);
+		const all = new Map(Object.entries(availabilityFor(largeEvent).seats));
+		let selected = $state(new Set<string>());
+		const { container } = render(SeatMap, {
+			...props(sala, all),
+			get selected() {
+				return selected;
+			},
+			ontoggle: (id: string) => {
+				const next = new Set(selected);
+				if (next.has(id)) next.delete(id);
+				else next.add(id);
+				selected = next;
+			}
+		});
+		(container.querySelector('[role="gridcell"][tabindex="0"]') as SVGElement).focus();
+		for (const key of [' ', 'ArrowRight', ' ', 'ArrowRight', ' ', 'ArrowDown', ' ']) {
+			await userEvent.keyboard(key === ' ' ? ' ' : `{${key}}`);
+		}
+		await new Promise((r) => setTimeout(r, 100));
+		observer.disconnect();
+		const worst = Math.max(0, ...durations);
+		console.log(`2,000 seats: worst pick ${worst.toFixed(0)} ms`);
+		expect(worst).toBeLessThanOrEqual(100);
+		expect(container.querySelectorAll('[aria-selected="true"]').length).toBeGreaterThan(0);
 	});
 });

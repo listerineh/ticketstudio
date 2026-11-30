@@ -55,7 +55,7 @@ export function availabilityFor(event: CatalogEvent): Availability {
 	const zones: Record<string, { available: number }> = {};
 	for (const block of blocks) {
 		if (block.kind === 'standing') {
-			zones[block.id] = { available: Math.max(0, block.capacity - 30 - version) };
+			zones[block.id] = { available: Math.max(0, block.capacity - 30 - (version % 20)) };
 			continue;
 		}
 		for (const seat of seatsOf(block)) {
@@ -67,8 +67,11 @@ export function availabilityFor(event: CatalogEvent): Availability {
 		}
 	}
 	// One more seat looks held on every read, as if another buyer acted (the map's polling has
-	// something to show). It is display only: a hold on it still succeeds.
+	// something to show). It is display only: a hold on it still succeeds. The simulated buyer
+	// only takes seats in the back half of the room, so tests that pick the first free seats
+	// never race it; a picked seat it takes would leave the pick, as on the real stack.
 	const free = Object.keys(seats).filter((id) => seats[id] === 'available');
-	if (free.length) seats[free[(version * 13) % free.length]] = 'held';
+	const back = free.slice(Math.floor(free.length / 2));
+	if (back.length) seats[back[(version * 13) % back.length]] = 'held';
 	return Availability.parse({ eventId: event.id, version, seats, zones });
 }

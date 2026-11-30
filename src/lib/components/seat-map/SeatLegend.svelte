@@ -5,8 +5,9 @@
 
 	const uid = $props.id();
 	const hatch = `${uid}-hatch`;
-	const items: { state: MapState; label: () => string }[] = [
+	const items: { state: MapState | 'selected'; label: () => string }[] = [
 		{ state: 'available', label: m.map_state_available },
+		{ state: 'selected', label: m.map_state_selected },
 		{ state: 'held', label: m.map_state_held },
 		{ state: 'sold', label: m.map_state_sold }
 	];

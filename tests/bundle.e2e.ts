@@ -24,12 +24,15 @@ test('no server-only code reaches the browser bundle', () => {
 
 /**
  * JavaScript a first visit to a route downloads, gzipped: SvelteKit's client entry, the app,
- * the root layout and the route's page, with every import, read from the Vite manifest.
+ * the root layout and the route's page, with every static import and the startup's dynamic
+ * ones (the client router is a dynamic import of the entry; leaving it out undercounted every
+ * page by about 16 KB until 2026-11-30). Other routes' nodes, loaded only on navigation, stay
+ * out. Read from the Vite manifest.
  */
 function routeJsGzip(page: string): number {
 	const manifest = JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8')) as Record<
 		string,
-		{ file: string; imports?: string[]; isEntry?: boolean }
+		{ file: string; imports?: string[]; dynamicImports?: string[]; isEntry?: boolean }
 	>;
 	const generated = readFileSync('.svelte-kit/generated/build/client-optimized/app.js', 'utf8');
 	const node = new RegExp(`"${page.replace(/[[\]]/g, '\\$&')}": \\[~?(\\d+)`).exec(generated)?.[1];
@@ -40,6 +43,7 @@ function routeJsGzip(page: string): number {
 		if (!entry || files.has(entry.file)) return;
 		files.add(entry.file);
 		entry.imports?.forEach(walk);
+		entry.dynamicImports?.filter((k) => !k.includes('/nodes/')).forEach(walk);
 	};
 	Object.keys(manifest)
 		.filter(

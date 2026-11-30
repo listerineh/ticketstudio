@@ -68,33 +68,37 @@ test.describe('S2: the event page opens from a shared link', () => {
 		await expect(h1).toBeVisible();
 		// The LCP element never waits for Anton.
 		expect(await h1.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Geist/);
-		await expect(
-			page.getByRole('region', { name: 'Tickets' }).getByRole('listitem').first()
-		).toBeVisible();
 		await expect(h1).toHaveText('Sample band live (sample data)');
 		await expect(page.getByText('Sample theatre · Cuenca')).toBeVisible();
 		await expect(page.getByText('Up to 6 tickets per order.')).toBeVisible();
-		const pista = page.getByRole('listitem').filter({ hasText: 'Pista' });
-		await expect(pista).toContainText('Standing · 120 places');
-		await expect(pista).toContainText('$15');
+	});
+
+	test('the room reads like a cinema: the stage, then each section with its price and what is left', async ({
+		page
+	}) => {
+		await page.goto(await anEvent(page));
+		const room = page.getByRole('region', { name: 'The room' });
+		await expect(room.getByText('Stage', { exact: true })).toBeVisible();
+		const sections = room.getByRole('list', { name: 'The room' }).getByRole('link');
+		await expect(sections).toHaveCount(3);
+		await expect(sections.nth(0)).toContainText('Platea');
+		await expect(sections.nth(2)).toContainText('Standing · $15');
+		await expect(sections.nth(0)).toContainText(/\d+ seats left/);
 	});
 
 	test('the seats show their state once availability arrives (never from the cache)', async ({
 		page
 	}) => {
-		const path = await anEvent(page);
 		const availability = page.waitForResponse((r) => r.url().includes('/availability?event='));
-		await page.goto(path);
+		await page.goto(`${await anEvent(page)}?section=platea`);
 		const response = await availability;
 		expect(response.headers()['cache-control']).toBe('no-store');
-		const seats = page.getByRole('region', { name: 'Seats' });
-		await expect(seats.getByText(/Arrow keys move between seats/)).toBeVisible();
-		await expect(seats.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
+		const section = page.getByRole('region', { name: /^Platea/ });
+		await expect(section.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
 		await expect(
-			seats.getByRole('gridcell', { name: /^Platea, row A, seat 2, \$35, / })
+			section.getByRole('gridcell', { name: /^Platea, row A, seat 2, \$35, / })
 		).toBeVisible();
-		await expect(seats.locator('[data-state="unknown"]')).toHaveCount(0);
-		await expect(seats.getByText(/places left/)).toBeVisible();
+		await expect(section.locator('[data-state="unknown"]')).toHaveCount(0);
 	});
 
 	test('a shared link gets a preview and a cacheable page', async ({ page, request }) => {
@@ -139,7 +143,7 @@ test.describe('a7: the seat map stays current', () => {
 			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-state')).join());
 
 	test('a seat that changes elsewhere repaints within 5 s, without a reload', async ({ page }) => {
-		await page.goto('/events/sample-band-live');
+		await page.goto('/events/sample-band-live?section=platea');
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		const before = await snapshot(page);
 		await page.waitForResponse((r) => r.url().includes('/availability?event='), { timeout: 7000 });
@@ -147,7 +151,7 @@ test.describe('a7: the seat map stays current', () => {
 	});
 
 	test('a hidden tab stops asking, and asks again when it comes back', async ({ page }) => {
-		await page.goto('/events/sample-band-live');
+		await page.goto('/events/sample-band-live?section=platea');
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		let requests = 0;
 		page.on('request', (r) => {
@@ -163,5 +167,78 @@ test.describe('a7: the seat map stays current', () => {
 		expect(requests).toBe(0);
 		await setVisibility('visible');
 		await expect.poll(() => requests, { timeout: 2000 }).toBe(1);
+	});
+});
+
+test.describe('b3: picking seats in a section', () => {
+	const platea = '/events/sample-band-live?section=platea';
+	// Free seats at the front of the Platea in the mock (A-5 is a background sale).
+	const FRONT = ['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'];
+	const seat = (page: import('@playwright/test').Page, name: string) => {
+		const [row, number] = name.split('-');
+		return page.getByRole('gridcell', {
+			name: new RegExp(`^Platea, row ${row}, seat ${number}, `)
+		});
+	};
+	async function pick(page: import('@playwright/test').Page, name: string) {
+		await seat(page, name).click();
+		await expect(seat(page, name)).toHaveAttribute('aria-selected', 'true');
+	}
+	const ready = (page: import('@playwright/test').Page) =>
+		expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+
+	test('a section opens from the plan, also without JavaScript', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto('/events/sample-band-live');
+		await page
+			.getByRole('list', { name: 'The room' })
+			.getByRole('link')
+			.filter({ hasText: 'Balcón' })
+			.click();
+		await expect(page).toHaveURL(/section=balcon/);
+		await expect(page.getByRole('grid', { name: 'Balcón: seat map' })).toBeVisible();
+		await context.close();
+	});
+
+	test('picked seats are marked, summed and kept in the URL across a reload', async ({ page }) => {
+		await page.goto(platea);
+		await ready(page);
+		await pick(page, 'A-2');
+		await pick(page, 'A-3');
+		await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveCount(2);
+		await expect(page.getByText(/^2 picked · \$70$/)).toBeVisible();
+		await expect(page).toHaveURL(/seats=platea-A-2%2Cplatea-A-3/);
+		await page.reload();
+		await expect(seat(page, 'A-2')).toHaveAttribute('aria-selected', 'true');
+		await expect(seat(page, 'A-3')).toHaveAttribute('aria-selected', 'true');
+	});
+
+	test('the keyboard picks too: Space toggles the focused seat', async ({ page }) => {
+		await page.goto(platea);
+		await ready(page);
+		await page.getByRole('grid', { name: 'Platea: seat map' }).locator('[tabindex="0"]').focus();
+		await page.keyboard.press('Space');
+		await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveCount(1);
+	});
+
+	test('the event’s limit stops a seventh seat and says why', async ({ page }) => {
+		await page.goto(platea);
+		await ready(page);
+		for (const name of FRONT.slice(0, 6)) await pick(page, name);
+		await seat(page, FRONT[6]).click();
+		await expect(seat(page, FRONT[6])).toHaveAttribute('aria-selected', 'false');
+		await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveCount(6);
+		await expect(page.getByText('You can pick up to 6 seats for this event.')).toBeVisible();
+	});
+
+	test('a standing section shows its places and says when it goes on sale, without faking it', async ({
+		page
+	}) => {
+		await page.goto('/events/sample-band-live?section=pista');
+		await expect(page.getByRole('spinbutton', { name: 'How many' })).toBeDisabled();
+		await expect(
+			page.getByText('Standing tickets for this section go on sale here soon.')
+		).toBeVisible();
 	});
 });

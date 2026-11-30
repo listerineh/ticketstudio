@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A seated block as an SVG grid: one cell per seat, rows labelled, aisles and removed seats
-	// where the room has them. Read-only for now (slice a); selection joins in slice b.
+	// where the room has them. With `ontoggle`, seats are selectable (click, Space or Enter).
 	// Keyboard: one seat is in the tab order (roving tabindex); arrows, Home and End move.
 	import { tick } from 'svelte';
 	import { money } from '#lib/format.js';
@@ -22,13 +22,18 @@
 		layout,
 		states,
 		currency,
-		locale
+		locale,
+		selected,
+		ontoggle
 	}: {
 		layout: SeatedLayout;
 		/** Seat states from availability; null until it arrives. */
 		states: SeatStates | null;
 		currency: string;
 		locale: string;
+		/** The buyer's picked seats; with `ontoggle` the map is selectable. */
+		selected?: ReadonlySet<string>;
+		ontoggle?: (seatId: string) => void;
 	} = $props();
 
 	const uid = $props.id();
@@ -45,6 +50,11 @@
 	};
 
 	async function onkeydown(event: KeyboardEvent) {
+		if (ontoggle && (event.key === ' ' || event.key === 'Enter')) {
+			event.preventDefault();
+			ontoggle(current);
+			return;
+		}
 		if (!NAV_KEYS.includes(event.key)) return;
 		event.preventDefault();
 		focused = nextSeat(layout, current, event.key as NavKey);
@@ -89,22 +99,38 @@
 				>
 				{#each row.seats as seat (seat.id)}
 					{@const state = stateOf(states, seat.id)}
+					{@const picked = selected?.has(seat.id) ?? false}
+					<!-- Keys are handled once on the grid (roving tabindex), where this cell's keydown bubbles. -->
+					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<g
 						role="gridcell"
 						data-seat={seat.id}
 						data-state={state}
 						tabindex={seat.id === current ? 0 : -1}
+						aria-selected={ontoggle ? picked : undefined}
 						aria-label={m.map_seat({
 							block: layout.name,
 							row: seat.row,
 							number: seat.number,
 							price,
-							state: stateText[state]()
+							state: picked ? m.map_state_selected() : stateText[state]()
 						})}
 						class="seat outline-none"
 						onfocus={() => (focused = seat.id)}
+						onclick={ontoggle
+							? () => {
+									focused = seat.id;
+									ontoggle(seat.id);
+								}
+							: undefined}
 					>
-						<SeatSwatch x={seat.x} y={seat.y} size={SEAT} {state} {hatch} />
+						<SeatSwatch
+							x={seat.x}
+							y={seat.y}
+							size={SEAT}
+							state={picked ? 'selected' : state}
+							{hatch}
+						/>
 					</g>
 				{/each}
 			</g>
