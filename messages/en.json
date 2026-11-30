@@ -1,0 +1,8 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_name": "TicketStudio",
+	"powered_by": "Powered by ticketmesh",
+	"home_title": "Seats for every show, sold fairly.",
+	"home_lede": "TicketStudio is being built: a box office for buyers and a studio for organizers, on top of the ticketmesh flash-sale backend.",
+	"language_label": "Language"
+}

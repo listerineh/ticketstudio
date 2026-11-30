@@ -1,0 +1,8 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_name": "TicketStudio",
+	"powered_by": "Powered by ticketmesh",
+	"home_title": "Asientos para cada función, vendidos de forma justa.",
+	"home_lede": "TicketStudio está en construcción: una boletería para compradores y un estudio para organizadores, sobre ticketmesh, el backend de preventas masivas.",
+	"language_label": "Idioma"
+}
