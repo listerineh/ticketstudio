@@ -1,13 +1,17 @@
 import { delay, http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GATEWAY, errorResponse } from '../../mocks/handlers.js';
-import { EVENT_ID, HOLD_ID, sample } from '../../mocks/fixtures.js';
+import { EVENT_ID, sample } from '../../mocks/fixtures.js';
 import { mockGateway } from '../../mocks/node.js';
+import { resetHolds } from '../../mocks/holds.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
 import { ContractError, createGateway } from './gateway.js';
 
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => mockGateway.resetHandlers());
+afterEach(() => {
+	mockGateway.resetHandlers();
+	resetHolds();
+});
 afterAll(() => mockGateway.close());
 
 const gateway = (options: Partial<Parameters<typeof createGateway>[0]> = {}) =>
@@ -49,7 +53,14 @@ describe('gateway client: happy paths against the mock', () => {
 	});
 
 	it('treats 204 as success with no value', async () => {
-		expect(await gateway().releaseHold('t', HOLD_ID)).toEqual({
+		const gw = gateway();
+		const hold = await gw.placeHold(
+			't',
+			{ eventId: MIXED_EVENT_ID, seatIds: ['platea-A-2'] },
+			'key-204-0001'
+		);
+		if (!hold.ok) throw new Error('setup: hold failed');
+		expect(await gw.releaseHold('t', hold.value.holdId)).toEqual({
 			ok: true,
 			status: 204,
 			value: undefined
@@ -240,5 +251,120 @@ describe('gateway client: storefront contract (C1, C2, C7)', () => {
 	it('serves a 2,000-seat event for the map budget', async () => {
 		const result = await gateway().availability(LARGE_EVENT_ID);
 		expect(result.ok && Object.keys(result.value.seats)).toHaveLength(2000);
+	});
+});
+
+describe('gateway client: holds against the stateful mock (slice b)', () => {
+	const gw = () => gateway();
+	const A2 = 'platea-A-2';
+	const A3 = 'platea-A-3';
+	const SOLD = 'platea-A-5'; // a background sale in the mock
+
+	it('holds seats, lists them as the buyer’s active hold, and reads them back', async () => {
+		const placed = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2, A3] },
+			'key-b1-0001'
+		);
+		expect(placed.ok && placed.status).toBe(201);
+		if (!placed.ok) return;
+		expect(placed.value).toMatchObject({ status: 'held', totalCents: 7000, seatIds: [A2, A3] });
+		const left = Date.parse(placed.value.expiresAt) - Date.now();
+		expect(left).toBeGreaterThan(9 * 60_000);
+
+		const active = await gw().activeHolds('buyer-1');
+		expect(active.ok && active.value.items.map((h) => h.holdId)).toEqual([placed.value.holdId]);
+		expect((await gw().getHold('buyer-1', placed.value.holdId)).ok).toBe(true);
+
+		const availability = await gw().availability(MIXED_EVENT_ID);
+		expect(availability.ok && availability.value.seats[A2]).toBe('held');
+	});
+
+	it('someone else’s hold is not found, and its seats are a 409 naming them', async () => {
+		const mine = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2] },
+			'key-b1-0002'
+		);
+		if (!mine.ok) throw new Error('setup');
+		expect((await gw().getHold('buyer-2', mine.value.holdId)).ok).toBe(false);
+		expect(
+			(await gw().activeHolds('buyer-2')).ok && (await gw().activeHolds('buyer-2'))
+		).toMatchObject({
+			value: { items: [] }
+		});
+
+		const theirs = await gw().placeHold(
+			'buyer-2',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2, A3] },
+			'key-b2-0001'
+		);
+		expect(!theirs.ok && theirs.error).toMatchObject({
+			kind: 'conflict',
+			code: 'seats_unavailable',
+			details: { unavailable: [A2] }
+		});
+	});
+
+	it('a sold seat is a 409 too, and more than 10 seats is invalid', async () => {
+		const sold = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: [SOLD] },
+			'key-b1-0003'
+		);
+		expect(!sold.ok && sold.error.details).toEqual({ unavailable: [SOLD] });
+		const many = Array.from({ length: 11 }, (_, i) => `platea-B-${i + 1}`);
+		const tooMany = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: many },
+			'key-b1-0004'
+		);
+		expect(!tooMany.ok && tooMany.error.kind).toBe('invalid');
+	});
+
+	it('replays the same key once, and refuses it for another request', async () => {
+		const body = { eventId: MIXED_EVENT_ID, seatIds: [A2] };
+		const first = await gw().placeHold('buyer-1', body, 'key-b1-0005');
+		const again = await gw().placeHold('buyer-1', body, 'key-b1-0005');
+		expect(first.ok && again.ok && again.value.holdId === first.value.holdId).toBe(true);
+		expect(again.ok && again.status).toBe(200);
+		const other = await gw().placeHold('buyer-1', { ...body, seatIds: [A3] }, 'key-b1-0005');
+		expect(!other.ok && other.error).toMatchObject({
+			kind: 'conflict',
+			code: 'idempotency_key_reused'
+		});
+	});
+
+	it('releases once; a second release says the hold is no longer active', async () => {
+		const placed = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2] },
+			'key-b1-0006'
+		);
+		if (!placed.ok) throw new Error('setup');
+		expect((await gw().releaseHold('buyer-1', placed.value.holdId)).ok).toBe(true);
+		const twice = await gw().releaseHold('buyer-1', placed.value.holdId);
+		expect(!twice.ok && twice.error).toMatchObject({ kind: 'conflict', code: 'hold_not_active' });
+		const active = await gw().activeHolds('buyer-1');
+		expect(active.ok && active.value.items).toEqual([]);
+	});
+
+	it('a hold past its expiry is no longer active, and its seats are free again', async () => {
+		resetHolds({ ttlMs: 20 });
+		const placed = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2] },
+			'key-b1-0007'
+		);
+		if (!placed.ok) throw new Error('setup');
+		await new Promise((r) => setTimeout(r, 40));
+		const read = await gw().getHold('buyer-1', placed.value.holdId);
+		expect(read.ok && read.value.status).toBe('expired');
+		const again = await gw().placeHold(
+			'buyer-2',
+			{ eventId: MIXED_EVENT_ID, seatIds: [A2] },
+			'key-b2-0002'
+		);
+		expect(again.ok).toBe(true);
 	});
 });

@@ -179,6 +179,10 @@ export const Hold = z.object({
 });
 export type Hold = z.infer<typeof Hold>;
 
+/** The caller's active holds (contract C6): what a reload or a new tab resumes. */
+export const ActiveHolds = z.object({ items: z.array(Hold) });
+export type ActiveHolds = z.infer<typeof ActiveHolds>;
+
 // ── orders: /v1/orders ────────────────────────────────────────────────────────────────────
 
 export const OrderInput = HoldInput.extend({

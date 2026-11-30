@@ -9,6 +9,7 @@
 import type { z } from 'zod';
 import {
 	AccessToken,
+	ActiveHolds,
 	Availability,
 	CatalogEvent,
 	type Credentials,
@@ -212,6 +213,8 @@ export function createGateway(options: GatewayOptions) {
 				body,
 				idempotencyKey
 			}),
+		activeHolds: (token: string) =>
+			call({ method: 'GET', path: '/v1/inventory/holds?status=held', schema: ActiveHolds, token }),
 		getHold: (token: string, id: string) =>
 			call({ method: 'GET', path: `/v1/inventory/holds/${seg(id)}`, schema: Hold, token }),
 		releaseHold: (token: string, id: string) =>

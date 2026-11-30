@@ -5,7 +5,8 @@
  */
 import { http, HttpResponse } from 'msw';
 import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
-import { availabilityFor, largeEvent, mixedEvent } from './venues.js';
+import { activeHolds, getHold, placeHold, releaseHold } from './holds.js';
+import { availabilityFor, largeEvent, mixedEvent, takenSeats } from './venues.js';
 
 /** Every event the mock knows, layout v1 and v2. */
 const events = [sample.event, mixedEvent, largeEvent];
@@ -46,6 +47,19 @@ export function resetMockUsers() {
 	});
 }
 resetMockUsers();
+
+/**
+ * The buyer a request acts for, as the sidecar would set X-User-Id: the token's subject. A
+ * token that is not a JWT (unit tests pass plain strings) stands for itself.
+ */
+function buyerOf(request: Request): string {
+	const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
+	try {
+		return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()).sub ?? token;
+	} catch {
+		return token;
+	}
+}
 
 const signedIn = (request: Request) =>
 	request.headers.get('authorization')?.startsWith('Bearer ')
@@ -105,18 +119,63 @@ export const handlers = [
 			? HttpResponse.json(availabilityFor(event))
 			: errorResponse(404, 'not_found', `no inventory for event ${params.id}`);
 	}),
-	http.post(
-		`${GATEWAY}/v1/inventory/holds`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.hold, { status: 201 })
-	),
-	http.get(
-		`${GATEWAY}/v1/inventory/holds/:id`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.hold)
-	),
-	http.delete(
-		`${GATEWAY}/v1/inventory/holds/:id`,
-		({ request }) => signedIn(request) ?? new HttpResponse(null, { status: 204 })
-	),
+	http.post(`${GATEWAY}/v1/inventory/holds`, async ({ request }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const key = request.headers.get('idempotency-key') ?? '';
+		if (!/^[A-Za-z0-9._-]{8,128}$/.test(key))
+			return errorResponse(400, 'idempotency_key_required', 'send an Idempotency-Key header');
+		const body = (await request.json()) as { eventId?: string; seatIds?: string[] };
+		const event = events.find((e) => e.id === body.eventId);
+		const result = placeHold(event, buyerOf(request), key, body, takenSeats);
+		switch (result.kind) {
+			case 'created':
+				return HttpResponse.json(result.hold, { status: 201 });
+			case 'replayed':
+				return HttpResponse.json(result.hold, { headers: { 'idempotent-replayed': 'true' } });
+			case 'unavailable':
+				return errorResponse(409, 'seats_unavailable', 'some seats are not available', {
+					details: { unavailable: result.seats }
+				});
+			case 'invalid':
+				return errorResponse(400, 'validation_failed', result.message);
+			case 'key_reused':
+				return errorResponse(
+					422,
+					'idempotency_key_reused',
+					'this Idempotency-Key was used for a different request'
+				);
+			case 'not_found':
+				return errorResponse(404, 'not_found', `no inventory for event ${body.eventId}`);
+		}
+	}),
+	http.get(`${GATEWAY}/v1/inventory/holds`, ({ request }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		return HttpResponse.json({ items: activeHolds(buyerOf(request)) });
+	}),
+	http.get(`${GATEWAY}/v1/inventory/holds/:id`, ({ request, params }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const hold = getHold(String(params.id), buyerOf(request));
+		return hold ? HttpResponse.json(hold) : errorResponse(404, 'not_found', 'hold not found');
+	}),
+	http.delete(`${GATEWAY}/v1/inventory/holds/:id`, ({ request, params }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		switch (releaseHold(String(params.id), buyerOf(request))) {
+			case 'released':
+				return new HttpResponse(null, { status: 204 });
+			case 'not_active':
+				return errorResponse(
+					409,
+					'hold_not_active',
+					'hold is already released, expired or confirmed'
+				);
+			default:
+				return errorResponse(404, 'not_found', 'hold not found');
+		}
+	}),
 
 	http.post(
 		`${GATEWAY}/v1/orders`,

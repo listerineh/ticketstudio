@@ -16,7 +16,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 
 ## Slice (b): pick and hold seats
 
-- [ ] b1. Contract for holds and C6 my active holds: schema, client, stateful mock (TicketStudio)
+- [x] b1. Contract for holds and C6 my active holds: schema, client, stateful mock (TicketStudio)
 - [ ] b2. GET /v1/inventory/holds?status=held for the caller (ticketmesh)
 - [ ] b3. Selecting seats on the map: aria-selected, limit, ?seats= in the URL
 - [ ] b4. Holding the selection: form action with idempotency key, login round trip, 409 recovery
