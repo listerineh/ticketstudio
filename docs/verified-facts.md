@@ -33,3 +33,11 @@ Only numbers that were measured, each with how it was measured and under what co
     - `npm run check` recompiled Paraglide without the `url` strategy, so in development the cookie overrode the URL and the language switch stopped working. The script now passes the strategy, and a test compares it with the Vite plugin's.
     - At 320 px the 12-letter wordmark in `display-xl` pushed the page 3 px sideways. The token's minimum went from 4 rem to 3.5 rem, and headings now wrap a word longer than the screen.
     - The development server re-ran `init` on every hooks reload, and MSW refused to start twice. The mock now starts once per process.
+
+## Phase 2 (storefront, F2)
+
+- 2026-11-30, slice (a), task a5, the event page (`/events/sample-band-live`, mock gateway, `npm run build` + `vite preview`, Lighthouse 12.6.1 mobile profile: 150 ms RTT, 1.6 Mbps, CPU ×4):
+  - **Applied throttling** (`--throttling-method=devtools`, the network and CPU really slowed): performance 100, **FCP 0.8 s, LCP 0.8 s**. The LCP element is the event's name in Geist, painted in the first frame. The budget (LCP ≤ 1.2 s) is met.
+  - **Simulated throttling** (Lighthouse's default, Lantern): performance 99, accessibility 100, FCP 1.5 s, LCP 2.0 s, CLS 0, no stylesheet request. The observed LCP in that same run was 121 ms, equal to FCP; Lantern's estimate counts every request started before it (16 scripts of about 50 KB and two fonts of 47 KB) as competing for the 1.6 Mbps link. The budget is judged on applied throttling, which measures the page instead of a model of it.
+  - **JavaScript:** 33.6 KB gzip for the route (entry, app, root layout and page, from the Vite manifest), budget 60 KB; checked in `tests/bundle.e2e.ts`.
+  - **E2E:** 39 of 39 against the mock, including S1 and S2 (content, the h1's font, share tags, cache headers per session, 404, no JavaScript).
