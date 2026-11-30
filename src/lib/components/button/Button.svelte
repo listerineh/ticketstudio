@@ -5,7 +5,8 @@
 </script>
 
 <script lang="ts">
-	import type { Component, Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
+	import type { IconComponent } from '../icon.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
 	import { LoaderCircle } from '@lucide/svelte';
 
@@ -20,7 +21,7 @@
 		/** Busy: the button keeps its size, announces the wait and refuses a second press. */
 		loading?: boolean;
 		/** An icon component (Lucide), drawn before the label. */
-		icon?: Component<{ size?: number; 'aria-hidden'?: boolean | 'true' }>;
+		icon?: IconComponent;
 		children: Snippet;
 	};
 
