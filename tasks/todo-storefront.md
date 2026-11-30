@@ -12,6 +12,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] a6. Seat map, read-only, keyboard, 2,000-seat INP
 - [x] a7. Event page polls availability
 - [ ] Checkpoint (a): mock and real e2e; budgets recorded; review; plan slice (b)
+  - 2026-11-30: e2e 42/42 mock, 40/42 real (2 mock-only); event page LCP 0.8 s, JS 37.7 KB; 2,000-seat map 32 ms per key; availability p99 4.08 ms at 200/s. Waiting: owner's review.
 
 ## Later slices (planned at each checkpoint)
 
