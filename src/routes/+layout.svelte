@@ -5,7 +5,6 @@
 	import { getLocale, locales, localizeHref } from '#lib/paraglide/runtime.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import './layout.css';
-	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -16,8 +15,11 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
 	<title>{m.app_name()}</title>
+	<!-- Default share card; event pages override it with their own. -->
+	<meta property="og:site_name" content={m.app_name()} />
+	<meta property="og:image" content={new URL('/og-default.png', page.url.origin).href} />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 {@render children()}

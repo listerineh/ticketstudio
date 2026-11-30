@@ -20,6 +20,7 @@
 		"test": "npm run test:unit -- --run && npm run test:e2e",
 		"test:e2e": "playwright test",
 		"i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+		"brand:icons": "node scripts/brand-icons.ts",
 		"commitlint": "commitlint --edit",
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build"

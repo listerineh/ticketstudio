@@ -46,7 +46,7 @@ Today ticketmesh offers: registration and login, events with seat-map layouts, p
 
 ## Brand Commitments
 
-- Name: **TicketStudio**, shown with "Powered by ticketmesh". A logo mark is to be designed (phase 1). Domain: Vercel's free domain now; `ticketstudio.online` or similar later.
+- Name: **TicketStudio**, shown with "Powered by ticketmesh". Logo: "el talón", a ticket stub made of the pink, yellow and green bands (src/lib/brand; one geometry for the mark, favicon and icons; `npm run brand:icons` regenerates static/). Domain: Vercel's free domain now; `ticketstudio.online` or similar later.
 - An identity of its own: the chicha poster world chosen by the owner (fluorescent inks as bands, poster black and paper, Anton and Geist). Distinct from the author's portfolio (Lumen) and from ticketmesh.
 - Bilingual voice, equally natural in English and Spanish.
 
