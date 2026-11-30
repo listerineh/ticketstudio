@@ -105,17 +105,17 @@ Speed is the differentiator (PRODUCT.md), so performance is a requirement with n
 
 ### Budgets
 
-| Surface                                       | Metric                                                               | Budget                                           | Measured by                   |
-| --------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------- |
-| Every page                                    | CLS                                                                  | ≤ 0.05                                           | Lighthouse CI                 |
-| Public event page (opened from a shared link) | LCP, mid-range phone on 4G                                           | ≤ 1.2 s                                          | Lighthouse CI, mobile profile |
-| Public event page                             | JavaScript shipped                                                   | ≤ 60 KB gzip (framework baseline today: 22.8 KB) | build manifest script in CI   |
-| Discovery list                                | LCP                                                                  | ≤ 1.5 s                                          | Lighthouse CI                 |
-| Seat map                                      | INP when tapping a seat                                              | ≤ 100 ms, with a 2,000-seat layout               | Playwright + web-vitals       |
-| Hold                                          | tap → hold confirmed on screen, local stack, 4G profile              | p95 ≤ 400 ms                                     | e2e timing                    |
-| Checkout                                      | tap pay → outcome on screen                                          | backend saga time + ≤ 300 ms                     | e2e timing                    |
-| Studio                                        | a first-time business creates and publishes an event with two blocks | ≤ 3 minutes, scripted walkthrough                | e2e timing                    |
-| Studio, Admin                                 | INP of any interaction                                               | ≤ 200 ms                                         | Playwright + web-vitals       |
+| Surface                                       | Metric                                                               | Budget                                                  | Measured by                   |
+| --------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- | ----------------------------- |
+| Every page                                    | CLS                                                                  | ≤ 0.05                                                  | Lighthouse CI                 |
+| Public event page (opened from a shared link) | LCP, mid-range phone on 4G                                           | ≤ 1.2 s                                                 | Lighthouse CI, mobile profile |
+| Public event page                             | JavaScript shipped                                                   | ≤ 60 KB gzip (shell today: home 32.1 KB, login 53.5 KB) | build manifest script in CI   |
+| Discovery list                                | LCP                                                                  | ≤ 1.5 s                                                 | Lighthouse CI                 |
+| Seat map                                      | INP when tapping a seat                                              | ≤ 100 ms, with a 2,000-seat layout                      | Playwright + web-vitals       |
+| Hold                                          | tap → hold confirmed on screen, local stack, 4G profile              | p95 ≤ 400 ms                                            | e2e timing                    |
+| Checkout                                      | tap pay → outcome on screen                                          | backend saga time + ≤ 300 ms                            | e2e timing                    |
+| Studio                                        | a first-time business creates and publishes an event with two blocks | ≤ 3 minutes, scripted walkthrough                       | e2e timing                    |
+| Studio, Admin                                 | INP of any interaction                                               | ≤ 200 ms                                                | Playwright + web-vitals       |
 
 Backend budgets (availability, holds, publish, list queries) live in ticketmesh's k6 suite and its `verified-facts.md`.
 
@@ -123,6 +123,8 @@ Backend budgets (availability, holds, publish, list queries) live in ticketmesh'
 
 - **Server-rendered first paint, no client fetch before it.** Load functions return what the first viewport needs; anything else is streamed as a promise.
 - **Public pages are cached at the edge.** The event page and discovery lists are the same for everyone, so they carry `s-maxage` plus `stale-while-revalidate`. Live availability is a separate tiny JSON request, so the cached page never goes stale on seats.
+- **The first paint never waits for a web font.** Measured in phase 1 (`docs/verified-facts.md`): with the stylesheet inlined and the fonts preloaded, the home page's LCP stayed at 2.0 s on Lighthouse's mobile profile, because its LCP element is set in Anton (`font-display: swap`) and is only final once Anton arrives. The event page (budget 1.2 s) is designed so its LCP element does not depend on Anton: the event's name in Geist or a sized fallback, Anton in the bands; or Anton with `font-display: optional`. Decided by the owner on 2026-11-30: solve it in phase 2, on the event page itself.
+- **The stylesheet ships inside the HTML** (`inlineStyleThreshold`), and the first screen's fonts are preloaded from the root layout; `tests/first-paint.e2e.ts` guards both.
 - **Small pages.** No UI framework runtime beyond Svelte; icons imported one by one; the seat map is plain SVG (one element per seat), enough for small and medium venues without virtualization.
 - **Instant navigation.** Preload on intent (hover or touch start), and prefetch the seat map when the event page is idle.
 - **Optimistic holds.** A tapped seat shows as held at once, the server confirms, and a 409 rolls it back with an explanation.

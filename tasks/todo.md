@@ -14,4 +14,5 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 - [x] 7. Typed gateway client + mocked gateway (Zod, Result, MSW)
 - [x] 8. Session: register, log in, log out (BFF, httpOnly cookie)
 - [x] 9. Guards and security headers (roles, expiry, CSP)
-- [ ] Checkpoint C: end-to-end against the mock and ticketmesh; review; then SPEC-storefront.md
+- [x] Checkpoint C: end-to-end against the mock and ticketmesh; review; then SPEC-storefront.md
+  - 2026-11-30: 29/29 e2e against both; Lighthouse home FCP 1.5 s, LCP 2.0 s; the LCP budget is met on the event page in phase 2 (owner's decision)
