@@ -21,5 +21,6 @@
 	"error_404_message": "Esta página no existe o cambió de lugar. La función sigue en el inicio.",
 	"error_title": "Algo salió mal",
 	"error_message": "Es de nuestro lado, no del tuyo. Intenta de nuevo en un momento.",
-	"error_home": "Ir al inicio"
+	"error_home": "Ir al inicio",
+	"built_by": "Hecho por"
 }

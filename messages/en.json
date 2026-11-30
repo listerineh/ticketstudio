@@ -21,5 +21,6 @@
 	"error_404_message": "This page doesn't exist or has moved. The show goes on at the home page.",
 	"error_title": "Something went wrong",
 	"error_message": "It's on our side, not yours. Try again in a moment.",
-	"error_home": "Go to the home page"
+	"error_home": "Go to the home page",
+	"built_by": "Built by"
 }
