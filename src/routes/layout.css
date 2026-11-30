@@ -1,1 +1,76 @@
+@import '@fontsource/anton/latin-400.css';
+@import '@fontsource/anton/latin-ext-400.css';
+@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/geist-mono/wght.css';
 @import 'tailwindcss';
+@import '../lib/design/tokens.css';
+
+/* Tokens as Tailwind utilities: bg-ground, text-muted, bg-band-hook, font-display, … */
+@theme inline {
+	--color-ground: var(--ground);
+	--color-ground-raised: var(--ground-raised);
+	--color-text: var(--text);
+	--color-muted: var(--text-muted);
+	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
+	--color-display-1: var(--display-1);
+	--color-display-2: var(--display-2);
+	--color-band-text: var(--band-text);
+	--color-band-hook: var(--band-hook);
+	--color-band-date: var(--band-date);
+	--color-band-venue: var(--band-venue);
+	--color-band-action: var(--band-action);
+	--color-action: var(--action);
+	--color-action-hover: var(--action-hover);
+	--color-action-text: var(--action-text);
+	--color-focus: var(--focus);
+	--color-danger: var(--danger);
+	--color-success: var(--success);
+	--color-live: var(--live);
+
+	--font-display: var(--font-display);
+	--font-sans: var(--font-sans);
+	--font-mono: var(--font-mono);
+
+	--text-display-xl: var(--text-display-xl);
+	--text-display-l: var(--text-display-l);
+	--text-display-m: var(--text-display-m);
+
+	--radius-none: var(--radius);
+	--ease-out: var(--ease-out);
+}
+
+/* The parts the browser draws carry the world too. */
+@layer base {
+	html {
+		background: var(--ground);
+		color: var(--text);
+		font-family: var(--font-sans);
+		font-feature-settings: 'tnum' 0;
+		-webkit-text-size-adjust: 100%;
+		accent-color: var(--action);
+		caret-color: var(--focus);
+		scrollbar-color: var(--line) var(--ground);
+	}
+
+	::selection {
+		background: var(--ink-yellow);
+		color: var(--ink-black);
+	}
+
+	:focus-visible {
+		outline: 3px solid var(--focus);
+		outline-offset: 3px;
+	}
+
+	a {
+		text-underline-offset: 0.2em;
+		text-decoration-thickness: 0.08em;
+	}
+
+	time,
+	data,
+	.numeric {
+		font-variant-numeric: tabular-nums;
+	}
+}

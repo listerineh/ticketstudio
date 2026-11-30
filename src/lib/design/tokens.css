@@ -1,0 +1,87 @@
+/*
+ * TicketStudio design tokens: the chicha poster world (.impeccable/surfaces/src-routes-page-svelte.md).
+ *
+ * Inks are the poster's fixed colours. Semantic tokens pick from them per theme with light-dark():
+ * the page follows the system unless the theme cookie pins `color-scheme` on <html> (hooks.server.ts),
+ * so the first paint is already right and needs no script.
+ *
+ * Rule of the world: fluorescent inks are bands (fields with black lettering) or display lettering on
+ * black. They are never small text on paper; src/lib/design/contrast.test.ts holds every pair to WCAG AA.
+ */
+
+:root {
+	color-scheme: light dark;
+
+	/* Inks */
+	--ink-black: #0b0b0b;
+	--ink-paper: #f7f3ea;
+	--ink-pink: #ff3ea5;
+	--ink-green: #3cff6b;
+	--ink-yellow: #ffe600;
+	--ink-orange: #ff7a00;
+
+	/* Ground and text */
+	--ground: light-dark(var(--ink-paper), var(--ink-black));
+	--ground-raised: light-dark(#ffffff, #171614);
+	--text: light-dark(var(--ink-black), var(--ink-paper));
+	--text-muted: light-dark(#4d483f, #b9b3a7);
+	--line: light-dark(#cfc8ba, #3a3732);
+	--line-strong: var(--text);
+
+	/* Display lettering: inks on black, black on paper (bands carry the colour there) */
+	--display-1: light-dark(var(--ink-black), var(--ink-green));
+	--display-2: light-dark(var(--ink-black), var(--ink-yellow));
+
+	/* Bands: full-width fields of ink, always lettered in black */
+	--band-text: var(--ink-black);
+	--band-hook: var(--ink-pink);
+	--band-date: var(--ink-orange);
+	--band-venue: var(--ink-green);
+	--band-action: var(--ink-yellow);
+
+	/* The primary action is the yellow band */
+	--action: var(--ink-yellow);
+	--action-hover: #fff04d;
+	--action-text: var(--ink-black);
+
+	/* Feedback */
+	--focus: light-dark(var(--ink-black), var(--ink-pink));
+	--danger: light-dark(#b3261e, #ff6b5e);
+	--success: light-dark(#17703a, var(--ink-green));
+	--live: var(--ink-orange); /* reserved for what is live: a running hold, a sale opening */
+
+	/* Type */
+	--font-display: 'Anton', 'Arial Narrow', sans-serif;
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+	--text-display-xl: clamp(4rem, 19vw, 6rem); /* the artist, filling a phone's width */
+	--text-display-l: clamp(2.5rem, 11vw, 4.5rem);
+	--text-display-m: clamp(1.75rem, 7vw, 2.5rem);
+	--leading-display: 0.88;
+	--tracking-display: -0.01em;
+
+	/* Shape and motion: square corners, no shadows; motion eases out from a visible default */
+	--radius: 0px;
+	--border-width: 2px;
+	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+	--duration-fast: 120ms;
+	--duration-base: 220ms;
+	--duration-slow: 420ms;
+}
+
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-fast: 0ms;
+		--duration-base: 0ms;
+		--duration-slow: 0ms;
+	}
+}
