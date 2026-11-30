@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import type { Availability } from '#lib/api/schemas.js';
+	import { SeatLegend, SeatMap, layoutBlocks } from '#lib/components/seat-map/index.js';
 	import { eventDate, money } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -14,6 +17,21 @@
 	const share = $derived(
 		m.event_share_description({ date, venue: event.venue.name, city: event.venue.city, from })
 	);
+	const layout = $derived(layoutBlocks(event.layout));
+	let availability = $state<Availability | null>(null);
+	let availabilityFailed = $state(false);
+
+	// Seat states are fetched after the page shows: the page itself may come from the edge cache.
+	onMount(async () => {
+		try {
+			const res = await fetch(`${page.url.pathname}/availability?event=${event.id}`);
+			if (!res.ok) throw new Error(String(res.status));
+			availability = await res.json();
+		} catch {
+			availabilityFailed = true;
+		}
+	});
+
 	const limit = $derived(
 		!event.limits
 			? null
@@ -69,5 +87,46 @@
 				</li>
 			{/each}
 		</ul>
+	</section>
+
+	<section aria-labelledby="seats" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
+		<h2 id="seats" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
+			{m.map_title()}
+		</h2>
+		<div class="mt-3 flex flex-col gap-2">
+			<SeatLegend />
+			<p class="text-sm text-muted" aria-live="polite">
+				{availabilityFailed ? m.map_unavailable() : availability ? m.map_hint() : m.map_checking()}
+			</p>
+		</div>
+		<div class="mt-5 flex flex-col gap-8">
+			{#each layout as block (block.id)}
+				<div>
+					<h3 class="text-lg font-semibold">
+						{block.name}
+						<span class="font-normal text-muted"
+							>· {money(block.priceCents, event.currency, locale)}</span
+						>
+					</h3>
+					{#if block.kind === 'seated'}
+						<div class="mt-3">
+							<SeatMap
+								layout={block}
+								states={availability?.seats ?? null}
+								currency={event.currency}
+								{locale}
+							/>
+						</div>
+					{:else}
+						{@const zone = availability?.zones[block.id]}
+						<p class="mt-1 text-muted">
+							{zone
+								? m.map_zone_left({ available: zone.available, capacity: block.capacity })
+								: m.map_zone_capacity({ capacity: block.capacity })}
+						</p>
+					{/if}
+				</div>
+			{/each}
+		</div>
 	</section>
 </article>

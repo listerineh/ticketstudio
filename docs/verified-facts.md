@@ -41,3 +41,7 @@ Only numbers that were measured, each with how it was measured and under what co
   - **Simulated throttling** (Lighthouse's default, Lantern): performance 99, accessibility 100, FCP 1.5 s, LCP 2.0 s, CLS 0, no stylesheet request. The observed LCP in that same run was 121 ms, equal to FCP; Lantern's estimate counts every request started before it (16 scripts of about 50 KB and two fonts of 47 KB) as competing for the 1.6 Mbps link. The budget is judged on applied throttling, which measures the page instead of a model of it.
   - **JavaScript:** 33.6 KB gzip for the route (entry, app, root layout and page, from the Vite manifest), budget 60 KB; checked in `tests/bundle.e2e.ts`.
   - **E2E:** 39 of 39 against the mock, including S1 and S2 (content, the h1's font, share tags, cache headers per session, 404, no JavaScript).
+- 2026-11-30, slice (a), task a6, the seat map (read-only):
+  - **2,000 seats** (40 rows × 50, the mock's large hall) in Chromium, Vitest browser mode: rendered in 31 ms; the slowest of seven key presses (arrows, Home, End) took 32 ms by the Event Timing API (budget: INP ≤ 100 ms). Not yet measured on a throttled mid-range phone.
+  - **JavaScript:** the event page with the map ships 36.7 KB gzip (was 33.6 KB without it), budget 60 KB.
+  - **Tests:** the seat model's 6 unit tests; 4 component tests (grid roles and names, axe 0, "checking" before availability, one tab stop and keyboard moves); 40 of 40 e2e, including the map with live states and an uncached availability request.

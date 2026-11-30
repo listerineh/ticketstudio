@@ -86,6 +86,26 @@ test.describe('S2: the event page opens from a shared link', () => {
 		}
 	});
 
+	test('the seats show their state once availability arrives (never from the cache)', async ({
+		page
+	}) => {
+		const path = await anEvent(page);
+		const availability = page.waitForResponse((r) => r.url().includes('/availability?event='));
+		await page.goto(path);
+		const response = await availability;
+		expect(response.headers()['cache-control']).toBe('no-store');
+		const seats = page.getByRole('region', { name: 'Seats' });
+		await expect(seats.getByText(/Arrow keys move between seats/)).toBeVisible();
+		if (!REAL) {
+			await expect(seats.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
+			await expect(
+				seats.getByRole('gridcell', { name: /^Platea, row A, seat 2, \$35, / })
+			).toBeVisible();
+			await expect(seats.locator('[data-state="unknown"]')).toHaveCount(0);
+			await expect(seats.getByText(/places left/)).toBeVisible();
+		}
+	});
+
 	test('a shared link gets a preview and a cacheable page', async ({ page, request }) => {
 		const path = await anEvent(page);
 		const response = await request.get(path);

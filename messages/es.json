@@ -62,5 +62,19 @@
 	"event_places": "{count} lugares",
 	"event_limit_per_order": "Hasta {count} entradas por compra.",
 	"event_limit_per_account": "Una compra por cuenta.",
-	"event_share_description": "{date} · {venue}, {city} · {from}"
+	"event_share_description": "{date} · {venue}, {city} · {from}",
+	"map_title": "Asientos",
+	"map_block_label": "{block}: mapa de asientos",
+	"map_row": "Fila {row}",
+	"map_seat": "{block}, fila {row}, asiento {number}, {price}, {state}",
+	"map_state_available": "libre",
+	"map_state_held": "reservado por alguien",
+	"map_state_sold": "vendido",
+	"map_state_unknown": "consultando",
+	"map_checking": "Consultando qué asientos están libres…",
+	"map_unavailable": "No podemos mostrar qué asientos están libres ahora. Los precios de arriba siguen vigentes.",
+	"map_hint": "Las flechas mueven entre asientos; Inicio y Fin saltan a los extremos de una fila.",
+	"map_zone_left": "Quedan {available} de {capacity} lugares",
+	"map_zone_capacity": "{capacity} lugares",
+	"map_legend": "Qué significa cada asiento"
 }

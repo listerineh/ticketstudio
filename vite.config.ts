@@ -47,6 +47,8 @@ export default defineConfig({
 			strategy: ['url', 'cookie', 'baseLocale']
 		})
 	],
+	// Pre-bundled up front: discovered mid-run, Vite reloads the browser tests (flaky runs).
+	optimizeDeps: { include: ['zod'] },
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

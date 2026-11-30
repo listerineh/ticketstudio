@@ -62,5 +62,19 @@
 	"event_places": "{count} places",
 	"event_limit_per_order": "Up to {count} tickets per order.",
 	"event_limit_per_account": "One purchase per account.",
-	"event_share_description": "{date} · {venue}, {city} · {from}"
+	"event_share_description": "{date} · {venue}, {city} · {from}",
+	"map_title": "Seats",
+	"map_block_label": "{block}: seat map",
+	"map_row": "Row {row}",
+	"map_seat": "{block}, row {row}, seat {number}, {price}, {state}",
+	"map_state_available": "available",
+	"map_state_held": "held by someone",
+	"map_state_sold": "sold",
+	"map_state_unknown": "checking",
+	"map_checking": "Checking which seats are free…",
+	"map_unavailable": "We can't show which seats are free right now. The prices above still apply.",
+	"map_hint": "Arrow keys move between seats; Home and End jump to the ends of a row.",
+	"map_zone_left": "{available} of {capacity} places left",
+	"map_zone_capacity": "{capacity} places",
+	"map_legend": "What the seats mean"
 }

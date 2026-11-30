@@ -34,6 +34,8 @@ export const load: PageServerLoad = async ({ params, fetch, locals, setHeaders }
 			currency: event.currency,
 			limits: event.limits ?? null,
 			fromCents: fromPriceCents(event.seatMap),
+			/** The layout, for the seat map; availability comes separately and is never cached. */
+			layout: blocksOf(event.seatMap),
 			blocks: blocksOf(event.seatMap).map((b) => ({
 				id: b.id,
 				name: b.name,

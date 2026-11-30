@@ -9,7 +9,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] a3. Per-seat availability in inventory, v2 consumer (ticketmesh)
 - [x] a4. Home page lists what is on sale (S1)
 - [x] a5. Event page by slug, OG, cache, LCP in Geist (S2)
-- [ ] a6. Seat map, read-only, keyboard, 2,000-seat INP
+- [x] a6. Seat map, read-only, keyboard, 2,000-seat INP
 - [ ] a7. Event page polls availability
 - [ ] Checkpoint (a): mock and real e2e; budgets recorded; review; plan slice (b)
 
