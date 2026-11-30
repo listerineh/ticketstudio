@@ -1,0 +1,16 @@
+# TicketStudio — tasks (phase 1: design-system + platform)
+
+Details, acceptance criteria and verification for each task: [plan.md](plan.md).
+
+- [ ] 1. Scaffold and tooling (sv create, SvelteKit 3, add-ons, 14-day cooldown)
+- [ ] 2. CI, commitlint, README (en, es), verified-facts
+- [ ] Checkpoint A: clean clone → every command green, locally and in CI
+- [ ] 3. Tokens, themes and type (contrast test, no theme flash, reduced motion)
+- [ ] 4. Actions and fields (Button, Field, TextInput, PasswordInput, Select)
+- [ ] 5. Feedback and overlays (Toast, Dialog, Sheet, Skeleton, EmptyState, ErrorState, Badge)
+- [ ] Checkpoint B: Storybook + axe green; visual review with the owner
+- [ ] 6. App shell (layout, language and theme switch, 404/error, skip link)
+- [ ] 7. Typed gateway client + mocked gateway (Zod, Result, MSW)
+- [ ] 8. Session: register, log in, log out (BFF, httpOnly cookie)
+- [ ] 9. Guards and security headers (roles, expiry, CSP)
+- [ ] Checkpoint C: end-to-end against the mock and ticketmesh; review; then SPEC-storefront.md
