@@ -34,3 +34,7 @@ playwright-report
 .impeccable/mocks/
 .impeccable/review/
 .impeccable/questions/
+
+# Storybook
+storybook-static
+*storybook.log
