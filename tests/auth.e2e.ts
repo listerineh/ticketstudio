@@ -1,13 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
+import { ORGANIZER, logIn as logInAs } from './accounts.js';
 
-// Seeded in the mocked gateway (src/mocks/handlers.ts).
-const ORGANIZER = { email: 'organizer@sample.test', password: 'sample-password-1' };
-
-async function logIn(page: Page, email: string, password: string) {
-	await page.getByLabel(/^Email/).fill(email);
-	await page.getByLabel(/^Password/).fill(password);
-	await page.getByRole('button', { name: 'Log in' }).click();
-}
+const logIn = (page: Page, email: string, password: string) => logInAs(page, { email, password });
 
 const sessionCookie = async (page: Page) =>
 	(await page.context().cookies()).find((c) => c.name === 'ts_session');

@@ -1,15 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
-
-// Seeded in the mocked gateway (src/mocks/handlers.ts).
-const BUYER = { email: 'buyer@sample.test', password: 'sample-password-1' };
-
-async function logIn(page: Page, who: typeof BUYER) {
-	await page.goto('/auth/login');
-	await page.getByLabel(/^Email/).fill(who.email);
-	await page.getByLabel(/^Password/).fill(who.password);
-	await page.getByRole('button', { name: 'Log in' }).click();
-	await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible();
-}
+import { expect, test } from '@playwright/test';
+import { registerBuyer } from './accounts.js';
 
 /** An unsigned JWT like the mock's, with any expiry. */
 const jwt = (exp: number) => {
@@ -23,7 +13,7 @@ test('an anonymous visitor is sent to log in, then back', async ({ page }) => {
 });
 
 test('a buyer gets the designed 403 on the studio', async ({ page }) => {
-	await logIn(page, BUYER);
+	await registerBuyer(page);
 	const response = await page.goto('/studio');
 	expect(response?.status()).toBe(403);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Backstage only');
@@ -33,7 +23,7 @@ test('a buyer gets the designed 403 on the studio', async ({ page }) => {
 });
 
 test('a buyer cannot post to the studio either', async ({ page, baseURL }) => {
-	await logIn(page, BUYER);
+	await registerBuyer(page);
 	const response = await page.request.post('/studio', {
 		headers: { origin: baseURL!, accept: 'application/json' },
 		form: { anything: '1' }
