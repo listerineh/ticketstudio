@@ -1,6 +1,16 @@
 import { defineConfig } from '@playwright/test';
 
+// The app runs against the in-process MSW gateway by default, so e2e needs no backend.
+// E2E_GATEWAY=real points it at a running ticketmesh (`make up`, gateway on :8080) instead.
+const real = process.env.E2E_GATEWAY === 'real';
+
 export default defineConfig({
-	webServer: { command: 'npm run build && npm run preview', port: 4173 },
+	webServer: {
+		command: 'npm run build && npm run preview',
+		port: 4173,
+		env: real
+			? { GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://localhost:8080' }
+			: { GATEWAY_URL: 'http://gateway.mock', MOCK_GATEWAY: '1' }
+	},
 	testMatch: '**/*.e2e.{ts,js}'
 });

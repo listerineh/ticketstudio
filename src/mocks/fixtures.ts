@@ -19,8 +19,18 @@ export const EVENT_ID = 'e0000000-0000-4000-8000-000000000001';
 export const HOLD_ID = 'f0000000-0000-4000-8000-000000000001';
 export const ORDER_ID = 'a0000000-0000-4000-8000-000000000001';
 
+/** An unsigned JWT with the claims identity puts in a real one. The BFF never verifies it. */
+export function mockJwt(sub: string, roles: string[], ttlSeconds = 900, now = Date.now()) {
+	const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+	const iat = Math.floor(now / 1000);
+	return `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub, roles, iat, exp: iat + ttlSeconds, iss: 'mock' })}.mock`;
+}
+
+export const ORGANIZER_ID = 'b0000000-0000-4000-8000-000000000002';
+
 export const sample = {
 	credentials: { email: 'buyer@sample.test', password: 'sample-password-1' },
+	organizer: { email: 'organizer@sample.test', password: 'sample-password-1' },
 
 	registered: Registered.parse({ id: BUYER_ID, email: 'buyer@sample.test', roles: ['buyer'] }),
 

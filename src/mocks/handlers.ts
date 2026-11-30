@@ -4,7 +4,7 @@
  * only that a token is present, the way the sidecars reject a missing one.
  */
 import { http, HttpResponse } from 'msw';
-import { sample } from './fixtures.js';
+import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
 
 export const GATEWAY = 'http://gateway.mock';
 
@@ -20,20 +20,51 @@ export function errorResponse(
 	return HttpResponse.json({ error }, { status, headers: init.headers });
 }
 
+interface MockUser {
+	id: string;
+	password: string;
+	roles: string[];
+}
+
+/** Seeded accounts; registrations add buyers. Reset between tests with `resetMockUsers`. */
+const users = new Map<string, MockUser>();
+export function resetMockUsers() {
+	users.clear();
+	users.set(sample.credentials.email, {
+		id: BUYER_ID,
+		password: sample.credentials.password,
+		roles: ['buyer']
+	});
+	users.set(sample.organizer.email, {
+		id: ORGANIZER_ID,
+		password: sample.organizer.password,
+		roles: ['organizer']
+	});
+}
+resetMockUsers();
+
 const signedIn = (request: Request) =>
 	request.headers.get('authorization')?.startsWith('Bearer ')
 		? null
 		: errorResponse(401, 'unauthorized', 'missing bearer token');
 
 export const handlers = [
-	http.post(`${GATEWAY}/v1/auth/register`, () =>
-		HttpResponse.json(sample.registered, { status: 201 })
-	),
+	http.post(`${GATEWAY}/v1/auth/register`, async ({ request }) => {
+		const { email, password } = (await request.json()) as { email: string; password: string };
+		if (users.has(email)) return errorResponse(409, 'email_taken', 'email already registered');
+		const id = crypto.randomUUID();
+		users.set(email, { id, password, roles: ['buyer'] });
+		return HttpResponse.json({ id, email, roles: ['buyer'] }, { status: 201 });
+	}),
 	http.post(`${GATEWAY}/v1/auth/token`, async ({ request }) => {
-		const body = (await request.json()) as { email?: string; password?: string };
-		return body.email === sample.credentials.email && body.password === sample.credentials.password
-			? HttpResponse.json(sample.token)
-			: errorResponse(401, 'invalid_credentials', 'email or password is incorrect');
+		const { email, password } = (await request.json()) as { email: string; password: string };
+		const user = users.get(email);
+		if (!user || user.password !== password)
+			return errorResponse(401, 'invalid_credentials', 'email or password is incorrect');
+		return HttpResponse.json(
+			{ access_token: mockJwt(user.id, user.roles), token_type: 'Bearer', expires_in: 900 },
+			{ headers: { 'cache-control': 'no-store' } }
+		);
 	}),
 
 	http.get(`${GATEWAY}/v1/events`, () =>

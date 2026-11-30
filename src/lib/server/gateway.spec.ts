@@ -15,7 +15,7 @@ const gateway = (options: Partial<Parameters<typeof createGateway>[0]> = {}) =>
 describe('gateway client: happy paths against the mock', () => {
 	it('exchanges credentials for a token', async () => {
 		const result = await gateway().token(sample.credentials);
-		expect(result).toEqual({ ok: true, status: 200, value: sample.token });
+		expect(result.ok && result.value).toMatchObject({ token_type: 'Bearer', expires_in: 900 });
 	});
 
 	it('lists, reads and checks seats of events', async () => {

@@ -1,0 +1,89 @@
+import type { Cookies } from '@sveltejs/kit';
+import { describe, expect, it, vi } from 'vitest';
+import { mockJwt } from '../../mocks/fixtures.js';
+import {
+	SESSION_COOKIE,
+	canUseStudio,
+	decodeSession,
+	endSession,
+	startSession
+} from './session.js';
+
+const NOW = 1_800_000_000;
+const at = (seconds: number) => seconds * 1000;
+
+const fakeCookies = () =>
+	({ set: vi.fn(), delete: vi.fn() }) as unknown as Cookies & {
+		set: ReturnType<typeof vi.fn>;
+		delete: ReturnType<typeof vi.fn>;
+	};
+
+describe('decodeSession', () => {
+	it('reads the subject, roles and expiry', () => {
+		const token = mockJwt('user-1', ['buyer', 'organizer'], 900, at(NOW));
+		expect(decodeSession(token, NOW)).toEqual({
+			token,
+			userId: 'user-1',
+			roles: ['buyer', 'organizer'],
+			expiresAt: NOW + 900
+		});
+	});
+
+	it('drops roles the app does not know', () => {
+		const token = mockJwt('user-1', ['buyer', 'superuser'], 900, at(NOW));
+		expect(decodeSession(token, NOW)?.roles).toEqual(['buyer']);
+	});
+
+	it.each([
+		['no cookie', undefined],
+		['not a JWT', 'abc'],
+		['garbage payload', 'a.%%%.c'],
+		['payload without a subject', `a.${Buffer.from('{"exp":9999999999}').toString('base64url')}.c`]
+	])('is signed out with %s', (_, token) => {
+		expect(decodeSession(token, NOW)).toBeNull();
+	});
+
+	it('is signed out once the token expired', () => {
+		const token = mockJwt('user-1', ['buyer'], 900, at(NOW));
+		expect(decodeSession(token, NOW + 899)).not.toBeNull();
+		expect(decodeSession(token, NOW + 900)).toBeNull();
+	});
+});
+
+describe('startSession / endSession', () => {
+	it('stores the token httpOnly, Secure, SameSite=Lax, for as long as it lives', () => {
+		const cookies = fakeCookies();
+		startSession(cookies, mockJwt('user-1', ['buyer'], 900, at(NOW)), 900, NOW);
+		expect(cookies.set).toHaveBeenCalledWith(SESSION_COOKIE, expect.any(String), {
+			path: '/',
+			httpOnly: true,
+			secure: true,
+			sameSite: 'lax',
+			maxAge: 900
+		});
+	});
+
+	it('never outlives the token, whatever expires_in says', () => {
+		const cookies = fakeCookies();
+		startSession(cookies, mockJwt('user-1', ['buyer'], 60, at(NOW)), 900, NOW);
+		expect(cookies.set.mock.calls[0][2].maxAge).toBe(60);
+	});
+
+	it('deletes the cookie on logout', () => {
+		const cookies = fakeCookies();
+		endSession(cookies);
+		expect(cookies.delete).toHaveBeenCalledWith(
+			SESSION_COOKIE,
+			expect.objectContaining({ path: '/' })
+		);
+	});
+});
+
+describe('canUseStudio', () => {
+	it('opens the studio to organizers, businesses and admins, not buyers', () => {
+		expect(canUseStudio(['buyer'])).toBe(false);
+		expect(canUseStudio(['buyer', 'organizer'])).toBe(true);
+		expect(canUseStudio(['business'])).toBe(true);
+		expect(canUseStudio(['admin'])).toBe(true);
+	});
+});

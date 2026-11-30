@@ -24,7 +24,7 @@
 >
 
 <div class="flex min-h-dvh flex-col">
-	<Header />
+	<Header user={data.user} />
 	<main id="main" tabindex="-1" class="flex-1 outline-none">
 		{@render children()}
 	</main>

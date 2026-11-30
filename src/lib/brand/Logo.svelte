@@ -7,12 +7,15 @@
 	let {
 		size = 'm',
 		tone = 'color',
-		endorsement
+		endorsement,
+		hideNameBelow
 	}: {
 		size?: 's' | 'm' | 'l';
 		tone?: 'color' | 'mono';
 		/** The endorsement line, translated by the caller (m.powered_by()). */
 		endorsement?: string;
+		/** Below this viewport width show the mark alone; the name stays for screen readers. */
+		hideNameBelow?: 360 | 400;
 	} = $props();
 
 	const scale = $derived(
@@ -27,7 +30,13 @@
 <span class="inline-flex items-center gap-[0.4em] leading-none {scale.name}">
 	<Mark size={scale.mark} {tone} />
 	<span class="flex flex-col">
-		<span class="font-display tracking-wide uppercase">TicketStudio</span>
+		<span
+			class="font-display tracking-wide uppercase {hideNameBelow === 400
+				? 'max-[399px]:sr-only'
+				: hideNameBelow === 360
+					? 'max-[359px]:sr-only'
+					: ''}">TicketStudio</span
+		>
 		{#if endorsement}
 			<span class="mt-[0.35em] font-sans font-semibold tracking-normal normal-case {scale.note}"
 				>{endorsement}</span

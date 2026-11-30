@@ -5,9 +5,6 @@ test('the header language switch keeps the current page', async ({ page }) => {
 	await page.getByRole('banner').getByRole('link', { name: 'Español' }).click();
 	await expect(page).toHaveURL(/\/es\/studio\?from=test$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Estudio');
-	await expect(
-		page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Estudio' })
-	).toHaveAttribute('aria-current', 'page');
 });
 
 test('an unknown page is a designed 404, in the visitor language, with no internals', async ({

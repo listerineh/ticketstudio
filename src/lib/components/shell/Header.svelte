@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The top bar: the brand home, the main navigation and a one-tap language switch. Kept to one
-	// row from 320 px, so the show starts right under it on a phone.
+	// The top bar: the brand home, the areas this visitor can use, a one-tap language switch and
+	// the account action. One row from 320 px, so the show starts right under it on a phone.
 	import type { Path } from '$app/types';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -9,31 +9,55 @@
 	import { deLocalizeHref, localizeHref } from '#lib/paraglide/runtime.js';
 	import LanguageLinks from './LanguageLinks.svelte';
 
+	let { user }: { user: { studio: boolean } | null } = $props();
+
 	const here = $derived(deLocalizeHref(page.url.pathname));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
-	const nav = [{ path: '/studio', label: m.nav_studio }];
+	const nav = $derived(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : []);
+	// Logging in from a page brings the visitor back to it; not from the account pages themselves.
+	const loginHref = $derived(
+		resolve(
+			(localizeHref('/auth/login') +
+				(here.startsWith('/auth/')
+					? ''
+					: `?next=${encodeURIComponent(page.url.pathname + page.url.search)}`)) as Path
+		)
+	);
+	const item =
+		'inline-flex min-h-11 items-center text-sm font-semibold tracking-wide uppercase underline-offset-4 hover:underline';
 </script>
 
 <header class="border-b border-line">
-	<div class="mx-auto flex h-14 max-w-6xl items-center gap-5 px-4 sm:px-6">
+	<div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-5 sm:px-6">
 		<a href={link('/')} class="-my-2 py-2" aria-current={here === '/' ? 'page' : undefined}>
-			<Logo size="s" />
+			<!-- More items in the bar (the studio link) means the name gives way sooner. -->
+			<Logo size="s" hideNameBelow={nav.length ? 400 : 360} />
 		</a>
-		<nav aria-label={m.nav_main()} class="ml-auto">
-			<ul class="flex gap-5">
-				{#each nav as item (item.path)}
-					{@const current = here === item.path || here.startsWith(`${item.path}/`)}
-					<li>
-						<a
-							href={link(item.path)}
-							aria-current={current ? 'page' : undefined}
-							class="inline-flex min-h-11 items-center text-sm font-semibold tracking-wide uppercase underline-offset-4 hover:underline aria-[current]:underline"
-							>{item.label()}</a
-						>
-					</li>
-				{/each}
-			</ul>
-		</nav>
-		<LanguageLinks only="others" class="text-sm" />
+		{#if nav.length}
+			<nav aria-label={m.nav_main()} class="ml-auto">
+				<ul class="flex gap-5">
+					{#each nav as entry (entry.path)}
+						{@const current = here === entry.path || here.startsWith(`${entry.path}/`)}
+						<li>
+							<a
+								href={link(entry.path)}
+								aria-current={current ? 'page' : undefined}
+								class="{item} aria-[current]:underline">{entry.label()}</a
+							>
+						</li>
+					{/each}
+				</ul>
+			</nav>
+		{/if}
+		<LanguageLinks only="others" class="text-sm {nav.length ? '' : 'ml-auto'}" />
+		{#if user}
+			<form method="POST" action={link('/auth/logout')}>
+				<button type="submit" class={item}>{m.auth_logout()}</button>
+			</form>
+		{:else}
+			<a href={loginHref} class={item} aria-current={here === '/auth/login' ? 'page' : undefined}
+				>{m.auth_login()}</a
+			>
+		{/if}
 	</div>
 </header>
