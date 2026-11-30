@@ -7,7 +7,7 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 - [x] Checkpoint A: clean clone → every command green, locally and in CI
 - [x] 3. Tokens, themes and type (contrast test, no theme flash, reduced motion) — the Storybook token page moves to task 4
 - [x] 4. Storybook (with the token page), actions and fields (Button, Field, TextInput, PasswordInput, Select)
-- [ ] 5. Feedback and overlays (Toast, Dialog, Sheet, Skeleton, EmptyState, ErrorState, Badge)
+- [x] 5. Feedback and overlays (Toast, Dialog, Sheet, Skeleton, EmptyState, ErrorState, Badge)
 - [ ] Checkpoint B: Storybook + axe green; visual review with the owner
 - [ ] 6. App shell (layout, language and theme switch, 404/error, skip link)
 - [ ] 7. Typed gateway client + mocked gateway (Zod, Result, MSW)

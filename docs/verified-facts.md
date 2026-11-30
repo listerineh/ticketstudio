@@ -18,3 +18,6 @@ Only numbers that were measured, each with how it was measured and under what co
   - **E2E:** still 5 of 5.
   - **Accessibility gap found:** Bits UI 2.21 marks a disabled option only with `data-disabled`, so a screen reader did not hear that "Palco" was sold out. The Select now adds `aria-disabled`, verified in the browser.
   - **Storybook 10.6.7 on SvelteKit 3:** the dev server failed with `__STORYBOOK_MODULE_TEST__ is not defined`, because `@storybook/sveltekit` only removes SvelteKit 2's app plugins. Filtering SvelteKit 3's new ones (setup, manifest, remote, adapter, service-worker) in `.storybook/main.ts` fixed it. The static build works once `svelte-kit sync` has generated `$app/tsconfig`.
+- 2026-11-30, task 5:
+  - **Tests:** the design system's 22 component tests pass in Chromium, with axe at 0. They now also cover toasts (polite and assertive, never taking focus, errors persist), Dialog and Sheet (named, focus trapped, Escape closes, focus returns), Skeleton and ErrorState. E2E: 5 of 5.
+  - **Bug found by axe:** the toast live regions were `<ul role="alert">` and `<ul role="status">`. A list cannot take those roles, and its items lost their list. The regions are now `<div>`s around a plain list.
