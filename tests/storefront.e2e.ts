@@ -55,15 +55,10 @@ test.describe('S1: the home page lists what is on sale', () => {
 });
 
 test.describe('S2: the event page opens from a shared link', () => {
-	// Against ticketmesh the slug comes from the first card on the home page.
-	async function anEvent(page: import('@playwright/test').Page) {
-		if (!REAL) return '/events/sample-band-live';
-		await page.goto('/');
-		return (await page
-			.getByRole('region', { name: 'On sale' })
-			.getByRole('link')
-			.first()
-			.getAttribute('href'))!;
+	// The same sample event in both modes: the mock serves it, and `npm run seed:sample` puts it
+	// on ticketmesh before an E2E_GATEWAY=real run.
+	async function anEvent(_page: import('@playwright/test').Page) {
+		return '/events/sample-band-live';
 	}
 
 	test('the show leads: date, name, venue, then tickets and the limit', async ({ page }) => {
@@ -76,14 +71,12 @@ test.describe('S2: the event page opens from a shared link', () => {
 		await expect(
 			page.getByRole('region', { name: 'Tickets' }).getByRole('listitem').first()
 		).toBeVisible();
-		if (!REAL) {
-			await expect(h1).toHaveText('Sample band live (sample data)');
-			await expect(page.getByText('Sample theatre · Cuenca')).toBeVisible();
-			await expect(page.getByText('Up to 6 tickets per order.')).toBeVisible();
-			const pista = page.getByRole('listitem').filter({ hasText: 'Pista' });
-			await expect(pista).toContainText('Standing · 120 places');
-			await expect(pista).toContainText('$15');
-		}
+		await expect(h1).toHaveText('Sample band live (sample data)');
+		await expect(page.getByText('Sample theatre · Cuenca')).toBeVisible();
+		await expect(page.getByText('Up to 6 tickets per order.')).toBeVisible();
+		const pista = page.getByRole('listitem').filter({ hasText: 'Pista' });
+		await expect(pista).toContainText('Standing · 120 places');
+		await expect(pista).toContainText('$15');
 	});
 
 	test('the seats show their state once availability arrives (never from the cache)', async ({
@@ -96,14 +89,12 @@ test.describe('S2: the event page opens from a shared link', () => {
 		expect(response.headers()['cache-control']).toBe('no-store');
 		const seats = page.getByRole('region', { name: 'Seats' });
 		await expect(seats.getByText(/Arrow keys move between seats/)).toBeVisible();
-		if (!REAL) {
-			await expect(seats.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
-			await expect(
-				seats.getByRole('gridcell', { name: /^Platea, row A, seat 2, \$35, / })
-			).toBeVisible();
-			await expect(seats.locator('[data-state="unknown"]')).toHaveCount(0);
-			await expect(seats.getByText(/places left/)).toBeVisible();
-		}
+		await expect(seats.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
+		await expect(
+			seats.getByRole('gridcell', { name: /^Platea, row A, seat 2, \$35, / })
+		).toBeVisible();
+		await expect(seats.locator('[data-state="unknown"]')).toHaveCount(0);
+		await expect(seats.getByText(/places left/)).toBeVisible();
 	});
 
 	test('a shared link gets a preview and a cacheable page', async ({ page, request }) => {
@@ -132,7 +123,7 @@ test.describe('S2: the event page opens from a shared link', () => {
 	test.describe('without JavaScript', () => {
 		test.use({ javaScriptEnabled: false });
 		test('the page is complete in the server HTML', async ({ page }) => {
-			await page.goto(REAL ? '/' : '/events/sample-band-live');
+			await page.goto('/events/sample-band-live');
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		});
 	});

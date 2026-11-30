@@ -21,6 +21,7 @@
 		"test:e2e": "playwright test",
 		"i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy url cookie baseLocale --emit-ts-declarations",
 		"brand:icons": "node scripts/brand-icons.ts",
+		"seed:sample": "node scripts/seed-sample-events.ts",
 		"commitlint": "commitlint --edit",
 		"storybook": "storybook dev -p 6006",
 		"build-storybook": "storybook build"
