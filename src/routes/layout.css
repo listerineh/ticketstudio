@@ -54,6 +54,13 @@
 		scrollbar-color: var(--line) var(--ground);
 	}
 
+	/* A word longer than the screen wraps instead of pushing the page sideways. */
+	h1,
+	h2,
+	h3 {
+		overflow-wrap: break-word;
+	}
+
 	::selection {
 		background: var(--ink-yellow);
 		color: var(--ink-black);

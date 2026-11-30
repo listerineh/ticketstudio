@@ -10,7 +10,7 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 - [x] 5. Feedback and overlays (Toast, Dialog, Sheet, Skeleton, EmptyState, ErrorState, Badge)
 - [x] Checkpoint B: Storybook + axe green; visual review with the owner (approved 2026-11-30)
 - [x] 5b. Logo mark, favicon, app icons and default social preview
-- [ ] 6. App shell (layout, language and theme switch, 404/error, skip link)
+- [x] 6. App shell (layout, language and theme switch, 404/error, skip link)
 - [ ] 7. Typed gateway client + mocked gateway (Zod, Result, MSW)
 - [ ] 8. Session: register, log in, log out (BFF, httpOnly cookie)
 - [ ] 9. Guards and security headers (roles, expiry, CSP)

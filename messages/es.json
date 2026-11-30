@@ -5,5 +5,21 @@
 	"home_band": "Boletería · en construcción",
 	"home_title": "Asientos para cada función, vendidos de forma justa.",
 	"home_lede": "TicketStudio está en construcción: una boletería para compradores y un estudio para organizadores, sobre ticketmesh, el backend de preventas masivas.",
-	"language_label": "Idioma"
+	"language_label": "Idioma",
+	"skip_to_content": "Saltar al contenido",
+	"nav_main": "Principal",
+	"nav_studio": "Estudio",
+	"theme_label": "Tema",
+	"theme_light": "Claro",
+	"theme_dark": "Oscuro",
+	"theme_system": "Como el dispositivo",
+	"studio_band": "Estudio · en construcción",
+	"studio_title": "Crea un evento, ponlo a la venta, compártelo.",
+	"studio_lede": "El estudio para negocios llega en la fase 3: locales y sus planos, eventos, ventas y enlaces de referido.",
+	"error_code": "Error {status}",
+	"error_404_title": "No está en cartel",
+	"error_404_message": "Esta página no existe o cambió de lugar. La función sigue en el inicio.",
+	"error_title": "Algo salió mal",
+	"error_message": "Es de nuestro lado, no del tuyo. Intenta de nuevo en un momento.",
+	"error_home": "Ir al inicio"
 }

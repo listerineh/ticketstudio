@@ -5,5 +5,21 @@
 	"home_band": "Box office · being built",
 	"home_title": "Seats for every show, sold fairly.",
 	"home_lede": "TicketStudio is being built: a box office for buyers and a studio for organizers, on top of the ticketmesh flash-sale backend.",
-	"language_label": "Language"
+	"language_label": "Language",
+	"skip_to_content": "Skip to content",
+	"nav_main": "Main",
+	"nav_studio": "Studio",
+	"theme_label": "Theme",
+	"theme_light": "Light",
+	"theme_dark": "Dark",
+	"theme_system": "Match the device",
+	"studio_band": "Studio · being built",
+	"studio_title": "Create an event, put it on sale, share it.",
+	"studio_lede": "The studio for businesses arrives in phase 3: venues and their layouts, events, sales and referral links.",
+	"error_code": "Error {status}",
+	"error_404_title": "Not on the bill",
+	"error_404_message": "This page doesn't exist or has moved. The show goes on at the home page.",
+	"error_title": "Something went wrong",
+	"error_message": "It's on our side, not yours. Try again in a moment.",
+	"error_home": "Go to the home page"
 }

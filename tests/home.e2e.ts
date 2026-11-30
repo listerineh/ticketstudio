@@ -17,8 +17,13 @@ test('the language switch keeps the page and changes the text', async ({ page })
 	await expect(
 		page.getByText('Asientos para cada función, vendidos de forma justa.')
 	).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Español' })).toHaveAttribute('aria-current', 'true');
+	await expect(
+		page.getByRole('navigation', { name: 'Idioma' }).getByRole('link', { name: 'Español' })
+	).toHaveAttribute('aria-current', 'true');
 
-	await page.getByRole('link', { name: 'English' }).click();
+	await page
+		.getByRole('navigation', { name: 'Idioma' })
+		.getByRole('link', { name: 'English' })
+		.click();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });

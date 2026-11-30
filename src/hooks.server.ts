@@ -20,6 +20,7 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 // The theme is decided before the first byte, so the page never flashes the wrong one.
 const handleTheme: Handle = ({ event, resolve }) => {
 	const theme = parseTheme(event.cookies.get(THEME_COOKIE));
+	event.locals.theme = theme;
 	return resolve(event, {
 		transformPageChunk: ({ html }) => html.replace('%theme%', themeAttribute(theme))
 	});

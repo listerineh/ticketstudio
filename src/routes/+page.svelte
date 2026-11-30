@@ -6,7 +6,7 @@
 	A placeholder home set in the chicha poster world, until the box office exists (phase 2).
 	It shows the tokens at work: bands lettered in black, display lettering, the yellow action band.
 -->
-<main class="pb-16">
+<div class="pb-16">
 	<p class="bg-band-hook px-5 py-2.5 text-lg font-bold tracking-wide text-band-text uppercase">
 		{m.home_band()}
 	</p>
@@ -22,4 +22,4 @@
 		{m.powered_by()}
 	</p>
 	<p class="mx-auto mt-6 max-w-[65ch] px-5 text-lg text-pretty text-muted">{m.home_lede()}</p>
-</main>
+</div>

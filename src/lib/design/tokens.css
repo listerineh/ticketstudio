@@ -55,7 +55,11 @@
 	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
-	--text-display-xl: clamp(4rem, 19vw, 6rem); /* the artist, filling a phone's width */
+	--text-display-xl: clamp(
+		3.5rem,
+		17vw,
+		6rem
+	); /* the artist, filling a phone; a 12-letter name still fits at 320 px */
 	--text-display-l: clamp(2.5rem, 11vw, 4.5rem);
 	--text-display-m: clamp(1.75rem, 7vw, 2.5rem);
 	--leading-display: 0.88;
