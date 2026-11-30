@@ -62,7 +62,47 @@ Five vertical slices (a–e). Each one lands in both repositories in the same or
 
 ### Slice (b): pick and hold seats (S3 seated, S4, S5)
 
-Selection within the event's limit; hold with an `Idempotency-Key` per intent; the hold bar with countdown; release; 409 recovery that marks taken seats and keeps the rest; login and return with the selection kept. ticketmesh: C6 my active hold (`GET /v1/inventory/holds?status=held`).
+Planned at Checkpoint (a), 2026-11-30, on the code slice (a) built. Seated blocks only; standing zones join in slice (d).
+
+Decisions for this slice:
+
+- **The selection lives in the URL** (`/events/{slug}?seats=platea-B-4,platea-B-5`). It survives a reload and the round trip through log in (the guard's `next` keeps the query), and needs no storage.
+- **A hold is a form action** (`?/hold`) with a hidden `Idempotency-Key` generated once per page render: a double tap or a retry after a timeout reuses it, so ticketmesh never makes two holds. It works without JavaScript; with it, the page updates in place.
+- **The selection limit** is the event's `maxPerOrder`, capped at 10 (inventory's `maxSeatsPerHold`); `onePerAccount` means **one ticket per buyer account** (owner's decision, 2026-11-30: set when the event is created, either a maximum of tickets per buyer or just one). Without limits, 10.
+- **The countdown** runs from the hold's `expiresAt` corrected by the server's clock (the BFF returns its `now`), so a phone with a wrong clock still shows the right time.
+
+- [ ] **Task b1: contract for holds and C6 (TicketStudio).**
+  - Schema and client for `GET /v1/inventory/holds?status=held` (C6, the caller's active holds).
+  - A stateful mock: holds per buyer, a 409 `seats_unavailable` with `details.unavailable` when another buyer has a seat, idempotent replays, release, expiry; availability reflects mock holds.
+  - Acceptance: every path above unit-tested through the client; the existing mock tests still pass.
+  - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, specs. Size: M.
+- [ ] **Task b2: the caller's active holds in inventory (ticketmesh).**
+  - `GET /v1/inventory/holds?status=held` → `{items: Hold[]}` for the caller (X-User-Id), newest first; a hold past `expiresAt` is not active. The sidecar's `GET /v1/inventory/holds=authenticated` already covers it.
+  - Acceptance: another buyer's holds never appear; expired and released ones do not either.
+  - Verify: Go unit tests (API) and an integration test (store), `make test-inventory-it`. Size: S.
+- [ ] **Task b3: selecting seats on the map.**
+  - Seats become selectable: `aria-selected`, click or Space toggles, only available seats; the limit stops more with a message; the selection mirrors `?seats=`.
+  - A pure selection model (toggle, limit, taken seats removed, URL round trip), unit-tested.
+  - Acceptance: keyboard and pointer both work; axe 0; selecting on the 2,000-seat map stays under INP 100 ms; a seat that becomes held or sold by polling leaves the selection with a notice.
+  - Files: `src/lib/components/seat-map/*`, the event page. Size: M.
+- [ ] **Task b4: holding the selection (S4, S5).**
+  - `?/hold` on the event page: anonymous visitors go to log in and come back with `?seats=` intact; the BFF places the hold with the form's key.
+  - A 409 names the taken seats, marks them on the map, keeps the rest selected and offers one tap to hold what is left (S5).
+  - Acceptance: works without JavaScript; a double submit makes one hold (same key); a 429 or 503 shows a retry message and keeps the selection.
+  - Files: `src/routes/events/[slug]/+page.server.ts`, the page, messages, e2e. Size: M.
+- [ ] **Task b5: the hold bar and resuming a hold (S4).**
+  - The hold shows in a bar fixed to the bottom on phones (the poster's yellow action band): seats, total, the countdown, Release (`?/release`). At 60 s it says so; at 0 the hold lapses, the map refreshes and the selection returns.
+  - Signed in, the event page loads the buyer's active hold for this event (C6), so a reload or a new tab finds it again.
+  - Acceptance: countdown right with a skewed client clock; release frees the seats on the map; reload restores the bar.
+  - Files: a `HoldBar` component (+ story, browser spec), the event page. Size: M.
+
+### Checkpoint (b)
+
+- [ ] S3 (seated), S4 and S5 pass e2e against the mock in CI and against ticketmesh locally, including two buyers racing for one seat on the real stack (one hold, one 409 recovered in one tap).
+- [ ] Measured and recorded: tap → hold confirmed p95 ≤ 400 ms on the local stack; seat selection INP with 2,000 seats.
+- [ ] Review; then the task-level plan for slice (c).
+
+Decided at planning (owner, 2026-11-30): the limit is configured when the event is created: a maximum of tickets per buyer, or exactly one (`onePerAccount`, one ticket per account).
 
 ### Slice (c): pay and watch it settle (S6)
 
