@@ -1,0 +1,238 @@
+/**
+ * The BFF's only way to ticketmesh. Server-only (src/lib/server): the access token, the
+ * gateway URL and every raw response stay on the server; pages get a typed Result.
+ *
+ * Each call sends a fresh X-Request-Id (the gateway, sidecars and services log it), runs under
+ * a deadline, and parses the body with the shared Zod schema. A body that breaks the contract
+ * throws in development and is reported and answered as `unavailable` in production.
+ */
+import type { z } from 'zod';
+import {
+	AccessToken,
+	CatalogEvent,
+	type Credentials,
+	ErrorEnvelope,
+	EventPage,
+	type EventInput,
+	type EventStatus,
+	Hold,
+	type HoldInput,
+	NotificationList,
+	Order,
+	type OrderInput,
+	Registered,
+	SeatSummary,
+	WsTicket
+} from '#lib/api/schemas.js';
+import { type ApiError, type Result, fail, kindFor, ok } from '#lib/api/result.js';
+
+export interface GatewayOptions {
+	/** e.g. http://localhost:8080 (ticketmesh `make up`). */
+	baseUrl: string;
+	/** SvelteKit's event.fetch in requests; global fetch elsewhere. */
+	fetch?: typeof fetch;
+	/** Per-call deadline. The gateway's own is 10 s; we give up sooner and say so. */
+	deadlineMs?: number;
+	/** Development: a contract break throws, so it is fixed instead of hidden. */
+	strict?: boolean;
+	/** Production: where contract breaks are reported (logs, later the error tracker). */
+	onContractError?: (report: ContractReport) => void;
+	/** Request id generator; tests pin it. */
+	requestId?: () => string;
+}
+
+export interface ContractReport {
+	method: string;
+	path: string;
+	status: number;
+	requestId: string;
+	issues: { path: string; message: string }[];
+}
+
+export class ContractError extends Error {
+	constructor(readonly report: ContractReport) {
+		super(
+			`ticketmesh ${report.method} ${report.path} (${report.status}) broke the contract: ` +
+				report.issues.map((i) => `${i.path || '(root)'} ${i.message}`).join('; ')
+		);
+	}
+}
+
+interface Call<S extends z.ZodType> {
+	method: 'GET' | 'POST' | 'DELETE';
+	path: string;
+	schema: S | null; // null: no body expected (204)
+	token?: string;
+	body?: unknown;
+	idempotencyKey?: string;
+	/** Error statuses whose body is the success schema (orders answers a rejection with the order). */
+	alsoAccept?: number[];
+}
+
+const DEFAULT_DEADLINE_MS = 5000;
+
+export function createGateway(options: GatewayOptions) {
+	const base = options.baseUrl.replace(/\/+$/, '');
+	const doFetch = options.fetch ?? fetch;
+	const deadline = options.deadlineMs ?? DEFAULT_DEADLINE_MS;
+	const newId = options.requestId ?? (() => crypto.randomUUID().replaceAll('-', ''));
+	const report = options.onContractError ?? ((r) => console.error(new ContractError(r).message));
+
+	async function call<S extends z.ZodType>(c: Call<S>): Promise<Result<z.infer<S>>> {
+		const requestId = newId();
+		const headers: Record<string, string> = {
+			accept: 'application/json',
+			'x-request-id': requestId
+		};
+		if (c.token) headers.authorization = `Bearer ${c.token}`;
+		if (c.idempotencyKey) headers['idempotency-key'] = c.idempotencyKey;
+		if (c.body !== undefined) headers['content-type'] = 'application/json';
+
+		let response: Response;
+		try {
+			response = await doFetch(`${base}${c.path}`, {
+				method: c.method,
+				headers,
+				body: c.body === undefined ? undefined : JSON.stringify(c.body),
+				signal: AbortSignal.timeout(deadline)
+			});
+		} catch (err) {
+			const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
+			return fail({
+				kind: 'unavailable',
+				status: 0,
+				code: timedOut ? 'timeout' : 'network',
+				message: timedOut ? `no answer within ${deadline} ms` : 'the gateway could not be reached',
+				requestId
+			});
+		}
+
+		const status = response.status;
+		const success = response.ok || (c.alsoAccept ?? []).includes(status);
+		if (success && (c.schema === null || status === 204))
+			return ok(undefined as z.infer<S>, status);
+
+		const json: unknown = await response.json().catch(() => undefined);
+		if (success && c.schema) {
+			const parsed = c.schema.safeParse(json);
+			if (parsed.success) return ok(parsed.data, status);
+			// An accepted error status may still carry a plain envelope (from the gateway or a
+			// sidecar): that is an error, not a broken contract.
+			if (response.ok || !ErrorEnvelope.safeParse(json).success)
+				return contractBroken(c, status, requestId, parsed.error.issues);
+		}
+
+		const envelope = ErrorEnvelope.safeParse(json);
+		const error: ApiError = {
+			kind: kindFor(status),
+			status,
+			code: envelope.success ? envelope.data.error.code : `http_${status}`,
+			message: envelope.success ? envelope.data.error.message : response.statusText,
+			requestId: (envelope.success && envelope.data.error.request_id) || requestId
+		};
+		if (envelope.success && envelope.data.error.details !== undefined)
+			error.details = envelope.data.error.details;
+		const retryAfter = Number(response.headers.get('retry-after'));
+		if (response.headers.has('retry-after') && Number.isFinite(retryAfter))
+			error.retryAfter = retryAfter;
+		return fail(error);
+	}
+
+	function contractBroken<T>(
+		c: Call<z.ZodType>,
+		status: number,
+		requestId: string,
+		issues: z.core.$ZodIssue[]
+	): Result<T> {
+		const r: ContractReport = {
+			method: c.method,
+			path: c.path.split('?')[0],
+			status,
+			requestId,
+			issues: issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+		};
+		if (options.strict) throw new ContractError(r);
+		report(r);
+		return fail({
+			kind: 'unavailable',
+			status,
+			code: 'contract_mismatch',
+			message: 'the gateway answered in an unexpected shape',
+			requestId
+		});
+	}
+
+	const seg = encodeURIComponent;
+
+	return {
+		// identity
+		register: (body: Credentials) =>
+			call({ method: 'POST', path: '/v1/auth/register', schema: Registered, body }),
+		token: (body: Credentials) =>
+			call({ method: 'POST', path: '/v1/auth/token', schema: AccessToken, body }),
+
+		// catalog
+		listEvents: (q: { status?: EventStatus; limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.status) params.set('status', q.status);
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({ method: 'GET', path: `/v1/events${qs}`, schema: EventPage });
+		},
+		getEvent: (id: string) =>
+			call({ method: 'GET', path: `/v1/events/${seg(id)}`, schema: CatalogEvent }),
+		createEvent: (token: string, body: EventInput) =>
+			call({ method: 'POST', path: '/v1/events', schema: CatalogEvent, token, body }),
+		publishEvent: (token: string, id: string) =>
+			call({ method: 'POST', path: `/v1/events/${seg(id)}/publish`, schema: CatalogEvent, token }),
+
+		// inventory
+		seats: (eventId: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/inventory/events/${seg(eventId)}/seats`,
+				schema: SeatSummary
+			}),
+		placeHold: (token: string, body: HoldInput, idempotencyKey: string) =>
+			call({
+				method: 'POST',
+				path: '/v1/inventory/holds',
+				schema: Hold,
+				token,
+				body,
+				idempotencyKey
+			}),
+		getHold: (token: string, id: string) =>
+			call({ method: 'GET', path: `/v1/inventory/holds/${seg(id)}`, schema: Hold, token }),
+		releaseHold: (token: string, id: string) =>
+			call({ method: 'DELETE', path: `/v1/inventory/holds/${seg(id)}`, schema: null, token }),
+
+		// orders: a rejection (seats gone 409, not on sale 404) still answers with the order
+		placeOrder: (token: string, body: OrderInput, idempotencyKey: string) =>
+			call({
+				method: 'POST',
+				path: '/v1/orders',
+				schema: Order,
+				token,
+				body,
+				idempotencyKey,
+				alsoAccept: [404, 409]
+			}),
+		getOrder: (token: string, id: string) =>
+			call({ method: 'GET', path: `/v1/orders/${seg(id)}`, schema: Order, token }),
+
+		// notifier
+		notifications: (token: string, limit = 50) =>
+			call({
+				method: 'GET',
+				path: `/v1/notifications?limit=${limit}`,
+				schema: NotificationList,
+				token
+			}),
+		wsTicket: (token: string) =>
+			call({ method: 'POST', path: '/v1/notifications/ws-ticket', schema: WsTicket, token })
+	};
+}
+
+export type Gateway = ReturnType<typeof createGateway>;

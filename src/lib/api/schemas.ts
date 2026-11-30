@@ -1,0 +1,191 @@
+/**
+ * The ticketmesh gateway's wire format, as Zod schemas. Read from the services' own code
+ * (catalog domain.ts, identity authapi.go, inventory api.go + store, orders api.py, notifier
+ * events.ts) and kept as the one contract the BFF, the mocks and the tests share.
+ *
+ * Objects strip unknown keys (Zod's default), so a field the backend adds later does not break
+ * the frontend; a field that disappears or changes type does, loudly.
+ */
+import { z } from 'zod';
+
+const id = z.string().min(1).max(128);
+const uuid = z.uuid();
+const seatId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+const currency = z.string().regex(/^[A-Z]{3}$/);
+const timestamp = z.iso.datetime({ offset: true });
+const cents = z.number().int().min(0);
+
+/** Every error from the gateway, the sidecars and the services (except OAuth form errors). */
+export const ErrorEnvelope = z.object({
+	error: z.object({
+		code: z.string(),
+		message: z.string(),
+		request_id: z.string().optional(),
+		details: z.unknown().optional()
+	})
+});
+export type ErrorEnvelope = z.infer<typeof ErrorEnvelope>;
+
+// ── identity: /v1/auth ────────────────────────────────────────────────────────────────────
+
+export const Credentials = z.object({
+	email: z.email().max(254),
+	password: z.string().min(12).max(128)
+});
+export type Credentials = z.infer<typeof Credentials>;
+
+export const Role = z.enum(['buyer', 'organizer', 'business', 'admin']);
+export type Role = z.infer<typeof Role>;
+
+export const Registered = z.object({ id, email: z.string(), roles: z.array(z.string()) });
+export type Registered = z.infer<typeof Registered>;
+
+export const AccessToken = z.object({
+	access_token: z.string().min(1),
+	token_type: z.literal('Bearer'),
+	expires_in: z.number().int().positive()
+});
+export type AccessToken = z.infer<typeof AccessToken>;
+
+// ── catalog: /v1/events ───────────────────────────────────────────────────────────────────
+
+export const Row = z.object({ label: z.string().min(1).max(8), seats: z.number().int().min(1) });
+export const Section = z.object({
+	id: z.string().regex(/^[a-z0-9-]{1,32}$/),
+	name: z.string().min(1),
+	priceCents: cents,
+	rows: z.array(Row).min(1)
+});
+export const SeatMap = z.object({ sections: z.array(Section).min(1) });
+
+export const EventStatus = z.enum(['draft', 'published', 'cancelled']);
+export type EventStatus = z.infer<typeof EventStatus>;
+
+export const EventInput = z.object({
+	slug: z
+		.string()
+		.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+		.max(80),
+	name: z.string().trim().min(1).max(200),
+	venue: z.object({
+		name: z.string().trim().min(1).max(200),
+		city: z.string().trim().min(1).max(100)
+	}),
+	startsAt: timestamp,
+	currency,
+	seatMap: SeatMap
+});
+export type EventInput = z.infer<typeof EventInput>;
+
+export const CatalogEvent = EventInput.extend({
+	id: uuid,
+	status: EventStatus,
+	capacity: z.number().int().min(0),
+	createdBy: id,
+	createdAt: timestamp,
+	updatedAt: timestamp
+});
+export type CatalogEvent = z.infer<typeof CatalogEvent>;
+
+export const EventPage = z.object({
+	items: z.array(CatalogEvent),
+	nextCursor: z.string().nullable()
+});
+export type EventPage = z.infer<typeof EventPage>;
+
+// ── inventory: /v1/inventory ──────────────────────────────────────────────────────────────
+
+const Counts = {
+	total: z.number().int().min(0),
+	available: z.number().int().min(0),
+	held: z.number().int().min(0),
+	sold: z.number().int().min(0)
+};
+
+/** Availability counts. Per-seat state is not exposed yet (spec gap: seat push). */
+export const SeatSummary = z.object({
+	eventId: uuid,
+	capacity: z.number().int().min(0),
+	...Counts,
+	sections: z.array(z.object({ section: z.string(), ...Counts }))
+});
+export type SeatSummary = z.infer<typeof SeatSummary>;
+
+export const HoldInput = z.object({ eventId: uuid, seatIds: z.array(seatId).min(1).max(10) });
+export type HoldInput = z.infer<typeof HoldInput>;
+
+export const HoldStatus = z.enum(['held', 'confirmed', 'released', 'expired']);
+export const Hold = z.object({
+	holdId: uuid,
+	eventId: uuid,
+	seatIds: z.array(seatId),
+	status: HoldStatus,
+	expiresAt: timestamp,
+	seats: z.array(z.object({ seatId, priceCents: cents })),
+	currency,
+	totalCents: cents
+});
+export type Hold = z.infer<typeof Hold>;
+
+// ── orders: /v1/orders ────────────────────────────────────────────────────────────────────
+
+export const OrderInput = HoldInput.extend({
+	/** A provider token from client-side tokenisation (simulated: tok_ok, tok_declined…). */
+	paymentToken: z
+		.string()
+		.regex(/^tok_[a-z0-9_]{1,32}$/)
+		.optional()
+});
+export type OrderInput = z.infer<typeof OrderInput>;
+
+export const OrderStatus = z.enum([
+	'pending',
+	'awaiting_payment',
+	'rejected',
+	'paid',
+	'cancelled',
+	'expired',
+	'refunding',
+	'refunded'
+]);
+export type OrderStatus = z.infer<typeof OrderStatus>;
+
+export const Order = z.object({
+	orderId: uuid,
+	status: OrderStatus,
+	eventId: uuid,
+	seatIds: z.array(seatId),
+	holdId: uuid.nullable(),
+	totalCents: cents.nullable(),
+	currency: currency.nullable(),
+	holdExpiresAt: timestamp.nullable(),
+	rejectionReason: z.string().nullable(),
+	unavailableSeats: z.array(seatId).nullable(),
+	paymentId: uuid.nullable(),
+	cancellationReason: z.string().nullable(),
+	createdAt: timestamp
+});
+export type Order = z.infer<typeof Order>;
+
+// ── notifier: /v1/notifications ───────────────────────────────────────────────────────────
+
+export const Notification = z.object({
+	id: uuid,
+	orderId: uuid,
+	kind: z.enum(['paid', 'cancelled', 'expired', 'refunded']),
+	at: timestamp,
+	eventId: uuid,
+	seatIds: z.array(seatId),
+	totalCents: cents,
+	currency,
+	paymentId: uuid.optional(),
+	reason: z.enum(['declined', 'invalid_token']).optional()
+});
+export type Notification = z.infer<typeof Notification>;
+
+export const NotificationList = z.object({ items: z.array(Notification) });
+export const WsTicket = z.object({
+	ticket: z.string().min(1),
+	expiresInMs: z.number().int().positive()
+});
+export type WsTicket = z.infer<typeof WsTicket>;
