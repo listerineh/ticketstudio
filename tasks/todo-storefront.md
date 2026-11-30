@@ -7,7 +7,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] a1. Contract for C1, C2, C7: schemas, client, mock, tests (TicketStudio)
 - [x] a2. Layout v2 and event by slug in catalog, event published v2 (ticketmesh)
 - [x] a3. Per-seat availability in inventory, v2 consumer (ticketmesh)
-- [ ] a4. Home page lists what is on sale (S1)
+- [x] a4. Home page lists what is on sale (S1)
 - [ ] a5. Event page by slug, OG, cache, LCP in Geist (S2)
 - [ ] a6. Seat map, read-only, keyboard, 2,000-seat INP
 - [ ] a7. Event page polls availability

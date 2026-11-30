@@ -9,16 +9,22 @@ import { SESSION_COOKIE, decodeSession, endSession, loginRedirect } from '#lib/s
 
 // MOCK_GATEWAY=1 (Playwright, demos) answers ticketmesh calls with the MSW mock in this
 // process, so the whole app runs without the backend. Never set in production.
-// Dev reloads re-run init; the mock must start once per process.
-const MOCK_STARTED = Symbol.for('ticketstudio.mockGateway');
+// Dev reloads re-run init in the same process. MSW refuses a second listen, and a server left
+// from before a reload keeps the old handlers, so the previous one is closed and a fresh one
+// (with the current handlers) takes over.
+const MOCK = Symbol.for('ticketstudio.mockGateway');
 
 export const init: ServerInit = async () => {
-	const global = globalThis as { [MOCK_STARTED]?: true };
-	if (MOCK_GATEWAY && !global[MOCK_STARTED]) {
-		const { mockGateway } = await import('./mocks/node.js');
-		mockGateway.listen({ onUnhandledRequest: 'bypass' });
-		global[MOCK_STARTED] = true;
-	}
+	if (!MOCK_GATEWAY) return;
+	const global = globalThis as { [MOCK]?: { close(): void } };
+	global[MOCK]?.close();
+	const [{ setupServer }, { handlers }] = await Promise.all([
+		import('msw/node'),
+		import('./mocks/handlers.js')
+	]);
+	const server = setupServer(...handlers);
+	server.listen({ onUnhandledRequest: 'bypass' });
+	global[MOCK] = server;
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>

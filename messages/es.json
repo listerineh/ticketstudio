@@ -47,5 +47,13 @@
 	"auth_error_rate_limited": "Demasiados intentos. Espera un minuto e intenta de nuevo.",
 	"error_403_title": "Solo para el backstage",
 	"error_403_message": "El estudio es para negocios. Tu cuenta puede comprar entradas; un administrador puede abrirte una cuenta de negocio.",
-	"error_403_studio_note": "¿Entraste con otra cuenta?"
+	"error_403_studio_note": "¿Entraste con otra cuenta?",
+	"home_on_sale": "A la venta",
+	"home_from": "Desde {price}",
+	"home_sample_notice": "Todos los eventos aquí son datos de ejemplo mientras TicketStudio se construye: nada está realmente a la venta.",
+	"home_empty_title": "Aún no hay nada a la venta",
+	"home_empty_body": "Los eventos aparecen aquí en cuanto un negocio los publica.",
+	"home_error_title": "No se cargaron los eventos",
+	"home_error_body": "La boletería no responde ahora. Intenta de nuevo en un momento.",
+	"home_retry": "Intentar de nuevo"
 }
