@@ -15,6 +15,10 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			// Inline the stylesheet (30 KB raw, 7 KB gzip today) so it stops blocking the first
+			// paint (LCP). The threshold counts raw bytes; tests/first-paint.e2e.ts fails once
+			// the CSS outgrows it.
+			inlineStyleThreshold: 40 * 1024,
 			// Scripts run only from this site or with this response's nonce: no 'unsafe-inline'.
 			// Styles allow inline attributes (Svelte's style: directives and transitions write them).
 			csp: {

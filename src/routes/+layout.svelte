@@ -3,12 +3,17 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { Footer, Header } from '#lib/components/shell/index.js';
 	import './layout.css';
+	// The fonts of the first paint, fetched with the HTML instead of after the stylesheet.
+	import antonLatin from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
+	import geistLatin from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
 </script>
 
 <svelte:head>
+	<link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin="anonymous" />
 	<title>{m.app_name()}</title>
 	<!-- Default share card; event pages override it with their own. -->
 	<meta property="og:site_name" content={m.app_name()} />
