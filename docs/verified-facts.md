@@ -13,4 +13,9 @@ Only numbers that were measured, each with how it was measured and under what co
   - **Contrast:** 32 token pairs in two themes meet WCAG AA in `src/lib/design/contrast.spec.ts`. The tightest is black lettering on the pink band, 6.08:1 (minimum 4.5). The world's forbidden pair, yellow ink as text on paper, measures 1.14:1, which is why inks only appear as bands or as display lettering on black.
   - **No theme flash:** Playwright with JavaScript disabled, a `theme=dark` cookie and a light system renders the first paint black. With no cookie, the page follows the system. 5 of 5 e2e pass.
   - **Type at 375 px:** Anton sets the wordmark at 71.25 px across the width with no horizontal overflow, in both themes and both languages.
+- 2026-11-30, task 4:
+  - **Components:** Button, Field, TextInput, PasswordInput and Select pass 15 of 15 component tests in Chromium (Vitest browser mode). The tests cover keyboard-only use, `aria-busy` while loading, labelling and descriptions, and axe with 0 violations in every variant tested.
+  - **E2E:** still 5 of 5.
+  - **Accessibility gap found:** Bits UI 2.21 marks a disabled option only with `data-disabled`, so a screen reader did not hear that "Palco" was sold out. The Select now adds `aria-disabled`, verified in the browser.
+  - **Storybook 10.6.7 on SvelteKit 3:** the dev server failed with `__STORYBOOK_MODULE_TEST__ is not defined`, because `@storybook/sveltekit` only removes SvelteKit 2's app plugins. Filtering SvelteKit 3's new ones (setup, manifest, remote, adapter, service-worker) in `.storybook/main.ts` fixed it. The static build works once `svelte-kit sync` has generated `$app/tsconfig`.
 
