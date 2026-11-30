@@ -137,3 +137,40 @@ test.describe('S2: the event page opens from a shared link', () => {
 		});
 	});
 });
+
+test.describe('a7: the seat map stays current', () => {
+	// The mock moves one seat on every read, as if another buyer acted.
+	test.skip(REAL, 'needs seats that change on their own: the mock');
+
+	const snapshot = (page: import('@playwright/test').Page) =>
+		page
+			.locator('[role="gridcell"]')
+			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-state')).join());
+
+	test('a seat that changes elsewhere repaints within 5 s, without a reload', async ({ page }) => {
+		await page.goto('/events/sample-band-live');
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		const before = await snapshot(page);
+		await page.waitForResponse((r) => r.url().includes('/availability?event='), { timeout: 7000 });
+		await expect.poll(() => snapshot(page), { timeout: 2000 }).not.toBe(before);
+	});
+
+	test('a hidden tab stops asking, and asks again when it comes back', async ({ page }) => {
+		await page.goto('/events/sample-band-live');
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		let requests = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/availability?event=')) requests++;
+		});
+		const setVisibility = (state: 'hidden' | 'visible') =>
+			page.evaluate((s) => {
+				Object.defineProperty(document, 'visibilityState', { value: s, configurable: true });
+				document.dispatchEvent(new Event('visibilitychange'));
+			}, state);
+		await setVisibility('hidden');
+		await page.waitForTimeout(6000);
+		expect(requests).toBe(0);
+		await setVisibility('visible');
+		await expect.poll(() => requests, { timeout: 2000 }).toBe(1);
+	});
+});

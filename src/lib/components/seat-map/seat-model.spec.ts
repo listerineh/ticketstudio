@@ -58,8 +58,8 @@ describe('layoutBlocks', () => {
 describe('stateOf', () => {
 	it('is unknown until availability arrives, and for seats it does not list', () => {
 		expect(stateOf(null, 'platea-A-2')).toBe('unknown');
-		expect(stateOf({ 'platea-A-2': 'sold' }, 'platea-A-3')).toBe('unknown');
-		expect(stateOf({ 'platea-A-2': 'sold' }, 'platea-A-2')).toBe('sold');
+		expect(stateOf(new Map([['platea-A-2', 'sold']]), 'platea-A-3')).toBe('unknown');
+		expect(stateOf(new Map([['platea-A-2', 'sold']]), 'platea-A-2')).toBe('sold');
 	});
 });
 
@@ -81,9 +81,11 @@ describe('nextSeat', () => {
 
 describe('firstSeat', () => {
 	it('starts on the first available seat', () => {
-		expect(firstSeat(seated, { 'platea-A-2': 'sold', 'platea-A-3': 'available' })).toBe(
-			'platea-A-3'
-		);
+		const states = new Map([
+			['platea-A-2', 'sold'],
+			['platea-A-3', 'available']
+		] as const);
+		expect(firstSeat(seated, states)).toBe('platea-A-3');
 		expect(firstSeat(seated, null)).toBe('platea-A-2');
 	});
 });

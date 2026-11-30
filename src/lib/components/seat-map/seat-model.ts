@@ -87,8 +87,11 @@ export function layoutBlocks(blocks: Block[]): BlockLayout[] {
 	});
 }
 
-export function stateOf(states: Record<string, SeatState> | null, id: string): MapState {
-	return states?.[id] ?? 'unknown';
+/** Seat states keyed by seat id; a reactive map in the page, so only changed seats repaint. */
+export type SeatStates = ReadonlyMap<string, SeatState>;
+
+export function stateOf(states: SeatStates | null, id: string): MapState {
+	return states?.get(id) ?? 'unknown';
 }
 
 export type NavKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' | 'Home' | 'End';
@@ -132,7 +135,7 @@ export function nextSeat(layout: SeatedLayout, fromId: string, key: NavKey): str
 }
 
 /** Where focus starts: the first available seat, else the first seat. */
-export function firstSeat(layout: SeatedLayout, states: Record<string, SeatState> | null): string {
+export function firstSeat(layout: SeatedLayout, states: SeatStates | null): string {
 	const all = layout.rows.flatMap((r) => r.seats);
 	return (all.find((s) => stateOf(states, s.id) === 'available') ?? all[0]).id;
 }

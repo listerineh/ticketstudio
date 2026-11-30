@@ -8,8 +8,8 @@
 
 	const platea = layoutBlocks(blocksOf(mixedEvent.seatMap))[0] as SeatedLayout;
 	const sala = layoutBlocks(blocksOf(largeEvent.seatMap))[0] as SeatedLayout;
-	const mixed = availabilityFor(mixedEvent).seats;
-	const large = availabilityFor(largeEvent).seats;
+	const mixed = new Map(Object.entries(availabilityFor(mixedEvent).seats));
+	const large = new Map(Object.entries(availabilityFor(largeEvent).seats));
 
 	const { Story } = defineMeta({ title: 'Storefront/Seat map' });
 </script>

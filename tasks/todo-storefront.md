@@ -10,7 +10,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] a4. Home page lists what is on sale (S1)
 - [x] a5. Event page by slug, OG, cache, LCP in Geist (S2)
 - [x] a6. Seat map, read-only, keyboard, 2,000-seat INP
-- [ ] a7. Event page polls availability
+- [x] a7. Event page polls availability
 - [ ] Checkpoint (a): mock and real e2e; budgets recorded; review; plan slice (b)
 
 ## Later slices (planned at each checkpoint)

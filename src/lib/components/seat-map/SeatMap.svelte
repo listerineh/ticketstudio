@@ -3,7 +3,6 @@
 	// where the room has them. Read-only for now (slice a); selection joins in slice b.
 	// Keyboard: one seat is in the tab order (roving tabindex); arrows, Home and End move.
 	import { tick } from 'svelte';
-	import type { SeatState } from '#lib/api/schemas.js';
 	import { money } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
@@ -11,6 +10,7 @@
 		type NavKey,
 		ROW_LABEL,
 		SEAT,
+		type SeatStates,
 		type SeatedLayout,
 		firstSeat,
 		nextSeat,
@@ -26,7 +26,7 @@
 	}: {
 		layout: SeatedLayout;
 		/** Seat states from availability; null until it arrives. */
-		states: Record<string, SeatState> | null;
+		states: SeatStates | null;
 		currency: string;
 		locale: string;
 	} = $props();

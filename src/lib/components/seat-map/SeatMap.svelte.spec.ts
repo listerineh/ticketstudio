@@ -11,7 +11,7 @@ import { type SeatedLayout, layoutBlocks } from './seat-model.js';
 const platea = layoutBlocks(blocksOf(mixedEvent.seatMap))[0] as SeatedLayout;
 const sala = layoutBlocks(blocksOf(largeEvent.seatMap))[0] as SeatedLayout;
 
-const props = (layout: SeatedLayout, states: Record<string, SeatState> | null) => ({
+const props = (layout: SeatedLayout, states: ReadonlyMap<string, SeatState> | null) => ({
 	layout,
 	states,
 	currency: 'USD',
@@ -20,11 +20,11 @@ const props = (layout: SeatedLayout, states: Record<string, SeatState> | null) =
 
 describe('SeatMap', () => {
 	it('is a grid of rows and seats, each named with its row, number, price and state', async () => {
-		const states = {
-			'platea-A-2': 'available',
-			'platea-A-3': 'sold',
-			'platea-A-4': 'held'
-		} as const;
+		const states = new Map<string, SeatState>([
+			['platea-A-2', 'available'],
+			['platea-A-3', 'sold'],
+			['platea-A-4', 'held']
+		]);
 		const { container } = render(SeatMap, props(platea, states));
 		await expect.element(page.getByRole('grid', { name: 'Platea: seat map' })).toBeVisible();
 		await expect.element(page.getByRole('row', { name: 'Row A' })).toBeInTheDocument();
@@ -47,7 +47,10 @@ describe('SeatMap', () => {
 	});
 
 	it('has one tab stop and moves with the arrow keys, Home and End', async () => {
-		const { container } = render(SeatMap, props(platea, availabilityFor(mixedEvent).seats));
+		const { container } = render(
+			SeatMap,
+			props(platea, new Map(Object.entries(availabilityFor(mixedEvent).seats)))
+		);
 		const tabbable = () => container.querySelectorAll('[role="gridcell"][tabindex="0"]');
 		expect(tabbable()).toHaveLength(1);
 		(tabbable()[0] as SVGElement).focus();
@@ -71,7 +74,10 @@ describe('SeatMap', () => {
 		} as PerformanceObserverInit);
 
 		const started = performance.now();
-		const { container } = render(SeatMap, props(sala, availabilityFor(largeEvent).seats));
+		const { container } = render(
+			SeatMap,
+			props(sala, new Map(Object.entries(availabilityFor(largeEvent).seats)))
+		);
 		expect(container.querySelectorAll('[role="gridcell"]')).toHaveLength(2000);
 		const renderMs = performance.now() - started;
 

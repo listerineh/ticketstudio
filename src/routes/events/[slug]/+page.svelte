@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import type { Availability } from '#lib/api/schemas.js';
 	import { SeatLegend, SeatMap, layoutBlocks } from '#lib/components/seat-map/index.js';
+	import { changedSeats, documentVisibility, poll } from '#lib/components/seat-map/poll.js';
+	import type { SeatState } from '#lib/api/schemas.js';
 	import { eventDate, money } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -18,18 +21,36 @@
 		m.event_share_description({ date, venue: event.venue.name, city: event.venue.city, from })
 	);
 	const layout = $derived(layoutBlocks(event.layout));
-	let availability = $state<Availability | null>(null);
-	let availabilityFailed = $state(false);
+	// Seat states live in a reactive map: each poll writes only the seats that changed, so a
+	// 2,000-seat map repaints a handful of cells, not all of them.
+	const seatStates = new SvelteMap<string, SeatState>();
+	let zones = $state<Availability['zones'] | null>(null);
+	let loaded = $state(false);
+	let failed = $state(false);
+	let version = -1;
 
-	// Seat states are fetched after the page shows: the page itself may come from the edge cache.
-	onMount(async () => {
+	async function refresh() {
 		try {
 			const res = await fetch(`${page.url.pathname}/availability?event=${event.id}`);
 			if (!res.ok) throw new Error(String(res.status));
-			availability = await res.json();
+			const next: Availability = await res.json();
+			failed = false;
+			if (next.version === version) return;
+			version = next.version;
+			for (const [id, state] of changedSeats(seatStates, next.seats)) seatStates.set(id, state);
+			zones = next.zones;
+			loaded = true;
 		} catch {
-			availabilityFailed = true;
+			// The map keeps its last known states; the message says they may be out of date.
+			failed = true;
 		}
+	}
+
+	// Seat states arrive after the page shows (the page itself may come from the edge cache),
+	// then every 5 s while the page is visible, until slice (c) pushes them instead.
+	onMount(() => {
+		void refresh();
+		return poll(refresh, { intervalMs: 5000, visibility: documentVisibility() });
 	});
 
 	const limit = $derived(
@@ -96,7 +117,7 @@
 		<div class="mt-3 flex flex-col gap-2">
 			<SeatLegend />
 			<p class="text-sm text-muted" aria-live="polite">
-				{availabilityFailed ? m.map_unavailable() : availability ? m.map_hint() : m.map_checking()}
+				{failed ? m.map_unavailable() : loaded ? m.map_hint() : m.map_checking()}
 			</p>
 		</div>
 		<div class="mt-5 flex flex-col gap-8">
@@ -112,13 +133,13 @@
 						<div class="mt-3">
 							<SeatMap
 								layout={block}
-								states={availability?.seats ?? null}
+								states={loaded ? seatStates : null}
 								currency={event.currency}
 								{locale}
 							/>
 						</div>
 					{:else}
-						{@const zone = availability?.zones[block.id]}
+						{@const zone = zones?.[block.id]}
 						<p class="mt-1 text-muted">
 							{zone
 								? m.map_zone_left({ available: zone.available, capacity: block.capacity })
