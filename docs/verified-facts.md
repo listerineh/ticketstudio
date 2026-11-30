@@ -9,3 +9,8 @@ Only numbers that were measured, each with how it was measured and under what co
   - **Bug found:** the language-switch e2e failed on the first run. Paraglide's default strategy ignored the URL, so `/es` rendered in English. The fix put `url` first in the strategy.
 - 2026-11-29, same toolchain: the home page with no components ships **22.8 KB of JavaScript gzipped** (54.7 KB raw, 12 files). Measured over every entry in the Vite client manifest and its imports, after `npm run build`. This is the framework baseline that the spec's budget (120 KB on the event page) is measured against.
 - 2026-11-29, GitHub Actions (ubuntu-latest, Node 24 from `.nvmrc`): the first CI run failed in lint on a clean checkout, because Paraglide's generated files under `project.inlang/` were unformatted. After ignoring them, run `ca2b9fc` passed all three jobs: commits 22 s, quality 48 s (check, lint, unit, build), browser 58 s (Chromium, component tests, e2e). Checkpoint A met.
+- 2026-11-30, task 3 (the chicha poster world, chosen by the owner on the decision page):
+  - **Contrast:** 32 token pairs in two themes meet WCAG AA in `src/lib/design/contrast.spec.ts`. The tightest is black lettering on the pink band, 6.08:1 (minimum 4.5). The world's forbidden pair, yellow ink as text on paper, measures 1.14:1, which is why inks only appear as bands or as display lettering on black.
+  - **No theme flash:** Playwright with JavaScript disabled, a `theme=dark` cookie and a light system renders the first paint black. With no cookie, the page follows the system. 5 of 5 e2e pass.
+  - **Type at 375 px:** Anton sets the wordmark at 71.25 px across the width with no horizontal overflow, in both themes and both languages.
+
