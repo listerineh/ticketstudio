@@ -3,8 +3,8 @@
 Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 
 - [x] 1. Scaffold and tooling (sv create, SvelteKit 3, add-ons, 14-day cooldown)
-- [ ] 2. CI, commitlint, README (en, es), verified-facts
-- [ ] Checkpoint A: clean clone → every command green, locally and in CI
+- [x] 2. CI, commitlint, README (en, es), verified-facts
+- [x] Checkpoint A: clean clone → every command green, locally and in CI
 - [ ] 3. Tokens, themes and type (contrast test, no theme flash, reduced motion)
 - [ ] 4. Actions and fields (Button, Field, TextInput, PasswordInput, Select)
 - [ ] 5. Feedback and overlays (Toast, Dialog, Sheet, Skeleton, EmptyState, ErrorState, Badge)
