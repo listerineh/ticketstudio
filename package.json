@@ -18,13 +18,16 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
-		"test:e2e": "playwright install && playwright test",
-		"i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide"
+		"test:e2e": "playwright test",
+		"i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide",
+		"commitlint": "commitlint --edit"
 	},
 	"engines": {
 		"node": ">=24"
 	},
 	"devDependencies": {
+		"@commitlint/cli": "21.2.4",
+		"@commitlint/config-conventional": "21.2.4",
 		"@eslint/js": "^10.0.1",
 		"@inlang/paraglide-js": "^2.18.2",
 		"@playwright/test": "^1.60.0",
