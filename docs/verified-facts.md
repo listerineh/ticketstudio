@@ -18,4 +18,3 @@ Only numbers that were measured, each with how it was measured and under what co
   - **E2E:** still 5 of 5.
   - **Accessibility gap found:** Bits UI 2.21 marks a disabled option only with `data-disabled`, so a screen reader did not hear that "Palco" was sold out. The Select now adds `aria-disabled`, verified in the browser.
   - **Storybook 10.6.7 on SvelteKit 3:** the dev server failed with `__STORYBOOK_MODULE_TEST__ is not defined`, because `@storybook/sveltekit` only removes SvelteKit 2's app plugins. Filtering SvelteKit 3's new ones (setup, manifest, remote, adapter, service-worker) in `.storybook/main.ts` fixed it. The static build works once `svelte-kit sync` has generated `$app/tsconfig`.
-
