@@ -7,6 +7,7 @@
 
 /* Tokens as Tailwind utilities: bg-ground, text-muted, bg-band-hook, font-display, … */
 @theme inline {
+	--color-ink-black: var(--ink-black);
 	--color-ground: var(--ground);
 	--color-ground-raised: var(--ground-raised);
 	--color-text: var(--text);
