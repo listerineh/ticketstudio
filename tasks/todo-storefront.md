@@ -19,7 +19,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] b1. Contract for holds and C6 my active holds: schema, client, stateful mock (TicketStudio)
 - [x] b2. GET /v1/inventory/holds?status=held for the caller (ticketmesh)
 - [x] b3. Venue plan like a cinema (stage + sections), open a section, pick seats (limit, ?seats=)
-- [ ] b4. Holding the selection: form action with idempotency key, login round trip, 409 recovery
+- [x] b4. Holding the selection: form action with idempotency key, login round trip, 409 recovery
 - [ ] b5. Hold bar with server-corrected countdown, release, resume after reload
 - [ ] Checkpoint (b): mock and real e2e (two buyers race), hold p95 and selection INP recorded; review; plan slice (c)
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { REAL, registerBuyer } from './accounts.js';
+import { REAL, logIn, registerBuyer } from './accounts.js';
 
 // Storefront v1 (SPEC-storefront.md). Against the mock the sample events are known; against
 // ticketmesh only their shape is.
@@ -240,5 +240,82 @@ test.describe('b3: picking seats in a section', () => {
 		await expect(
 			page.getByText('Standing tickets for this section go on sale here soon.')
 		).toBeVisible();
+	});
+});
+
+test.describe('b4: holding the pick', () => {
+	// Holds last 10 minutes and the stack (mock or real) keeps them across runs, so each test
+	// picks seats that are free right now, never the b3 seats, and the tests run one at a time.
+	test.describe.configure({ mode: 'serial' });
+	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
+	const platea = '/events/sample-band-live?section=platea';
+	type Page = import('@playwright/test').Page;
+
+	/** The first `count` free Platea seats at the front, outside the b3 set. */
+	async function freeSeats(page: Page, count: number): Promise<string[]> {
+		await page.goto(platea);
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		const ids = await page
+			.locator('[role="gridcell"][data-state="available"]')
+			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''));
+		const seats = ids.filter((id) => !B3.has(id)).slice(0, count);
+		expect(seats).toHaveLength(count);
+		return seats;
+	}
+	const name = (id: string) => id.replace(/^platea-/, 'Platea ');
+	const withSeats = (seats: string[]) => `${platea}&seats=${seats.join('%2C')}`;
+
+	test('an anonymous hold goes to log in and comes back with the same pick', async ({
+		browser,
+		page
+	}) => {
+		const setup = await browser.newContext();
+		const buyer = await registerBuyer(await setup.newPage());
+		await setup.close();
+
+		const seats = await freeSeats(page, 2);
+		await page.goto(withSeats(seats));
+		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
+		await expect(page).toHaveURL(/\/auth\/login\?next=/);
+		await logIn(page, buyer);
+		await expect(page).toHaveURL(new RegExp(`seats=${seats.join('%2C')}`));
+		await expect(page.getByRole('button', { name: 'Hold 2 for 10 minutes' })).toBeVisible();
+	});
+
+	test('a signed-in buyer holds the pick and sees it held, with its total and time', async ({
+		page
+	}) => {
+		await registerBuyer(page);
+		const seats = await freeSeats(page, 2);
+		await page.goto(withSeats(seats));
+		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
+		const held = page.getByRole('status').filter({ hasText: 'Held for you' });
+		await expect(held).toBeVisible();
+		await expect(held).toContainText(`${name(seats[0])}, ${name(seats[1])} · $70`);
+		await expect(held).toContainText(/Yours until .+\. Paying comes next\./);
+		await expect(page.getByRole('button', { name: /^Hold / })).toHaveCount(0);
+	});
+
+	test('without JavaScript, a seat someone took is named and the rest of the pick stays', async ({
+		browser
+	}) => {
+		const rival = await browser.newPage();
+		await registerBuyer(rival);
+		const [taken, kept] = await freeSeats(rival, 2);
+		await rival.goto(withSeats([taken]));
+		await rival.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+		await expect(rival.getByRole('status').filter({ hasText: 'Held for you' })).toBeVisible();
+		await rival.close();
+
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await registerBuyer(page);
+		await page.goto(withSeats([taken, kept]));
+		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
+		await expect(
+			page.getByText(`Someone else just took ${name(taken)}. The rest of your pick is still here.`)
+		).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Hold 1 for 10 minutes' })).toBeVisible();
+		await context.close();
 	});
 });

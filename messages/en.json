@@ -88,5 +88,12 @@
 	"sel_none": "Pick seats on the map; they stay picked while you look around.",
 	"sel_clear": "Clear",
 	"standing_soon": "Standing tickets for this section go on sale here soon.",
-	"standing_quantity": "How many"
+	"standing_quantity": "How many",
+	"hold_button": "Hold {count} for 10 minutes",
+	"hold_busy": "Lots of people are buying right now. Try again in a few seconds; your pick is still here.",
+	"hold_unavailable": "We couldn't hold your seats just now. Try again; your pick is still here.",
+	"hold_empty": "Pick at least one seat first.",
+	"held_title": "Held for you",
+	"held_seats": "{seats} · {total}",
+	"held_until": "Yours until {time}. Paying comes next."
 }

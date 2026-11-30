@@ -88,5 +88,12 @@
 	"sel_none": "Elige asientos en el mapa; siguen elegidos mientras miras.",
 	"sel_clear": "Quitar",
 	"standing_soon": "Las entradas de pie de esta localidad salen a la venta aquí pronto.",
-	"standing_quantity": "Cuántas"
+	"standing_quantity": "Cuántas",
+	"hold_button": "Reservar {count} por 10 minutos",
+	"hold_busy": "Mucha gente está comprando ahora. Intenta en unos segundos; tu elección sigue aquí.",
+	"hold_unavailable": "No pudimos reservar tus asientos ahora. Intenta de nuevo; tu elección sigue aquí.",
+	"hold_empty": "Primero elige al menos un asiento.",
+	"held_title": "Reservados para ti",
+	"held_seats": "{seats} · {total}",
+	"held_until": "Tuyos hasta las {time}. Lo siguiente es pagar."
 }

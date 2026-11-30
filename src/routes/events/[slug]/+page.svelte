@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { enhance } from '$app/forms';
 	import { replaceState } from '$app/navigation';
+	import { Button } from '#lib/components/button/index.js';
 	import { page } from '$app/state';
 	import type { Availability } from '#lib/api/schemas.js';
 	import {
@@ -22,7 +24,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const event = $derived(data.event);
 	const locale = $derived(getLocale());
@@ -80,8 +82,57 @@
 
 	// The pick lives in `?seats=` too: it survives a reload and the trip through logging in.
 	// Changing it is a shallow URL update: no navigation, no data reload.
-	let picked = $state<string[]>(parseSeats(page.url.searchParams.get('seats')));
-	let notice = $state('');
+	// After a hold attempt the server's answer wins: what is left after a 409, or nothing after a
+	// hold (the hold itself shows instead). Otherwise the URL's pick.
+	// svelte-ignore state_referenced_locally
+	let picked = $state<string[]>(
+		form?.held ? [] : (form?.seats ?? parseSeats(page.url.searchParams.get('seats')))
+	);
+	// svelte-ignore state_referenced_locally
+	let notice = $state(noticeFor(form));
+	let holding = $state(false);
+	// svelte-ignore state_referenced_locally
+	let attempt = $state(form?.attempt ?? 0);
+	const held = $derived(form?.held ?? null);
+
+	/** The seats a 409 named, from the action's answer. */
+	function takenIn(answer: unknown): string[] {
+		return answer && typeof answer === 'object' && 'taken' in answer && Array.isArray(answer.taken)
+			? answer.taken.filter((s): s is string => typeof s === 'string')
+			: [];
+	}
+
+	/** What the hold action's answer says to the buyer; also rendered on the server (no JS). */
+	function noticeFor(answer: typeof form): string {
+		if (!answer || answer.held) return '';
+		switch (answer.failure) {
+			case 'taken':
+				return m.sel_taken({ seats: takenIn(answer).map(seatName).join(', ') });
+			case 'limit':
+				return m.sel_limit({ count: selectionLimit(event.limits) });
+			case 'busy':
+				return m.hold_busy();
+			case 'empty':
+				return m.hold_empty();
+			case undefined:
+				return '';
+			default:
+				return m.hold_unavailable();
+		}
+	}
+
+	// Each answer from the hold action: keep the pick in step and say what happened.
+	$effect(() => {
+		if (!form) return;
+		if (form.attempt !== undefined) attempt = form.attempt;
+		if (form.held) {
+			picked = [];
+			notice = '';
+			return;
+		}
+		if (form.seats) picked = form.seats;
+		notice = noticeFor(form);
+	});
 	const pickLimit = $derived(selectionLimit(event.limits));
 	const priceOf = $derived(
 		new Map(
@@ -247,7 +298,22 @@
 		class="mx-auto mt-8 max-w-6xl px-4 sm:px-6"
 	>
 		<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
-		{#if picked.length}
+		{#if held}
+			{@const heldTotal = money(held.totalCents, held.currency, locale)}
+			<div class="mt-2 border-2 border-text bg-band-action px-4 py-3 text-band-text" role="status">
+				<p class="font-display text-xl uppercase">{m.held_title()}</p>
+				<p class="numeric font-semibold">
+					{m.held_seats({ seats: held.seatIds.map(seatName).join(', '), total: heldTotal })}
+				</p>
+				<p class="text-sm">
+					{m.held_until({
+						time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(
+							new Date(held.expiresAt)
+						)
+					})}
+				</p>
+			</div>
+		{:else if picked.length}
 			<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line py-3">
 				<p class="numeric font-semibold">
 					{m.sel_summary({ count: picked.length, total: money(total, event.currency, locale) })}
@@ -261,6 +327,30 @@
 					{m.sel_clear()}
 				</button>
 			</div>
+			<!--
+				A plain form: it works without JavaScript, and an anonymous visitor is sent to log in
+				and back with the same pick. The action URL keeps the open section.
+			-->
+			<form
+				method="POST"
+				action="?/hold{openId ? `&section=${openId}` : ''}"
+				class="mt-3"
+				use:enhance={() => {
+					holding = true;
+					return async ({ update, result }) => {
+						await update({ reset: false });
+						holding = false;
+						if (result.type === 'failure') void refresh();
+					};
+				}}
+			>
+				<input type="hidden" name="seats" value={serializeSeats(picked)} />
+				<input type="hidden" name="section" value={openId ?? ''} />
+				<input type="hidden" name="attempt" value={attempt} />
+				<Button type="submit" full loading={holding}>
+					{m.hold_button({ count: picked.length })}
+				</Button>
+			</form>
 		{:else}
 			<p class="mt-2 text-sm text-muted">{m.sel_none()}</p>
 		{/if}
