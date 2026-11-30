@@ -80,11 +80,13 @@ Decisions for this slice:
   - `GET /v1/inventory/holds?status=held` → `{items: Hold[]}` for the caller (X-User-Id), newest first; a hold past `expiresAt` is not active. The sidecar's `GET /v1/inventory/holds=authenticated` already covers it.
   - Acceptance: another buyer's holds never appear; expired and released ones do not either.
   - Verify: Go unit tests (API) and an integration test (store), `make test-inventory-it`. Size: S.
-- [ ] **Task b3: selecting seats on the map.**
-  - Seats become selectable: `aria-selected`, click or Space toggles, only available seats; the limit stops more with a message; the selection mirrors `?seats=`.
+- [ ] **Task b3: the venue plan and picking seats.**
+  - The event page shows the room like a cinema (owner's decision, 2026-11-30): the stage, then each section laid out from it in the layout's order (first = nearest the stage), with name, price and seats or places left. Tapping a section opens it; the page keeps one section open at a time and the URL says which (`?section=platea`).
+  - Inside a seated section, seats become selectable: `aria-selected`, click or Space toggles, only available seats; the limit stops more with a message; the selection mirrors `?seats=`.
+  - A standing section shows its places left and a quantity stepper; holding standing places joins in slice (d) (C4), so until then the stepper is shown disabled with that said, not faked.
   - A pure selection model (toggle, limit, taken seats removed, URL round trip), unit-tested.
-  - Acceptance: keyboard and pointer both work; axe 0; selecting on the 2,000-seat map stays under INP 100 ms; a seat that becomes held or sold by polling leaves the selection with a notice.
-  - Files: `src/lib/components/seat-map/*`, the event page. Size: M.
+  - Acceptance: keyboard and pointer both work for the plan and the seats; axe 0; selecting on the 2,000-seat map stays under INP 100 ms; a seat that becomes held or sold by polling leaves the selection with a notice.
+  - Files: a `VenuePlan` component, `src/lib/components/seat-map/*`, the event page. Size: M (L if the plan's drawing grows: then the plan and the selection split into two tasks).
 - [ ] **Task b4: holding the selection (S4, S5).**
   - `?/hold` on the event page: anonymous visitors go to log in and come back with `?seats=` intact; the BFF places the hold with the form's key.
   - A 409 names the taken seats, marks them on the map, keeps the rest selected and offers one tap to hold what is left (S5).
