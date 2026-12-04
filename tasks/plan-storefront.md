@@ -135,7 +135,7 @@ Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-0
   - Acceptance: works without JavaScript; a double submit makes one order; the countdown matches the hold bar's.
   - Files: `src/routes/checkout/[holdId]/*`, `src/lib/components/radio-cards/*`, the hold bar, the guard, messages, e2e. Size: M.
   - Built 2026-12-04: `RadioCards` wraps native radios (not Bits UI's radio group, which needs JavaScript to post), with a round marker, the poster's one curve, so it never reads as a checkbox. Until c4, Pay lands on `/orders/{id}`, which is still the designed 404.
-- [ ] **Task c4: the order page, live (S6).**
+- [x] **Task c4: the order page, live (S6).**
   - `/orders/{id}` loads the order (`GET /v1/orders/{id}`); while it awaits payment, the page asks the BFF for a ticket, listens on the WebSocket and repaints the status when it settles (paid, cancelled, expired, refunding), said in an `aria-live` region; polling every 3 s if the socket fails.
   - Declined with the hold still active: "try another card" back to checkout. Paid: the seats and total, and the way to the event.
   - Acceptance: each sample card's outcome shows without a reload; a reload mid-payment shows the current status and keeps following it; the ticket never reaches the page's HTML or logs; CSP allows only the gateway's socket.
