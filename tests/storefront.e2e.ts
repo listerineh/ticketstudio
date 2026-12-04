@@ -396,6 +396,31 @@ test.describe('b4: holding the pick', () => {
 			await expect(page).toHaveURL(new RegExp(`seats=${id}`));
 			await context.close();
 		});
+
+		test('one hold per event: a second tab is told, shows the first hold and holds nothing', async ({
+			page
+		}) => {
+			await registerBuyer(page);
+			const [first, second] = await freeSeats(page, 2);
+			// The other tab opens before the hold, so it still offers its own.
+			const other = await page.context().newPage();
+			await other.goto(withSeats([second]));
+			await expect(other.getByRole('button', { name: 'Hold 1 for 10 minutes' })).toBeVisible();
+
+			await page.goto(withSeats([first]));
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(page)).toBeVisible();
+
+			await other.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(other)).toContainText(name(first));
+			await expect(bar(other)).not.toContainText(name(second));
+			await expect(other.getByText("You're holding seats.", { exact: false })).toBeVisible();
+			await expect(other.locator(`[data-seat="${second}"]`)).toHaveAttribute(
+				'data-state',
+				'available'
+			);
+			await other.close();
+		});
 	});
 
 	test.describe('Checkpoint (b)', () => {

@@ -31,6 +31,9 @@ export const load: LayoutServerLoad = async ({ params, fetch, locals, setHeaders
 	let hold: (Hold & { serverNow: number }) | null = null;
 	if (locals.session) {
 		const holds = await gatewayFor(fetch).activeHolds(locals.session.token);
+		// The page still works without it, but the buyer's hold goes missing: say so in the log.
+		if (!holds.ok)
+			console.error(`active holds unavailable (${holds.error.code}, ${holds.error.requestId})`);
 		const mine = holds.ok
 			? holds.value.items.find((h) => h.eventId === event.id && h.status === 'held')
 			: undefined;

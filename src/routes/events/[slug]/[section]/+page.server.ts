@@ -18,12 +18,15 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 	return { holdPage: crypto.randomUUID() };
 };
 
-export type HoldFailure = 'empty' | 'limit' | 'taken' | 'busy' | 'unavailable' | 'release';
+export type HoldFailure =
+	'empty' | 'limit' | 'taken' | 'busy' | 'unavailable' | 'release' | 'active';
 
 /**
  * Holds the buyer's pick (S4). Works as a plain form post, so without JavaScript too. The
  * Idempotency-Key is derived from the buyer, event, seats, page and attempt (hold-key.ts): a double
  * submit replays one hold. A 409 names the seats someone else took and keeps the rest (S5).
+ * One hold per buyer and event: inventory does not refuse a second one, so this does, or the
+ * page would show one hold while the other kept its seats, and two holds would pass the limit.
  */
 export const actions: Actions = {
 	hold: async ({ request, locals, params, url, fetch, cookies }) => {
@@ -46,6 +49,16 @@ export const actions: Actions = {
 			return fail(400, { failure: 'limit' as HoldFailure, seats });
 
 		const { token, userId } = locals.session;
+		const held = await gateway.activeHolds(token);
+		if (!held.ok) {
+			// Unknown, not refused: holding stays possible while C6 is down.
+			if (held.error.kind === 'unauthorized')
+				sessionRejected(cookies, localizeHref('/auth/login'), here());
+			console.error(`active holds unavailable (${held.error.code}, ${held.error.requestId})`);
+		} else if (held.value.items.some((h) => h.eventId === event.value.id && h.status === 'held')) {
+			return fail(409, { failure: 'active' as HoldFailure, seats });
+		}
+
 		const holdPage = parsePageNonce(form.get('page'));
 		let attempt = parseAttempt(form.get('attempt'));
 		for (let tries = 0; tries < 3; tries++, attempt++) {

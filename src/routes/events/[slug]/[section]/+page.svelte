@@ -4,7 +4,7 @@
 	// of this; seat states come from the layout's live availability.
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/button/index.js';
 	import { getLive } from '#lib/components/seat-map/live.svelte.js';
@@ -68,6 +68,7 @@
 				return m.hold_busy();
 			case 'empty':
 				return m.hold_empty();
+			case 'active': // a hold from another tab: its bar and "you're holding seats" show instead
 			case 'release': // the bar says so itself
 			case undefined:
 				return '';
@@ -242,7 +243,10 @@
 				return async ({ update, result }) => {
 					await update({ reset: false });
 					holding = false;
-					if (result.type === 'failure') void live.refresh();
+					if (result.type !== 'failure') return;
+					void live.refresh();
+					// Held from another tab: read the layout again, so its hold shows here too.
+					if (result.data?.failure === 'active') await refreshAll();
 				};
 			}}
 		>
