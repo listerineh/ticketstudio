@@ -615,6 +615,16 @@ test.describe('b4: holding the pick', () => {
 			await anonymous.close();
 		});
 
+		test('a released hold is not there any more, and Pay is gone', async ({ page }) => {
+			const { checkout } = await toCheckout(page);
+			await page.goto('/events/sample-band-live');
+			await bar(page).getByRole('button', { name: 'Release' }).click();
+			await expect(bar(page)).toHaveCount(0);
+			await page.goto(checkout);
+			await expect(page.getByRole('heading', { name: "This hold isn't here" })).toBeVisible();
+			await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0);
+		});
+
 		test.describe('c4: the order page, live', () => {
 			// ticketmesh's unstable card is retried after 1 s and 5 s of backoff; the mock's is quicker.
 			const SETTLE_MS = REAL ? 20_000 : 5_000;
@@ -692,6 +702,82 @@ test.describe('b4: holding the pick', () => {
 				expect(response.headers()['cache-control']).toBe('private, no-store');
 				const connect = /connect-src ([^;]*)/.exec(response.headers()['content-security-policy']);
 				expect(connect?.[1].split(' ')).toEqual(["'self'", expect.stringMatching(/^wss?:\/\//)]);
+			});
+
+			test('tap Pay → "Paid" on screen: the page adds at most 300 ms to the saga (p95)', async ({
+				page
+			}) => {
+				// Paid seats stay sold, and ticketmesh keeps them across runs: fewer pays there.
+				const pays = REAL ? 10 : 20;
+				test.setTimeout(pays * 10_000);
+				// Each document notes when the notifier's messages arrive, before the page reads them.
+				await page.addInitScript(() => {
+					const w = window as unknown as { wsAt: number[] };
+					w.wsAt = [];
+					const Native = window.WebSocket;
+					window.WebSocket = class extends Native {
+						constructor(...args: ConstructorParameters<typeof WebSocket>) {
+							super(...args);
+							this.addEventListener('message', (m) => {
+								if (String(m.data).includes('"paid"')) w.wsAt.push(performance.now());
+							});
+						}
+					};
+				});
+				await registerBuyer(page);
+				const total: number[] = [];
+				const share: number[] = [];
+				for (let i = 0; i < pays; i++) {
+					const [id] = await freeSeats(page, 1);
+					await page.goto(withSeats([id]));
+					await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+					await bar(page).getByRole('link', { name: 'Pay' }).click();
+					await expect(page).toHaveURL(/\/checkout\//);
+					// Timed in the page: from Pay's submit to "Paid" in the DOM, across the redirect.
+					await page.evaluate(() => {
+						const w = window as unknown as { paid?: Promise<number> };
+						w.paid = new Promise((resolve) => {
+							const onSubmit = (event: Event) => {
+								const form = event.target as HTMLFormElement;
+								if (!form.getAttribute('action')?.endsWith('?/pay')) return;
+								document.removeEventListener('submit', onSubmit, true);
+								const observer = new MutationObserver(() => {
+									if (!document.querySelector('h1[data-status="paid"]')) return;
+									observer.disconnect();
+									resolve(performance.now());
+								});
+								observer.observe(document.body, {
+									childList: true,
+									subtree: true,
+									attributes: true
+								});
+								(w as { start?: number }).start = performance.now();
+							};
+							document.addEventListener('submit', onSubmit, true);
+						});
+					});
+					await page.getByRole('button', { name: /^Pay / }).click();
+					const t = await page.evaluate(async () => {
+						const w = window as unknown as { paid: Promise<number>; start: number; wsAt: number[] };
+						const painted = await w.paid;
+						return { total: painted - w.start, ws: w.wsAt.at(-1), painted };
+					});
+					total.push(t.total);
+					// Only when the socket said it first: otherwise the first read already showed it.
+					if (t.ws !== undefined && t.ws <= t.painted) share.push(t.painted - t.ws);
+				}
+				const p = (xs: number[], q: number) => {
+					const sorted = [...xs].sort((a, b) => a - b);
+					return sorted[Math.ceil(q * sorted.length) - 1];
+				};
+				console.log(
+					`tap Pay → "Paid" (${REAL ? 'ticketmesh' : 'mock'}, ${pays} pays): ` +
+						`p50 ${p(total, 0.5).toFixed(0)} ms, p95 ${p(total, 0.95).toFixed(0)} ms; ` +
+						`notification → painted over ${share.length}: ` +
+						`p50 ${p(share, 0.5).toFixed(0)} ms, p95 ${p(share, 0.95).toFixed(0)} ms`
+				);
+				expect(share.length).toBeGreaterThan(pays / 2);
+				expect(p(share, 0.95)).toBeLessThanOrEqual(300);
 			});
 
 			test('someone else’s order is the designed 404, and an anonymous visit logs in first', async ({

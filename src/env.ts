@@ -20,5 +20,15 @@ export const variables = defineEnvVars({
 				throw new Error(`MOCK_NOTIFIER_PORT must be a port, got ${value}`);
 			return port;
 		}
+	},
+	MOCK_HOLD_TTL_SECONDS: {
+		description:
+			'How long a mock hold lasts (with MOCK_GATEWAY), 600 like ticketmesh. The lapse e2e uses a few seconds.',
+		schema: (value) => {
+			const seconds = Number(value || 600);
+			if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
+				throw new Error(`MOCK_HOLD_TTL_SECONDS must be 1 to 3600, got ${value}`);
+			return seconds;
+		}
 	}
 });

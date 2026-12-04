@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { type Handle, type ServerInit, sequence } from '@sveltejs/kit/hooks';
-import { MOCK_GATEWAY, MOCK_NOTIFIER_PORT } from '$app/env/private';
+import { MOCK_GATEWAY, MOCK_HOLD_TTL_SECONDS, MOCK_NOTIFIER_PORT } from '$app/env/private';
 import { deLocalizeHref, getTextDirection, localizeHref } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { THEME_COOKIE, parseTheme, themeAttribute } from '#lib/design/theme.js';
@@ -27,11 +27,14 @@ export const init: ServerInit = async () => {
 	};
 	global[MOCK]?.close();
 	await global[MOCK_SOCKET]?.close();
-	const [{ setupServer }, { handlers }, { startNotifierSocket }] = await Promise.all([
-		import('msw/node'),
-		import('./mocks/handlers.js'),
-		import('./mocks/notifier-socket.js')
-	]);
+	const [{ setupServer }, { handlers }, { startNotifierSocket }, { resetHolds }] =
+		await Promise.all([
+			import('msw/node'),
+			import('./mocks/handlers.js'),
+			import('./mocks/notifier-socket.js'),
+			import('./mocks/holds.js')
+		]);
+	resetHolds({ ttlMs: MOCK_HOLD_TTL_SECONDS * 1000 });
 	const server = setupServer(...handlers);
 	server.listen({ onUnhandledRequest: 'bypass' });
 	global[MOCK] = server;

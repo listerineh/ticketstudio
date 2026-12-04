@@ -18,7 +18,7 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "npm run test:unit -- --run && npm run test:e2e",
-		"test:e2e": "playwright test",
+		"test:e2e": "playwright test && playwright test -c playwright.lapse.config.ts",
 		"i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy url cookie baseLocale --emit-ts-declarations",
 		"brand:icons": "node scripts/brand-icons.ts",
 		"seed:sample": "node scripts/seed-sample-events.ts",

@@ -13,4 +13,5 @@ export default defineConfig({
 			: { GATEWAY_URL: 'http://gateway.mock', MOCK_GATEWAY: '1', MOCK_NOTIFIER_PORT: '4176' }
 	},
 	testMatch: '**/*.e2e.{ts,js}'
+	// The lapse tests need holds that last seconds: their own server, playwright.lapse.config.ts.
 });
