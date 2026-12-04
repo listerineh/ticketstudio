@@ -27,10 +27,12 @@ describe('access', () => {
 		expect(access('/admin/businesses', ['admin'])).toBe('allowed');
 	});
 
-	it('opens checkout to signed-in buyers only', () => {
+	it('opens checkout and orders to signed-in buyers only', () => {
 		expect(access('/checkout/h1', null)).toBe('login');
 		expect(access('/checkout/h1', ['buyer'])).toBe('allowed');
 		expect(access('/checkout/h1', ['organizer'])).toBe('forbidden');
+		expect(access('/orders/o1', null)).toBe('login');
+		expect(access('/orders/o1', ['buyer'])).toBe('allowed');
 	});
 
 	it('finds the area by whole path segments', () => {

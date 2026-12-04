@@ -125,5 +125,21 @@
 	"checkout_lapsed_body": "Los asientos volvieron a la venta. Elígelos de nuevo si siguen libres.",
 	"checkout_paid_title": "Ya está pagado",
 	"checkout_paid_body": "Estos asientos son tuyos.",
-	"hold_pay": "Pagar"
+	"hold_pay": "Pagar",
+	"order_number": "Orden {id}",
+	"order_paying_title": "Pagando…",
+	"order_paying_body": "Tu banco está respondiendo. Esta página se actualiza sola.",
+	"order_paid_title": "Pagado",
+	"order_paid_body": "Los asientos son tuyos. Nos vemos en el show.",
+	"order_declined_title": "Tarjeta rechazada",
+	"order_failed_title": "El pago no pasó",
+	"order_retry_body": "Tus asientos siguen reservados para ti. Prueba con otra tarjeta antes de que se acabe el tiempo.",
+	"order_failed_body": "No se cobró nada. Tus asientos volvieron a la venta.",
+	"order_expired_title": "Tu reserva se acabó",
+	"order_expired_body": "El pago no terminó a tiempo: no se cobró nada y los asientos volvieron a la venta.",
+	"order_rejected_title": "Esos asientos ya no estaban",
+	"order_rejected_body": "Alguien llegó primero. No se cobró nada.",
+	"order_refunded_title": "Reembolsado",
+	"order_refunded_body": "Tu dinero está en camino de vuelta.",
+	"order_try_again": "Probar otra tarjeta"
 }

@@ -80,3 +80,10 @@ test('checkout ships at most 60 KB of JavaScript, gzipped (budget set in c3)', (
 	console.log(`checkout JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(60);
 });
+
+test('the order page ships at most 60 KB of JavaScript, gzipped (budget set in c4)', () => {
+	// Measured at 53.5 KB on its first build (2026-12-04): the status, the socket, the polling.
+	const kb = routeJsGzip('/orders/[id]') / 1024;
+	console.log(`order page JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(60);
+});

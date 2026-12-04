@@ -614,5 +614,103 @@ test.describe('b4: holding the pick', () => {
 			await expect(anonymous).toHaveURL(/\/auth\/login\?next=/);
 			await anonymous.close();
 		});
+
+		test.describe('c4: the order page, live', () => {
+			// ticketmesh's unstable card is retried after 1 s and 5 s of backoff; the mock's is quicker.
+			const SETTLE_MS = REAL ? 20_000 : 5_000;
+
+			/** Pays a fresh hold with `card` and lands on the order page, counting ticket requests. */
+			async function pay(page: Page, card: string) {
+				const tickets = { count: 0 };
+				page.on('request', (r) => {
+					if (r.url().endsWith('/orders/ws-ticket')) tickets.count++;
+				});
+				const { checkout } = await toCheckout(page);
+				await page.getByRole('radio', { name: card }).check();
+				// Marks this document: a full reload would lose it.
+				await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+				await page.getByRole('button', { name: /^Pay / }).click();
+				await expect(page).toHaveURL(ORDER);
+				return { checkout, tickets };
+			}
+			const title = (page: Page) => page.getByRole('heading', { level: 1 });
+			const sameDocument = (page: Page) =>
+				page.evaluate(() => (window as unknown as { same?: boolean }).same === true);
+
+			for (const [card, outcome] of [
+				['Approved card', 'Paid'],
+				['Unstable card', 'Paid']
+			] as const) {
+				test(`${card}: the status turns to "${outcome}" without a reload`, async ({ page }) => {
+					const { tickets } = await pay(page, card);
+					await expect(title(page)).toHaveText(outcome, { timeout: SETTLE_MS });
+					expect(await sameDocument(page)).toBe(true);
+					await expect(page.getByText('The seats are yours.')).toBeVisible();
+					// One ticket for the one socket: a refresh must not open it again.
+					expect(tickets.count).toBeLessThanOrEqual(1);
+				});
+			}
+
+			test('a declined card says so, live, and offers the same hold with another card', async ({
+				page
+			}) => {
+				const { checkout, tickets } = await pay(page, 'Declined card');
+				await expect(title(page)).toHaveText('Card declined', { timeout: SETTLE_MS });
+				expect(await sameDocument(page)).toBe(true);
+				await expect(page.getByRole('link', { name: 'Try another card' })).toHaveAttribute(
+					'href',
+					checkout
+				);
+				expect(tickets.count).toBeLessThanOrEqual(1);
+
+				await page.getByRole('link', { name: 'Try another card' }).click();
+				await page.getByRole('radio', { name: 'Approved card' }).check();
+				await page.getByRole('button', { name: /^Pay / }).click();
+				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS });
+			});
+
+			test('a reload mid-payment shows where it is and keeps following', async ({ page }) => {
+				await pay(page, 'Unstable card');
+				await page.reload();
+				await expect(title(page)).toHaveText(/^(Paying…|Paid)$/);
+				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS });
+			});
+
+			test('without a socket it polls, and still settles', async ({ page }) => {
+				await page.route('**/orders/ws-ticket', (route) => route.fulfill({ status: 503 }));
+				await pay(page, 'Approved card');
+				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS + 4_000 });
+				expect(await sameDocument(page)).toBe(true);
+			});
+
+			test('the ticket never reaches the HTML, and only the notifier joins connect-src', async ({
+				page
+			}) => {
+				await pay(page, 'Approved card');
+				const response = await page.request.get(page.url());
+				expect(await response.text()).not.toContain('ticket=');
+				expect(response.headers()['cache-control']).toBe('private, no-store');
+				const connect = /connect-src ([^;]*)/.exec(response.headers()['content-security-policy']);
+				expect(connect?.[1].split(' ')).toEqual(["'self'", expect.stringMatching(/^wss?:\/\//)]);
+			});
+
+			test('someone else’s order is the designed 404, and an anonymous visit logs in first', async ({
+				browser,
+				page
+			}) => {
+				await pay(page, 'Approved card');
+				const order = new URL(page.url()).pathname;
+				const other = await browser.newPage();
+				await registerBuyer(other);
+				const response = await other.goto(order);
+				expect(response?.status()).toBe(404);
+				await other.close();
+
+				const anonymous = await browser.newPage();
+				await anonymous.goto(order);
+				await expect(anonymous).toHaveURL(/\/auth\/login\?next=/);
+				await anonymous.close();
+			});
+		});
 	});
 });

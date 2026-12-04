@@ -125,5 +125,21 @@
 	"checkout_lapsed_body": "The seats went back on sale. Pick them again if they're still free.",
 	"checkout_paid_title": "Already paid",
 	"checkout_paid_body": "These seats are yours.",
-	"hold_pay": "Pay"
+	"hold_pay": "Pay",
+	"order_number": "Order {id}",
+	"order_paying_title": "Paying…",
+	"order_paying_body": "Your bank is answering. This page updates by itself.",
+	"order_paid_title": "Paid",
+	"order_paid_body": "The seats are yours. See you at the show.",
+	"order_declined_title": "Card declined",
+	"order_failed_title": "Payment didn't go through",
+	"order_retry_body": "Your seats are still held for you. Try another card before the time runs out.",
+	"order_failed_body": "Nothing was charged. Your seats went back on sale.",
+	"order_expired_title": "Your hold ran out",
+	"order_expired_body": "The payment didn't finish in time, so nothing was charged and the seats went back on sale.",
+	"order_rejected_title": "Those seats were taken",
+	"order_rejected_body": "Someone else got there first. Nothing was charged.",
+	"order_refunded_title": "Refunded",
+	"order_refunded_body": "Your money is on its way back.",
+	"order_try_again": "Try another card"
 }

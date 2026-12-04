@@ -19,7 +19,8 @@ export const AREAS: readonly AreaRule[] = [
 	{ prefix: '/studio', allows: canUseStudio },
 	{ prefix: '/admin', allows: (roles) => roles.includes('admin') },
 	// Paying is a buyer's: ticketmesh refuses orders from other roles anyway.
-	{ prefix: '/checkout', allows: (roles) => roles.includes('buyer') }
+	{ prefix: '/checkout', allows: (roles) => roles.includes('buyer') },
+	{ prefix: '/orders', allows: (roles) => roles.includes('buyer') }
 ];
 
 export type Access = 'public' | 'allowed' | 'login' | 'forbidden';
