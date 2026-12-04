@@ -586,7 +586,8 @@ test.describe('b4: holding the pick', () => {
 			const post = () =>
 				context.request.post(`${checkout}?/pay`, {
 					form,
-					headers: { origin: baseURL ?? '' },
+					// A browser's form post: without text/html, SvelteKit answers as to `enhance` (JSON).
+					headers: { origin: baseURL ?? '', accept: 'text/html' },
 					maxRedirects: 0
 				});
 			const [first, second] = [await post(), await post()];
