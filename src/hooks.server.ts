@@ -6,6 +6,8 @@ import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { THEME_COOKIE, parseTheme, themeAttribute } from '#lib/design/theme.js';
 import { access } from '#lib/server/guards.js';
 import { SESSION_COOKIE, decodeSession, endSession, loginRedirect } from '#lib/server/session.js';
+import { notifierOriginFor } from '#lib/server/notifier-instance.js';
+import { allowConnect } from '#lib/server/notifier-url.js';
 
 // MOCK_GATEWAY=1 (Playwright, demos) answers ticketmesh calls with the MSW mock in this
 // process, so the whole app runs without the backend. Never set in production.
@@ -89,9 +91,16 @@ const handleGuard: Handle = ({ event, resolve }) => {
 	return resolve(event);
 };
 
-// Headers SvelteKit's CSP (vite.config.ts) does not set.
+// Headers SvelteKit's CSP (vite.config.ts) does not set, and the one origin it cannot know.
 const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
+	// Pages may open the notifier's socket (the order page, c4): its origin joins connect-src.
+	const csp = response.headers.get('content-security-policy');
+	if (csp)
+		response.headers.set(
+			'content-security-policy',
+			allowConnect(csp, notifierOriginFor(event.url))
+		);
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	response.headers.set('x-content-type-options', 'nosniff');
 	// Location stays possible for "near me" (phase 2), only from this site; the rest is off.
