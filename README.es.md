@@ -10,7 +10,7 @@ TicketStudio es el producto web sobre ticketmesh, un backend de venta de entrada
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Estado:** fase 1 (design system y plataforma), tarea 2 de 9. Las pantallas del producto todavía no existen. El plan está en [tasks/plan.md](tasks/plan.md).
+> **Estado:** fase F2 (la boletería), slice (c) de (f): pagar una reserva. Un comprador ya puede ver eventos, abrir una sección, elegir asientos y reservarlos con cuenta regresiva. El plan está en [tasks/plan-storefront.md](tasks/plan-storefront.md); los resultados medidos, en [docs/verified-facts.md](docs/verified-facts.md).
 
 ## Cómo encaja
 
@@ -49,7 +49,7 @@ git config core.hooksPath .githooks   # rechaza mensajes de commit que no sean c
 npm run dev                           # http://localhost:5173
 ```
 
-La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo sirve en `http://localhost:8080`). Hasta que lleguen las tareas de plataforma, la home no necesita nada corriendo.
+La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo sirve en `http://localhost:8080`). Sin él, `MOCK_GATEWAY=1 npm run dev` sirve la misma API con mocks en el proceso (MSW), incluido un WebSocket de notificaciones simulado en el puerto 4175; `npm run seed:sample` crea los eventos de muestra en un gateway real.
 
 | Comando                      | Qué hace                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
@@ -66,8 +66,8 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 
 | Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado        |
 | ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- |
-| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | 🚧 en curso   |
-| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | 🗓 planificada |
+| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | ✅ hecha      |
+| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | 🚧 en curso   |
 | F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🗓 planificada |
 | F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada |
 | F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada |
@@ -78,6 +78,8 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 
 - [SPEC.md](SPEC.md): objetivo, stack, mapa de módulos, contrato con el backend y sus huecos, principios de diseño, estrategia de tests
 - [tasks/plan.md](tasks/plan.md): el plan de la fase 1, tarea por tarea, con criterios de aceptación
+- [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(f)
+- [docs/verified-facts.md](docs/verified-facts.md): cada número medido (tamaño del bundle, LCP, INP, latencia de la reserva) y los bugs que encontró cada checkpoint
 - [docs/verified-facts.md](docs/verified-facts.md): solo resultados medidos
 
 ## Licencia

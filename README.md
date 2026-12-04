@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase 1 (design system and platform), task 2 of 9. The product screens do not exist yet. The plan is in [tasks/plan.md](tasks/plan.md).
+> **Status:** phase F2 (the box office), slice (c) of (f): paying for a hold. A buyer can browse events, open a section, pick seats and hold them with a countdown. The plan is in [tasks/plan-storefront.md](tasks/plan-storefront.md); measured results are in [docs/verified-facts.md](docs/verified-facts.md).
 
 ## How it fits
 
@@ -49,7 +49,7 @@ git config core.hooksPath .githooks   # rejects non-conventional commit messages
 npm run dev                           # http://localhost:5173
 ```
 
-The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Until the platform tasks land, the home page needs nothing running.
+The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Without it, `MOCK_GATEWAY=1 npm run dev` serves the same API from in-process mocks (MSW), including a mock notifier WebSocket on port 4175; `npm run seed:sample` creates the sample events on a real gateway.
 
 | Command                      | What it does                                                                     |
 | ---------------------------- | -------------------------------------------------------------------------------- |
@@ -66,8 +66,8 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 
 | Phase | What it delivers                                                                                       | ticketmesh phase               | Status         |
 | ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | -------------- |
-| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | 🚧 in progress |
-| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | 🗓 planned      |
+| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done        |
+| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | 🚧 in progress |
 | F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🗓 planned      |
 | F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned      |
 | F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned      |
@@ -78,6 +78,8 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 
 - [SPEC.md](SPEC.md): objective, stack, capability map, backend contract and gaps, design principles, testing strategy
 - [tasks/plan.md](tasks/plan.md): the phase 1 plan, task by task, with acceptance criteria
+- [SPEC-storefront.md](SPEC-storefront.md) and [tasks/plan-storefront.md](tasks/plan-storefront.md): phase F2, its screens, the backend contract (C1–C7) and the slices (a)–(f)
+- [docs/verified-facts.md](docs/verified-facts.md): every measured number (bundle sizes, LCP, INP, hold latency) and the bugs each checkpoint found
 - [docs/verified-facts.md](docs/verified-facts.md): measured results only
 
 ## License
