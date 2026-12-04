@@ -144,9 +144,10 @@ Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-0
 
 ### Checkpoint (c)
 
-- [ ] S6 passes e2e against the mock and against ticketmesh: each sample card's outcome, a declined card then an approved one on the same hold, a reload mid-payment, a lapsed hold at checkout.
-- [ ] Measured and recorded: Pay → "paid" on screen, p95 on the local stack; the checkout and order pages' JavaScript (budgets set in c3 and c4, from the measured size of the first build).
+- [x] S6 passes e2e against the mock and against ticketmesh: each sample card's outcome, a declined card then an approved one on the same hold, a reload mid-payment, a lapsed hold at checkout.
+- [x] Measured and recorded: Pay → "paid" on screen, p95 on the local stack; the checkout and order pages' JavaScript (budgets set in c3 and c4, from the measured size of the first build).
 - [ ] Review; then the task-level plan for slice (d).
+  - 2026-12-04: e2e and measurements in `docs/verified-facts.md`; the lapsed hold is covered on the mock only (6-second holds). Review done: one fix (a released hold read as lapsed). Left: the plan for slice (d).
 
 ### Slice (d): standing zones and purchase limits (S3 standing)
 
