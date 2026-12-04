@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { holdKey, parseAttempt, parsePageNonce } from './hold-key.js';
+import { holdKey, orderKey, parseAttempt, parsePageNonce } from './hold-key.js';
 
 const EVENT = 'e0000000-0000-4000-8000-000000000002';
 const PAGE = '6f1c2a9e-1b2c-4d3e-8f40-123456789abc';
@@ -39,5 +39,28 @@ describe('parsePageNonce', () => {
 	it('accepts a UUID and nothing else', () => {
 		expect(parsePageNonce(PAGE)).toBe(PAGE);
 		for (const bad of [null, '', 'x', `${PAGE}x`, 'a|b']) expect(parsePageNonce(bad)).toBe('');
+	});
+});
+
+describe('orderKey', () => {
+	const HOLD = 'a1000000-0000-4000-8000-000000000001';
+
+	it('is the same for the same buyer, hold, card, page and attempt', () => {
+		expect(orderKey('b1', HOLD, 'tok_ok', PAGE, 0)).toBe(orderKey('b1', HOLD, 'tok_ok', PAGE, 0));
+	});
+
+	it('changes with the card, the attempt, the page, the hold or the buyer', () => {
+		const key = orderKey('b1', HOLD, 'tok_ok', PAGE, 0);
+		expect(orderKey('b1', HOLD, 'tok_declined', PAGE, 0)).not.toBe(key);
+		expect(orderKey('b1', HOLD, 'tok_ok', PAGE, 1)).not.toBe(key);
+		expect(orderKey('b1', HOLD, 'tok_ok', 'a0000000-0000-4000-8000-000000000001', 0)).not.toBe(key);
+		expect(orderKey('b1', 'a1000000-0000-4000-8000-000000000002', 'tok_ok', PAGE, 0)).not.toBe(key);
+		expect(orderKey('b2', HOLD, 'tok_ok', PAGE, 0)).not.toBe(key);
+	});
+
+	it('fits orders’ key format (8–128 of A-Z a-z 0-9 . _ -)', () => {
+		const key = orderKey('b1', HOLD, 'tok_ok', PAGE, 0);
+		expect(key).toMatch(/^[A-Za-z0-9._-]{8,128}$/);
+		expect(key.startsWith('order-')).toBe(true);
 	});
 });

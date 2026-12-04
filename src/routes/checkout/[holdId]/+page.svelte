@@ -1,0 +1,176 @@
+<script lang="ts">
+	// Checkout (S6): what is held, the time left on the server's clock, the sample cards and Pay.
+	// Pay is a plain form post (works without JavaScript); `enhance` keeps the chosen card and
+	// says what went wrong in place.
+	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import type { Path } from '$app/types';
+	import { Button } from '#lib/components/button/index.js';
+	import { EmptyState } from '#lib/components/empty-state/index.js';
+	import {
+		LAST_MINUTE_MS,
+		clockOffset,
+		formatRemaining,
+		remainingMs
+	} from '#lib/components/hold-bar/countdown.js';
+	import { RadioCards, type RadioCardOption } from '#lib/components/radio-cards/index.js';
+	import { eventDate, money } from '#lib/format.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
+	import type { PageProps } from './$types';
+	import type { PayFailure } from './+page.server';
+
+	let { data, form }: PageProps = $props();
+
+	const locale = $derived(getLocale());
+	const cards: RadioCardOption[] = [
+		{ value: 'tok_ok', label: m.card_ok(), description: m.card_ok_hint() },
+		{ value: 'tok_declined', label: m.card_declined(), description: m.card_declined_hint() },
+		{ value: 'tok_flaky', label: m.card_flaky(), description: m.card_flaky_hint() }
+	];
+
+	// svelte-ignore state_referenced_locally
+	let card = $state(form?.card || 'tok_ok');
+	// svelte-ignore state_referenced_locally
+	let attempt = $state(form?.attempt ?? 0);
+	let paying = $state(false);
+
+	function noticeFor(failure: PayFailure | undefined): string {
+		switch (failure) {
+			case undefined:
+				return '';
+			case 'card':
+				return m.pay_card();
+			case 'in_progress':
+				return m.pay_in_progress();
+			case 'busy':
+				return m.pay_busy();
+			case 'gone':
+			case 'lapsed':
+			case 'paid':
+				return ''; // the page reloads into the matching state
+			default:
+				return m.pay_unavailable();
+		}
+	}
+	// svelte-ignore state_referenced_locally
+	let notice = $state(noticeFor(form?.failure));
+
+	// The countdown, as in the hold bar: the server's clock, corrected on arrival.
+	const hold = $derived(data.hold);
+	let now = $state(Date.now());
+	let offset = $state(0);
+	onMount(() => {
+		const timer = setInterval(() => (now = Date.now()), 1000);
+		return () => clearInterval(timer);
+	});
+	$effect(() => {
+		if (!hold) return;
+		const arrived = Date.now();
+		offset = clockOffset(hold.serverNow, arrived);
+		now = arrived;
+	});
+	const left = $derived(hold ? remainingMs(hold.expiresAt, offset, now) : 0);
+	// At zero the hold lapses on the server too: read it again, and the page says so.
+	$effect(() => {
+		if (!hold || left > 0) return;
+		const timer = setTimeout(() => void refreshAll(), 1000);
+		return () => clearTimeout(timer);
+	});
+
+	const eventHref = $derived(
+		resolve(localizeHref(data.event ? `/events/${data.event.slug}` : '/') as Path)
+	);
+</script>
+
+<svelte:head>
+	<title>{m.checkout_title()} · {m.app_name()}</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div class="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+	{#if !hold}
+		{@const gone = data.gone}
+		<EmptyState
+			title={gone === 'paid'
+				? m.checkout_paid_title()
+				: gone === 'lapsed'
+					? m.checkout_lapsed_title()
+					: m.checkout_gone_title()}
+			body={gone === 'paid'
+				? m.checkout_paid_body()
+				: gone === 'lapsed'
+					? m.checkout_lapsed_body()
+					: m.checkout_gone_body()}
+		>
+			{#snippet action()}
+				<Button href={eventHref}>{data.event ? m.checkout_back() : m.checkout_home()}</Button>
+			{/snippet}
+		</EmptyState>
+	{:else}
+		{@const event = data.event!}
+		<h1 class="font-display text-4xl uppercase sm:text-5xl">{m.checkout_title()}</h1>
+
+		<section aria-labelledby="checkout-hold" class="mt-6 border-y-2 border-line-strong py-4">
+			<h2 id="checkout-hold" class="text-xl font-bold">{event.name}</h2>
+			<p class="text-muted">
+				{eventDate(event.startsAt, locale)} · {event.venue.name}, {event.venue.city}
+			</p>
+			<p class="mt-3 font-semibold">{hold.seats.join(', ')}</p>
+			<div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+				<p class="numeric text-2xl font-bold">
+					{money(hold.totalCents, hold.currency, locale)}
+				</p>
+				<p
+					role="timer"
+					aria-label={m.hold_timer_label()}
+					class="numeric font-bold tabular-nums {left <= LAST_MINUTE_MS
+						? 'underline decoration-2 underline-offset-4'
+						: ''}"
+				>
+					{m.hold_left({ time: formatRemaining(left) })}
+				</p>
+			</div>
+		</section>
+
+		<form
+			method="POST"
+			action="?/pay"
+			class="mt-8 flex flex-col gap-6"
+			use:enhance={() => {
+				paying = true;
+				notice = '';
+				return async ({ update, result }) => {
+					await update({ reset: false });
+					paying = false;
+					if (result.type !== 'failure') return;
+					const failure = result.data?.failure as PayFailure | undefined;
+					if (typeof result.data?.attempt === 'number') attempt = result.data.attempt;
+					// The hold changed under the page: read it again, so the page shows what it is.
+					if (failure === 'gone' || failure === 'lapsed' || failure === 'paid') await refreshAll();
+					else notice = noticeFor(failure);
+				};
+			}}
+		>
+			<RadioCards
+				legend={m.checkout_cards()}
+				hint={m.checkout_cards_hint()}
+				name="card"
+				options={cards}
+				bind:value={card}
+				required
+			/>
+			<input type="hidden" name="page" value={data.payPage} />
+			<input type="hidden" name="attempt" value={attempt} />
+			<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
+			<Button type="submit" size="lg" full loading={paying}>
+				{m.checkout_pay({ total: money(hold.totalCents, hold.currency, locale) })}
+			</Button>
+		</form>
+		<p class="mt-6">
+			<a href={eventHref} class="font-semibold underline underline-offset-4">{m.checkout_back()}</a>
+		</p>
+	{/if}
+</div>

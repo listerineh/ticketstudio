@@ -17,6 +17,7 @@
 		total,
 		seatIds,
 		releaseAction,
+		payHref,
 		onrelease,
 		onexpire
 	}: {
@@ -32,6 +33,8 @@
 		seatIds: readonly string[];
 		/** Where Release posts: a page with a `release` action. */
 		releaseAction: string;
+		/** Checkout for this hold; Pay is the bar's first move. */
+		payHref?: string;
 		/**
 		 * Called once the server released the hold, before the page moves on: whatever shows
 		 * the seats should read them free first.
@@ -93,6 +96,9 @@
 		>
 			{m.hold_left({ time: formatRemaining(left) })}
 		</p>
+		{#if payHref && left > 0}
+			<Button href={payHref} variant="onBand">{m.hold_pay()}</Button>
+		{/if}
 		<form
 			method="POST"
 			action={releaseAction}

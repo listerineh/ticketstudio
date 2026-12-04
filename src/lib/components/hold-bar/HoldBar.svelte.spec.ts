@@ -39,6 +39,18 @@ describe('HoldBar', () => {
 		await expect.element(page.getByText('Less than a minute left on your hold.')).toBeVisible();
 	});
 
+	it('leads to checkout with Pay while time is left, and drops it at zero', async () => {
+		const { rerender } = render(HoldBar, {
+			...props(Date.now(), 10 * MIN),
+			payHref: '/checkout/00000000-0000-4000-8000-0000000000a1'
+		});
+		await expect
+			.element(page.getByRole('link', { name: 'Pay' }))
+			.toHaveAttribute('href', '/checkout/00000000-0000-4000-8000-0000000000a1');
+		await rerender({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+		await expect.element(page.getByRole('link', { name: 'Pay' })).not.toBeInTheDocument();
+	});
+
 	it('calls onexpire once, a moment after zero', async () => {
 		const onexpire = vi.fn();
 		render(HoldBar, { ...props(Date.now(), 500), onexpire });

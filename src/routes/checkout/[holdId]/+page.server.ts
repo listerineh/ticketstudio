@@ -1,0 +1,129 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
+import { blocksOf } from '#lib/api/layout.js';
+import { layoutBlocks, seatLabel } from '#lib/components/seat-map/seat-model.js';
+import { localizeHref } from '#lib/paraglide/runtime.js';
+import { gatewayFor } from '#lib/server/gateway-instance.js';
+import { orderKey, parseAttempt, parsePageNonce } from '#lib/server/hold-key.js';
+import { loginRedirect, sessionRejected } from '#lib/server/session.js';
+import type { Actions, PageServerLoad } from './$types';
+
+/** The sample cards the simulated provider knows; anything else is refused before the gateway. */
+const CARDS = ['tok_ok', 'tok_declined', 'tok_flaky'] as const;
+
+/** Why a hold cannot be paid here: gone (not this buyer's, or unknown), lapsed, or paid. */
+export type HoldGone = 'gone' | 'lapsed' | 'paid';
+
+export type PayFailure =
+	'card' | 'gone' | 'lapsed' | 'paid' | 'in_progress' | 'busy' | 'unavailable';
+
+/**
+ * Checkout (S6): the buyer's own hold, with the same countdown as the hold bar, and the sample
+ * cards. The hooks send an anonymous visitor to log in and back here. Never cached: it is one
+ * buyer's hold.
+ */
+export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url, setHeaders }) => {
+	setHeaders({ 'cache-control': 'private, no-store' });
+	// The guard (hooks) already sent anyone else to log in.
+	const session = locals.session;
+	if (!session) redirect(303, loginRedirect(localizeHref('/auth/login'), url.pathname));
+	const holdId = z.uuid().safeParse(params.holdId);
+	if (!holdId.success) error(404, 'not_found');
+
+	const gateway = gatewayFor(fetch);
+	const hold = await gateway.getHold(session.token, holdId.data);
+	if (!hold.ok) {
+		if (hold.error.kind === 'unauthorized')
+			sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
+		// Someone else's hold is a 404 too: the page says it is not there, never whose it is.
+		if (hold.error.kind === 'not_found') return { gone: 'gone' as HoldGone, event: null };
+		error(503, 'unavailable');
+	}
+	const h = hold.value;
+
+	const event = await gateway.getEvent(h.eventId);
+	if (!event.ok) error(event.error.kind === 'not_found' ? 404 : 503, 'unavailable');
+	const e = event.value;
+	const layout = layoutBlocks(blocksOf(e.seatMap));
+	const summary = {
+		slug: e.slug,
+		name: e.name,
+		venue: e.venue,
+		startsAt: e.startsAt
+	};
+
+	if (h.status !== 'held') {
+		return { gone: (h.status === 'confirmed' ? 'paid' : 'lapsed') as HoldGone, event: summary };
+	}
+	return {
+		gone: null,
+		event: summary,
+		hold: {
+			holdId: h.holdId,
+			expiresAt: h.expiresAt,
+			serverNow: Date.now(),
+			seats: h.seatIds.map((id) => seatLabel(layout, id)),
+			totalCents: h.totalCents,
+			currency: h.currency
+		},
+		// Goes into the order's Idempotency-Key (hold-key.ts), like the hold's page nonce.
+		payPage: crypto.randomUUID()
+	};
+};
+
+const payFailure = (status: number, failure: PayFailure, card: string, attempt?: number) =>
+	fail(status, { failure, card, attempt });
+
+/**
+ * Pays the hold (C5): orders takes the hold as it is, no second hold. A plain form post, so it
+ * works without JavaScript; the derived Idempotency-Key makes a double submit one order. Each
+ * refusal stays on the page with the card still chosen.
+ */
+export const actions: Actions = {
+	pay: async ({ request, params, locals, fetch, cookies, url }) => {
+		const form = await request.formData();
+		const card = form.get('card')?.toString() ?? '';
+		if (!locals.session) redirect(303, loginRedirect(localizeHref('/auth/login'), url.pathname));
+		const holdId = z.uuid().safeParse(params.holdId);
+		if (!holdId.success) error(404, 'not_found');
+		if (!(CARDS as readonly string[]).includes(card)) return payFailure(400, 'card', card);
+
+		const { token, userId } = locals.session;
+		const gateway = gatewayFor(fetch);
+		const page = parsePageNonce(form.get('page'));
+		let attempt = parseAttempt(form.get('attempt'));
+		for (let tries = 0; tries < 3; tries++, attempt++) {
+			const result = await gateway.placeOrder(
+				token,
+				{ holdId: holdId.data, paymentToken: card },
+				orderKey(userId, holdId.data, card, page, attempt)
+			);
+			if (result.ok) {
+				const order = result.value;
+				// A replay of an order that failed since (a declined card, retried from this same
+				// page): the same card again is a new attempt, so a new order.
+				if (['cancelled', 'expired', 'rejected'].includes(order.status)) continue;
+				redirect(303, localizeHref(`/orders/${order.orderId}`));
+			}
+			const e = result.error;
+			if (e.kind === 'unauthorized')
+				sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
+			switch (e.code) {
+				case 'hold_not_found':
+				case 'not_found':
+					return payFailure(404, 'gone', card);
+				case 'hold_expired':
+					return payFailure(409, 'lapsed', card);
+				case 'hold_not_active':
+					return payFailure(409, 'paid', card);
+				case 'order_in_progress':
+					return payFailure(409, 'in_progress', card, attempt + 1);
+				case 'idempotency_key_reused':
+					continue;
+			}
+			if (e.kind === 'rate_limited') return payFailure(429, 'busy', card);
+			return payFailure(e.kind === 'unavailable' ? 503 : 400, 'unavailable', card);
+		}
+		return payFailure(503, 'unavailable', card);
+	}
+};

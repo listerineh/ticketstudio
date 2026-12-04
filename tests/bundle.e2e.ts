@@ -73,3 +73,10 @@ test('a section’s seat picker ships at most 65 KB of JavaScript, gzipped (SPEC
 	console.log(`seat picker JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(65);
 });
+
+test('checkout ships at most 60 KB of JavaScript, gzipped (budget set in c3)', () => {
+	// Measured at 56.3 KB on its first build (2026-12-04): the hold, the countdown, the cards.
+	const kb = routeJsGzip('/checkout/[holdId]') / 1024;
+	console.log(`checkout JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(60);
+});

@@ -21,6 +21,22 @@ export function holdKey(
 	return `hold-${createHash('sha256').update(input).digest('base64url').slice(0, 32)}`;
 }
 
+/**
+ * The Idempotency-Key of an order from a hold (C5), derived like the hold's: the same buyer
+ * paying the same hold with the same card from the same page at the same attempt replays one
+ * order, so a double tap or a resubmitted form never pays twice. Another card is another key.
+ */
+export function orderKey(
+	buyerId: string,
+	holdId: string,
+	paymentToken: string,
+	page: string,
+	attempt: number
+) {
+	const input = [buyerId, holdId, paymentToken, page, String(attempt)].join('|');
+	return `order-${createHash('sha256').update(input).digest('base64url').slice(0, 32)}`;
+}
+
 /** Reads the form's attempt leniently: a small non-negative integer, else 0. */
 export function parseAttempt(value: FormDataEntryValue | null): number {
 	const n = Number(value);

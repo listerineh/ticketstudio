@@ -512,4 +512,102 @@ test.describe('b4: holding the pick', () => {
 			expect(p(0.95)).toBeLessThanOrEqual(400);
 		});
 	});
+
+	test.describe('c3: checkout from the hold', () => {
+		/** Holds one free seat as a new buyer and follows Pay from the hold bar to checkout. */
+		async function toCheckout(page: Page) {
+			await registerBuyer(page);
+			const [id] = await freeSeats(page, 1);
+			await page.goto(withSeats([id]));
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await bar(page).getByRole('link', { name: 'Pay' }).click();
+			await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
+			return { id, checkout: new URL(page.url()).pathname };
+		}
+		const ORDER = /\/orders\/[0-9a-f-]{36}$/;
+
+		test('Pay in the bar opens checkout: the seats, the total, the time left and the cards', async ({
+			page
+		}) => {
+			const { id } = await toCheckout(page);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pay for your seats');
+			await expect(page.getByText(name(id))).toBeVisible();
+			await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:5\d) left$/);
+			const cards = page.getByRole('group', { name: 'Card' });
+			await expect(cards.getByRole('radio')).toHaveCount(3);
+			await expect(cards.getByRole('radio', { name: 'Approved card' })).toBeChecked();
+			await expect(page.getByRole('button', { name: 'Pay $35' })).toBeVisible();
+		});
+
+		test('paying with the approved card goes to the order', async ({ page }) => {
+			await toCheckout(page);
+			await page.getByRole('button', { name: /^Pay / }).click();
+			await expect(page).toHaveURL(ORDER);
+		});
+
+		test('a declined card goes to the order and the hold stays, ready for another card', async ({
+			page
+		}) => {
+			const { id } = await toCheckout(page);
+			await page.getByRole('radio', { name: 'Declined card' }).check();
+			await page.getByRole('button', { name: /^Pay / }).click();
+			await expect(page).toHaveURL(ORDER);
+			// Once the decline settles, the hold is still the buyer's, with Pay.
+			await expect(async () => {
+				await page.goto('/events/sample-band-live');
+				await expect(bar(page)).toContainText(name(id), { timeout: 500 });
+				await expect(bar(page).getByRole('link', { name: 'Pay' })).toBeVisible({ timeout: 500 });
+			}).toPass({ timeout: 10_000 });
+		});
+
+		test('without JavaScript a card is chosen and paid, and the same form twice is one order', async ({
+			browser,
+			baseURL
+		}) => {
+			const context = await browser.newContext({ javaScriptEnabled: false });
+			const page = await context.newPage();
+			await registerBuyer(page);
+			const [id] = await freeSeats(page, 1);
+			await page.goto(withSeats([id]));
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await bar(page).getByRole('link', { name: 'Pay' }).click();
+			const checkout = new URL(page.url()).pathname;
+
+			// The form, posted twice as a double tap would: one order, the same redirect.
+			const form = {
+				card: 'tok_ok',
+				page: (await page.locator('input[name="page"]').getAttribute('value')) ?? '',
+				attempt: (await page.locator('input[name="attempt"]').getAttribute('value')) ?? '0'
+			};
+			const post = () =>
+				context.request.post(`${checkout}?/pay`, {
+					form,
+					headers: { origin: baseURL ?? '' },
+					maxRedirects: 0
+				});
+			const [first, second] = [await post(), await post()];
+			expect(first.status()).toBe(303);
+			expect(first.headers().location).toMatch(ORDER);
+			expect(second.headers().location).toBe(first.headers().location);
+			await context.close();
+		});
+
+		test('someone else’s hold is not there, and an anonymous visit logs in first', async ({
+			browser,
+			page
+		}) => {
+			const { checkout } = await toCheckout(page);
+			const other = await browser.newPage();
+			await registerBuyer(other);
+			await other.goto(checkout);
+			await expect(other.getByRole('heading', { name: "This hold isn't here" })).toBeVisible();
+			await expect(other.getByRole('button', { name: /^Pay / })).toHaveCount(0);
+			await other.close();
+
+			const anonymous = await browser.newPage();
+			await anonymous.goto(checkout);
+			await expect(anonymous).toHaveURL(/\/auth\/login\?next=/);
+			await anonymous.close();
+		});
+	});
 });

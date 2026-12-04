@@ -116,6 +116,7 @@
 			seats={hold.seatIds.map((id) => seatLabel(layout, id)).join(', ')}
 			total={money(hold.totalCents, hold.currency, locale)}
 			releaseAction="{base}/{holdSection}?/release"
+			payHref={localizeHref(`/checkout/${hold.holdId}`)}
 			onrelease={() => live.refresh()}
 			{onexpire}
 		/>

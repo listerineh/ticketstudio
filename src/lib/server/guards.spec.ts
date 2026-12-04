@@ -27,6 +27,12 @@ describe('access', () => {
 		expect(access('/admin/businesses', ['admin'])).toBe('allowed');
 	});
 
+	it('opens checkout to signed-in buyers only', () => {
+		expect(access('/checkout/h1', null)).toBe('login');
+		expect(access('/checkout/h1', ['buyer'])).toBe('allowed');
+		expect(access('/checkout/h1', ['organizer'])).toBe('forbidden');
+	});
+
 	it('finds the area by whole path segments', () => {
 		expect(areaFor('/studio')?.prefix).toBe('/studio');
 		expect(areaFor('/studio-tour')).toBeUndefined();
