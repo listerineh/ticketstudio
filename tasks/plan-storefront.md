@@ -108,7 +108,43 @@ Decided at planning (owner, 2026-11-30): the limit is configured when the event 
 
 ### Slice (c): pay and watch it settle (S6)
 
-Checkout from the hold with the three labelled sample cards; the order page with live status over the notifier WebSocket (ticket from the BFF, CSP `connect-src` for the gateway); retry with another card while the hold lasts. ticketmesh: **C5 order from a hold** in the orders saga (someone else's hold → 404, expired → 409), and C3 availability changes on the notifier, replacing the polling.
+Planned at Checkpoint (b), 2026-12-04, on the code slice (b) built and on ticketmesh as it is: `POST /v1/orders` takes only `{eventId, seatIds, paymentToken?}` (`extra="forbid"`) and always places a new hold; a failed payment cancels the order **and releases its hold** (`saga._failed`); the notifier pushes only order outcomes (paid, cancelled, expired, refunded) to the buyer's sockets, behind a single-use ticket.
+
+Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-04):
+
+- **Checkout is a page, `/checkout/{holdId}`**, reached from the hold bar's Pay. It shows the hold (seats, total, the same countdown) and three clearly labelled sample cards (approved `tok_ok`, declined `tok_declined`, unstable `tok_flaky`) as one radio group built from a design-system primitive, not a bare `<input type="radio">`. Paying is a form action (`?/pay`), so it works without JavaScript.
+- **The order's Idempotency-Key** is derived like the hold's: buyer, hold, token, page nonce and attempt. A double tap places one order.
+- **The order page, `/orders/{id}`**, renders the status from the server (a reload mid-payment shows where it is) and then follows it live: the BFF trades the session for a notifier ticket (`POST /orders/ws-ticket`, `no-store`), the browser opens the gateway's WebSocket with it, and if the socket cannot open or drops, it reads the order every 3 s until it settles. CSP `connect-src` adds the gateway's `wss:` origin.
+- _Owner:_ **a declined card keeps the hold**. For an order placed from a hold, a failed payment cancels the order but leaves the hold to the buyer, who can try another card while the countdown lasts; the hold is released only by Release or by lapsing. Today the saga releases it, which would make "retry with another card" impossible.
+- _Owner:_ **C3 (availability pushed over the notifier) moves out of (c)** into its own slice, (f), after (e). It needs public, anonymous channels per event on a notifier built for one buyer's private sockets, and inventory publishing every seat change; polling already holds (p99 4 ms at 200 reads/s, Checkpoint a). Slice (c) stays checkout only.
+
+- [ ] **Task c1: contract for orders from a hold (TicketStudio).**
+  - `OrderInput` becomes a union: `{holdId, paymentToken}` (C5) or today's `{eventId, seatIds, paymentToken?}`; the client and its specs.
+  - A stateful mock: an order from the mock's own holds (someone else's → 404, lapsed → 409 `hold_expired`, a second open order on the same hold → 409), replays by key, and each sample token's outcome after a short delay (approved → paid; declined → cancelled with the hold kept; unstable → fails once, then paid). The mock's notifier: a ticket endpoint and a WebSocket that sends the same `notification` messages, served beside the preview server in e2e.
+  - Acceptance: every path unit-tested through the client; the existing order and notification specs still pass.
+  - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, `playwright.config.ts`, specs. Size: M.
+- [ ] **Task c2: C5, an order from the buyer's own hold (ticketmesh orders).**
+  - `POST /v1/orders` accepts `{holdId, paymentToken}` (exactly one of the two shapes). Orders reads the hold over gRPC (`GetHold` with the buyer): not the caller's or unknown → 404; lapsed or not held → 409 `hold_expired`; an order still awaiting payment on it → 409 `order_in_progress`. The order takes the hold's seats, total and expiry; no new hold.
+  - A failed payment on an order from a hold cancels the order and keeps the hold (owner's decision); orders placed the old way keep today's release.
+  - Acceptance: tests for a foreign hold (404), a lapsed hold (409), a replay with the same key (one order), a declined card then an approved one on the same hold (paid), and the existing saga e2e green.
+  - Verify: `uv run pytest` in orders (unit and saga integration), the contract tests, ticketmesh `make e2e`. Size: M.
+- [ ] **Task c3: checkout from the hold (S6).**
+  - The hold bar gets Pay (a link to `/checkout/{holdId}`); the checkout page loads the hold (C6) and its event; guards add `/checkout`. A hold that lapsed or is not the buyer's shows that and leads back to the event.
+  - `?/pay` places the order from the hold and goes to `/orders/{id}`; 404, 409 and 503 answers stay on the page with a message and the card still chosen.
+  - A `RadioCards` primitive in the design system (story, browser spec, axe 0) for the three sample cards.
+  - Acceptance: works without JavaScript; a double submit makes one order; the countdown matches the hold bar's.
+  - Files: `src/routes/checkout/[holdId]/*`, `src/lib/components/radio-cards/*`, the hold bar, the guard, messages, e2e. Size: M.
+- [ ] **Task c4: the order page, live (S6).**
+  - `/orders/{id}` loads the order (`GET /v1/orders/{id}`); while it awaits payment, the page asks the BFF for a ticket, listens on the WebSocket and repaints the status when it settles (paid, cancelled, expired, refunding), said in an `aria-live` region; polling every 3 s if the socket fails.
+  - Declined with the hold still active: "try another card" back to checkout. Paid: the seats and total, and the way to the event.
+  - Acceptance: each sample card's outcome shows without a reload; a reload mid-payment shows the current status and keeps following it; the ticket never reaches the page's HTML or logs; CSP allows only the gateway's socket.
+  - Files: `src/routes/orders/[id]/*`, a BFF endpoint for the ticket, `src/hooks.server.ts` (CSP), messages, e2e. Size: M.
+
+### Checkpoint (c)
+
+- [ ] S6 passes e2e against the mock and against ticketmesh: each sample card's outcome, a declined card then an approved one on the same hold, a reload mid-payment, a lapsed hold at checkout.
+- [ ] Measured and recorded: Pay → "paid" on screen, p95 on the local stack; the checkout and order pages' JavaScript (budgets set in c3 and c4, from the measured size of the first build).
+- [ ] Review; then the task-level plan for slice (d).
 
 ### Slice (d): standing zones and purchase limits (S3 standing)
 
@@ -117,6 +153,10 @@ Quantity stepper per zone; mixed holds (seats and zones); limits shown and enfor
 ### Slice (e): my tickets and resume (S4 resume, S7)
 
 `/orders` list and detail; the current hold found again after a reload. ticketmesh: C6 `GET /v1/orders` for the buyer (cursor).
+
+### Slice (f): the map follows the room live (C3)
+
+Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone changes; the notifier serves public, anonymous channels per event; the map listens instead of polling every 5 s, and polls again if the socket drops. Planned task by task after (e).
 
 ### Checkpoint F2
 

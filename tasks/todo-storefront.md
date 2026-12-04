@@ -21,11 +21,19 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] b3. Venue plan like a cinema (stage + sections), open a section, pick seats (limit, ?seats=)
 - [x] b4. Holding the selection: form action with idempotency key, login round trip, 409 recovery
 - [x] b5. Hold bar with server-corrected countdown, release, resume after reload
-- [ ] Checkpoint (b): mock and real e2e (two buyers race), hold p95 and selection INP recorded; review; plan slice (c)
+- [x] Checkpoint (b): mock and real e2e (two buyers race), hold p95 and selection INP recorded; review; plan slice (c)
+
+## Slice (c): pay and watch it settle
+
+- [ ] c1. Contract for orders from a hold: union input, stateful mock with token outcomes and a mock notifier (TicketStudio)
+- [ ] c2. C5 order from the buyer's own hold in the orders saga (ticketmesh)
+- [ ] c3. Checkout from the hold: Pay in the bar, /checkout/{holdId}, sample cards (RadioCards), ?/pay
+- [ ] c4. Order page with live status over the notifier, polling fallback, retry with another card
+- [ ] Checkpoint (c): mock and real e2e per card, decline then approve, reload mid-payment; Pay → paid p95; review; plan slice (d)
 
 ## Later slices
 
-- [ ] (c) Checkout from the hold, live status — ticketmesh C5 order from a hold, C3 live availability
 - [ ] (d) Standing zones and purchase limits — ticketmesh C4 zone counters, limits in orders
 - [ ] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
+- [ ] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
 - [ ] Checkpoint F2
