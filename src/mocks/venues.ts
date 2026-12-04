@@ -4,7 +4,7 @@
  */
 import { seatsOf } from '#lib/api/layout.js';
 import { Availability, CatalogEvent, type SeatState } from '#lib/api/schemas.js';
-import { heldSeats } from './holds.js';
+import { confirmedSeats, heldSeats } from './holds.js';
 import { largeEventData, mixedEventData } from './sample-events.js';
 
 export { LARGE_EVENT_ID, MIXED_EVENT_ID } from './sample-events.js';
@@ -51,6 +51,7 @@ export function availabilityFor(event: CatalogEvent): Availability {
 	const blocks = 'blocks' in event.seatMap ? event.seatMap.blocks : [];
 	const { sold, held } = backgroundSeats(event);
 	const holds = heldSeats(event.id);
+	const paid = confirmedSeats(event.id);
 	const seats: Record<string, SeatState> = {};
 	const zones: Record<string, { available: number }> = {};
 	for (const block of blocks) {
@@ -59,11 +60,12 @@ export function availabilityFor(event: CatalogEvent): Availability {
 			continue;
 		}
 		for (const seat of seatsOf(block)) {
-			seats[seat.id] = sold.has(seat.id)
-				? 'sold'
-				: held.has(seat.id) || holds.has(seat.id)
-					? 'held'
-					: 'available';
+			seats[seat.id] =
+				sold.has(seat.id) || paid.has(seat.id)
+					? 'sold'
+					: held.has(seat.id) || holds.has(seat.id)
+						? 'held'
+						: 'available';
 		}
 	}
 	// One more seat looks held on every read, as if another buyer acted (the map's polling has

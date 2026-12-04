@@ -12,19 +12,29 @@ import { SESSION_COOKIE, decodeSession, endSession, loginRedirect } from '#lib/s
 // Dev reloads re-run init in the same process. MSW refuses a second listen, and a server left
 // from before a reload keeps the old handlers, so the previous one is closed and a fresh one
 // (with the current handlers) takes over.
+// The mock's notifier socket is a real WebSocket server (the browser connects to it), closed
+// and opened again the same way.
 const MOCK = Symbol.for('ticketstudio.mockGateway');
+const MOCK_SOCKET = Symbol.for('ticketstudio.mockNotifier');
 
 export const init: ServerInit = async () => {
 	if (!MOCK_GATEWAY) return;
-	const global = globalThis as { [MOCK]?: { close(): void } };
+	const global = globalThis as {
+		[MOCK]?: { close(): void };
+		[MOCK_SOCKET]?: { close(): Promise<void> };
+	};
 	global[MOCK]?.close();
-	const [{ setupServer }, { handlers }] = await Promise.all([
-		import('msw/node'),
-		import('./mocks/handlers.js')
-	]);
+	await global[MOCK_SOCKET]?.close();
+	const [{ setupServer }, { handlers }, { MOCK_NOTIFIER_PORT, startNotifierSocket }] =
+		await Promise.all([
+			import('msw/node'),
+			import('./mocks/handlers.js'),
+			import('./mocks/notifier-socket.js')
+		]);
 	const server = setupServer(...handlers);
 	server.listen({ onUnhandledRequest: 'bypass' });
 	global[MOCK] = server;
+	global[MOCK_SOCKET] = await startNotifierSocket(MOCK_NOTIFIER_PORT);
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>

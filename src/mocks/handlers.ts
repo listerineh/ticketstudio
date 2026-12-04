@@ -5,7 +5,10 @@
  */
 import { http, HttpResponse } from 'msw';
 import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
+import { OrderFromHold } from '#lib/api/schemas.js';
 import { activeHolds, getHold, placeHold, releaseHold } from './holds.js';
+import { issueTicket } from './notifier.js';
+import { getOrder, placeOrderFromHold } from './orders.js';
 import { availabilityFor, largeEvent, mixedEvent, takenSeats } from './venues.js';
 
 /** Every event the mock knows, layout v1 and v2. */
@@ -177,14 +180,52 @@ export const handlers = [
 		}
 	}),
 
-	http.post(
-		`${GATEWAY}/v1/orders`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.order, { status: 201 })
-	),
-	http.get(
-		`${GATEWAY}/v1/orders/:id`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.order)
-	),
+	http.post(`${GATEWAY}/v1/orders`, async ({ request }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const body: unknown = await request.json();
+		// An order for seats (the original saga) answers with the sample order.
+		if (!(body && typeof body === 'object' && 'holdId' in body))
+			return HttpResponse.json(sample.order, { status: 201 });
+		const fromHold = OrderFromHold.safeParse(body);
+		if (!fromHold.success) return errorResponse(400, 'validation_failed', fromHold.error.message);
+		const key = request.headers.get('idempotency-key') ?? '';
+		if (!/^[A-Za-z0-9._-]{8,128}$/.test(key))
+			return errorResponse(400, 'idempotency_key_required', 'send an Idempotency-Key header');
+		const result = placeOrderFromHold(buyerOf(request), key, fromHold.data);
+		switch (result.kind) {
+			case 'created':
+				return HttpResponse.json(result.order, {
+					status: 201,
+					headers: { location: `/v1/orders/${result.order.orderId}` }
+				});
+			case 'replayed':
+				return HttpResponse.json(result.order, { headers: { 'idempotent-replayed': 'true' } });
+			case 'hold_not_found':
+				return errorResponse(404, 'not_found', 'hold not found');
+			case 'hold_expired':
+				return errorResponse(409, 'hold_expired', 'the hold lapsed');
+			case 'hold_not_active':
+				return errorResponse(409, 'hold_not_active', 'the hold is released or already paid');
+			case 'order_in_progress':
+				return errorResponse(409, 'order_in_progress', 'an order is already paying this hold');
+			case 'key_reused':
+				return errorResponse(
+					422,
+					'idempotency_key_reused',
+					'this Idempotency-Key was used for a different order'
+				);
+		}
+	}),
+	http.get(`${GATEWAY}/v1/orders/:id`, ({ request, params }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const order = getOrder(String(params.id), buyerOf(request));
+		if (order) return HttpResponse.json(order);
+		return params.id === sample.order.orderId
+			? HttpResponse.json(sample.order)
+			: errorResponse(404, 'not_found', 'order not found');
+	}),
 
 	http.get(
 		`${GATEWAY}/v1/notifications`,
@@ -192,6 +233,11 @@ export const handlers = [
 	),
 	http.post(
 		`${GATEWAY}/v1/notifications/ws-ticket`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.wsTicket, { status: 201 })
+		({ request }) =>
+			signedIn(request) ??
+			HttpResponse.json(issueTicket(buyerOf(request)), {
+				status: 201,
+				headers: { 'cache-control': 'no-store' }
+			})
 	)
 ];

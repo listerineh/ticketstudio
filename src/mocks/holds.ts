@@ -2,7 +2,8 @@
  * Holds in the mocked gateway, with the semantics ticketmesh's inventory has (api.go, holds.go):
  * all or nothing, a 409 naming the unavailable seats, idempotent replays per buyer and key, a
  * key reused for another request is a 422, someone else's hold reads as not found, and a hold
- * past its expiry is no longer active. Availability (venues.ts) reads the active holds here.
+ * past its expiry is no longer active. A hold an order paid for is confirmed: its seats are
+ * sold. Availability (venues.ts) reads the active and confirmed holds here.
  */
 import { seatsOf } from '#lib/api/layout.js';
 import type { CatalogEvent, Hold } from '#lib/api/schemas.js';
@@ -32,6 +33,7 @@ const isActive = (h: MockHold, now = Date.now()) =>
 /** The hold as it reads now: a lapsed one reports "expired" before any sweeper. */
 function view(h: MockHold): Hold {
 	if (h.released) return { ...h.hold, status: 'released' };
+	if (h.hold.status === 'confirmed') return h.hold;
 	return isActive(h) ? h.hold : { ...h.hold, status: 'expired' };
 }
 
@@ -41,6 +43,23 @@ export function heldSeats(eventId: string): Set<string> {
 	for (const h of holds.values())
 		if (h.hold.eventId === eventId && isActive(h)) h.hold.seatIds.forEach((s) => seats.add(s));
 	return seats;
+}
+
+/** Seats sold through the buyers' paid orders. */
+export function confirmedSeats(eventId: string): Set<string> {
+	const seats = new Set<string>();
+	for (const h of holds.values())
+		if (h.hold.eventId === eventId && h.hold.status === 'confirmed')
+			h.hold.seatIds.forEach((s) => seats.add(s));
+	return seats;
+}
+
+/** A paid order takes its hold's seats for good; a hold no longer active cannot be. */
+export function confirmHold(id: string, buyerId: string): boolean {
+	const h = holds.get(id);
+	if (!h || h.buyerId !== buyerId || !isActive(h)) return false;
+	h.hold = { ...h.hold, status: 'confirmed' };
+	return true;
 }
 
 export type PlaceResult =
@@ -78,7 +97,7 @@ export function placeHold(
 			.map((s) => [s.id, s])
 	);
 	const held = heldSeats(event.id);
-	const sold = soldSeats(event);
+	const sold = new Set([...soldSeats(event), ...confirmedSeats(event.id)]);
 	const unavailable = seatIds.filter((id) => !layout.has(id) || held.has(id) || sold.has(id));
 	if (unavailable.length) return { kind: 'unavailable', seats: unavailable };
 

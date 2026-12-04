@@ -185,13 +185,17 @@ export type ActiveHolds = z.infer<typeof ActiveHolds>;
 
 // ── orders: /v1/orders ────────────────────────────────────────────────────────────────────
 
-export const OrderInput = HoldInput.extend({
-	/** A provider token from client-side tokenisation (simulated: tok_ok, tok_declined…). */
-	paymentToken: z
-		.string()
-		.regex(/^tok_[a-z0-9_]{1,32}$/)
-		.optional()
-});
+/** A provider token from client-side tokenisation (simulated: tok_ok, tok_declined…). */
+const paymentToken = z.string().regex(/^tok_[a-z0-9_]{1,32}$/);
+
+/**
+ * An order is placed one of two ways, never both (ticketmesh answers 400 to extra fields):
+ * from the buyer's own hold, which the checkout pays (C5), or for seats, held by the order
+ * itself (the original saga).
+ */
+export const OrderFromHold = z.strictObject({ holdId: uuid, paymentToken });
+export const OrderForSeats = HoldInput.extend({ paymentToken: paymentToken.optional() }).strict();
+export const OrderInput = z.union([OrderFromHold, OrderForSeats]);
 export type OrderInput = z.infer<typeof OrderInput>;
 
 export const OrderStatus = z.enum([

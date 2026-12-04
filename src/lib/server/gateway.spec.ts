@@ -4,13 +4,18 @@ import { GATEWAY, errorResponse } from '../../mocks/handlers.js';
 import { EVENT_ID, sample } from '../../mocks/fixtures.js';
 import { mockGateway } from '../../mocks/node.js';
 import { resetHolds } from '../../mocks/holds.js';
+import { redeemTicket, resetNotifier, subscribe } from '../../mocks/notifier.js';
+import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
+import { OrderInput } from '#lib/api/schemas.js';
 import { ContractError, createGateway } from './gateway.js';
 
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
 	mockGateway.resetHandlers();
 	resetHolds();
+	resetOrders();
+	resetNotifier();
 });
 afterAll(() => mockGateway.close());
 
@@ -366,5 +371,210 @@ describe('gateway client: holds against the stateful mock (slice b)', () => {
 			'key-b2-0002'
 		);
 		expect(again.ok).toBe(true);
+	});
+});
+
+describe('gateway client: orders from a hold against the stateful mock (slice c, C5)', () => {
+	const gw = () => gateway();
+	const A2 = 'platea-A-2';
+	const A3 = 'platea-A-3';
+	// Payments settle only when a test says so.
+	const manual = () => resetOrders({ settleMs: null });
+
+	async function hold(buyer: string, seatIds: string[], key: string) {
+		const placed = await gw().placeHold(buyer, { eventId: MIXED_EVENT_ID, seatIds }, key);
+		if (!placed.ok) throw new Error('setup: hold');
+		return placed.value;
+	}
+
+	it('an approved card: the order takes the hold, then is paid and its seats sold', async () => {
+		manual();
+		const heard: unknown[] = [];
+		subscribe('buyer-1', (message) => heard.push(message));
+		const held = await hold('buyer-1', [A2, A3], 'key-c1-0001');
+		const placed = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0001'
+		);
+		expect(placed.ok && placed.status).toBe(201);
+		if (!placed.ok) return;
+		expect(placed.value).toMatchObject({
+			status: 'awaiting_payment',
+			holdId: held.holdId,
+			seatIds: [A2, A3],
+			totalCents: 7000,
+			holdExpiresAt: held.expiresAt
+		});
+
+		settleOrders();
+		const paid = await gw().getOrder('buyer-1', placed.value.orderId);
+		expect(paid.ok && paid.value.status).toBe('paid');
+		expect(paid.ok && paid.value.paymentId).toMatch(/^[0-9a-f-]{36}$/);
+		const read = await gw().getHold('buyer-1', held.holdId);
+		expect(read.ok && read.value.status).toBe('confirmed');
+		const availability = await gw().availability(MIXED_EVENT_ID);
+		expect(availability.ok && availability.value.seats[A2]).toBe('sold');
+		expect(heard).toMatchObject([
+			{ type: 'notification', notification: { orderId: placed.value.orderId, kind: 'paid' } }
+		]);
+	});
+
+	it('a declined card cancels the order and keeps the hold; another card then pays', async () => {
+		manual();
+		const held = await hold('buyer-1', [A2], 'key-c1-0002');
+		const declined = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: 'tok_declined' },
+			'order-c1-0002'
+		);
+		if (!declined.ok) throw new Error('setup: order');
+		settleOrders();
+		const cancelled = await gw().getOrder('buyer-1', declined.value.orderId);
+		expect(cancelled.ok && cancelled.value).toMatchObject({
+			status: 'cancelled',
+			cancellationReason: 'declined'
+		});
+		const active = await gw().activeHolds('buyer-1');
+		expect(active.ok && active.value.items.map((h) => h.holdId)).toEqual([held.holdId]);
+
+		const retried = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0003'
+		);
+		if (!retried.ok) throw new Error('setup: retry');
+		settleOrders();
+		const paid = await gw().getOrder('buyer-1', retried.value.orderId);
+		expect(paid.ok && paid.value.status).toBe('paid');
+	});
+
+	it.each([
+		['tok_flaky', 'paid', null],
+		['tok_nope', 'cancelled', 'invalid_token']
+	] as const)('%s settles as %s', async (token, status, reason) => {
+		manual();
+		const held = await hold('buyer-1', [A2], `key-c1-${token}`);
+		const placed = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: token },
+			`order-c1-${token}`
+		);
+		if (!placed.ok) throw new Error('setup: order');
+		settleOrders();
+		const read = await gw().getOrder('buyer-1', placed.value.orderId);
+		expect(read.ok && read.value).toMatchObject({ status, cancellationReason: reason });
+	});
+
+	it('settles on its own after a moment', async () => {
+		resetOrders({ settleMs: 10 });
+		const held = await hold('buyer-1', [A2], 'key-c1-0004');
+		const placed = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0004'
+		);
+		if (!placed.ok) throw new Error('setup: order');
+		await vi.waitFor(async () => {
+			const read = await gw().getOrder('buyer-1', placed.value.orderId);
+			expect(read.ok && read.value.status).toBe('paid');
+		});
+	});
+
+	it('someone else’s hold is not found; a lapsed one and a hold already paying are 409', async () => {
+		manual();
+		const mine = await hold('buyer-1', [A2], 'key-c1-0005');
+		const foreign = await gw().placeOrder(
+			'buyer-2',
+			{ holdId: mine.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0005'
+		);
+		expect(!foreign.ok && foreign.error).toMatchObject({ kind: 'not_found', status: 404 });
+
+		const first = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: mine.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0006'
+		);
+		expect(first.ok).toBe(true);
+		const second = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: mine.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0007'
+		);
+		expect(!second.ok && second.error).toMatchObject({
+			kind: 'conflict',
+			code: 'order_in_progress'
+		});
+
+		resetHolds({ ttlMs: 20 });
+		const brief = await hold('buyer-1', [A3], 'key-c1-0006');
+		await new Promise((r) => setTimeout(r, 40));
+		const lapsed = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: brief.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0008'
+		);
+		expect(!lapsed.ok && lapsed.error).toMatchObject({ kind: 'conflict', code: 'hold_expired' });
+	});
+
+	it('replays the same key once, and refuses it for another request', async () => {
+		manual();
+		const held = await hold('buyer-1', [A2], 'key-c1-0007');
+		const body = { holdId: held.holdId, paymentToken: 'tok_ok' };
+		const first = await gw().placeOrder('buyer-1', body, 'order-c1-0009');
+		const again = await gw().placeOrder('buyer-1', body, 'order-c1-0009');
+		expect(first.ok && again.ok && again.value.orderId === first.value.orderId).toBe(true);
+		expect(again.ok && again.status).toBe(200);
+		const other = await gw().placeOrder(
+			'buyer-1',
+			{ ...body, paymentToken: 'tok_declined' },
+			'order-c1-0009'
+		);
+		expect(!other.ok && other.error).toMatchObject({
+			kind: 'conflict',
+			code: 'idempotency_key_reused'
+		});
+	});
+
+	it('another buyer’s order is not found', async () => {
+		manual();
+		const held = await hold('buyer-1', [A2], 'key-c1-0008');
+		const placed = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.holdId, paymentToken: 'tok_ok' },
+			'order-c1-0010'
+		);
+		if (!placed.ok) throw new Error('setup: order');
+		const theirs = await gw().getOrder('buyer-2', placed.value.orderId);
+		expect(!theirs.ok && theirs.error.kind).toBe('not_found');
+	});
+
+	it('a socket ticket is the buyer’s, works once and only until it lapses', async () => {
+		const issued = await gw().wsTicket('buyer-1');
+		if (!issued.ok) throw new Error('setup: ticket');
+		expect(redeemTicket(issued.value.ticket)).toBe('buyer-1');
+		expect(redeemTicket(issued.value.ticket)).toBeNull();
+		expect(redeemTicket('made-up')).toBeNull();
+		resetNotifier({ ticketTtlMs: 5 });
+		const lapsed = await gw().wsTicket('buyer-1');
+		if (!lapsed.ok) throw new Error('setup: ticket');
+		await new Promise((r) => setTimeout(r, 20));
+		expect(redeemTicket(lapsed.value.ticket)).toBeNull();
+	});
+});
+
+describe('order input: one shape or the other (C5)', () => {
+	const holdId = sample.hold.holdId;
+	it.each([
+		[{ holdId, paymentToken: 'tok_ok' }, true],
+		[{ eventId: EVENT_ID, seatIds: ['floor-A-1'] }, true],
+		[{ eventId: EVENT_ID, seatIds: ['floor-A-1'], paymentToken: 'tok_ok' }, true],
+		[{ holdId }, false], // from a hold, the card is what the order is for
+		[{ holdId, paymentToken: 'tok_ok', seatIds: ['floor-A-1'] }, false],
+		[{ holdId: 'not-a-uuid', paymentToken: 'tok_ok' }, false],
+		[{ holdId, paymentToken: '4242 4242 4242 4242' }, false] // never card data
+	])('%j → %s', (input, valid) => {
+		expect(OrderInput.safeParse(input).success).toBe(valid);
 	});
 });
