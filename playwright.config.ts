@@ -10,7 +10,7 @@ export default defineConfig({
 		port: 4173,
 		env: real
 			? { GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://localhost:8080' }
-			: { GATEWAY_URL: 'http://gateway.mock', MOCK_GATEWAY: '1' }
+			: { GATEWAY_URL: 'http://gateway.mock', MOCK_GATEWAY: '1', MOCK_NOTIFIER_PORT: '4176' }
 	},
 	testMatch: '**/*.e2e.{ts,js}'
 });

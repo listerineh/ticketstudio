@@ -8,8 +8,6 @@ import { WebSocketServer } from 'ws';
 import { type NotifierMessage, redeemTicket, subscribe } from './notifier.js';
 
 export const NOTIFIER_PATH = '/v1/notifications/ws';
-/** Where the mocked app serves it: beside the preview server (4173). */
-export const MOCK_NOTIFIER_PORT = 4175;
 
 export interface NotifierSocket {
 	/** The port it listens on (useful when started on port 0). */
