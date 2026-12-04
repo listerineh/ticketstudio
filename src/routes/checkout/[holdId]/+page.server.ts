@@ -53,7 +53,10 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 	};
 
 	if (h.status !== 'held') {
-		return { gone: (h.status === 'confirmed' ? 'paid' : 'lapsed') as HoldGone, event: summary };
+		// A released hold was let go on purpose: "not here", not "ran out".
+		const gone: HoldGone =
+			h.status === 'confirmed' ? 'paid' : h.status === 'expired' ? 'lapsed' : 'gone';
+		return { gone, event: summary };
 	}
 	return {
 		gone: null,
