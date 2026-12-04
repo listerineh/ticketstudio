@@ -56,7 +56,7 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -->
 				<a
 					href={hrefFor(block.id)}
-					data-sveltekit-noscroll
+					data-sveltekit-reset="false"
 					aria-current={open ? 'true' : undefined}
 					class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
 						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}

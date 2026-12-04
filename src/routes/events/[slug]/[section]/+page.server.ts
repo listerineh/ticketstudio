@@ -4,7 +4,7 @@ import type { Hold } from '#lib/api/schemas.js';
 import { parseSeats, selectionLimit, serializeSeats } from '#lib/components/seat-map/selection.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
-import { holdKey, parseAttempt } from '#lib/server/hold-key.js';
+import { holdKey, parseAttempt, parsePageNonce } from '#lib/server/hold-key.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -12,13 +12,17 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ params, parent }) => {
 	const { event } = await parent();
 	if (!event.layout.some((block) => block.id === params.section)) error(404, 'not_found');
+	// Goes into each hold's Idempotency-Key (hold-key.ts): a reload is a new page, so seats
+	// released earlier can be held again. A cached copy shares it, harmlessly: the key also
+	// carries the buyer.
+	return { holdPage: crypto.randomUUID() };
 };
 
 export type HoldFailure = 'empty' | 'limit' | 'taken' | 'busy' | 'unavailable' | 'release';
 
 /**
  * Holds the buyer's pick (S4). Works as a plain form post, so without JavaScript too. The
- * Idempotency-Key is derived from the buyer, event, seats and attempt (hold-key.ts): a double
+ * Idempotency-Key is derived from the buyer, event, seats, page and attempt (hold-key.ts): a double
  * submit replays one hold. A 409 names the seats someone else took and keeps the rest (S5).
  */
 export const actions: Actions = {
@@ -42,12 +46,13 @@ export const actions: Actions = {
 			return fail(400, { failure: 'limit' as HoldFailure, seats });
 
 		const { token, userId } = locals.session;
+		const holdPage = parsePageNonce(form.get('page'));
 		let attempt = parseAttempt(form.get('attempt'));
 		for (let tries = 0; tries < 3; tries++, attempt++) {
 			const result = await gateway.placeHold(
 				token,
 				{ eventId: event.value.id, seatIds: seats },
-				holdKey(userId, event.value.id, seats, attempt)
+				holdKey(userId, event.value.id, seats, holdPage, attempt)
 			);
 			if (result.ok) {
 				// A replay of a hold that was released or lapsed since: same seats, next attempt.

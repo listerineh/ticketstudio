@@ -4,7 +4,7 @@
 	// of this; seat states come from the layout's live availability.
 	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/button/index.js';
 	import { getLive } from '#lib/components/seat-map/live.svelte.js';
@@ -80,23 +80,28 @@
 	$effect(() => {
 		if (!form) return;
 		if (form.attempt !== undefined) attempt = form.attempt;
-		if (form.held) {
-			setPicked([]);
-			notice = '';
-			return;
-		}
-		if (form.seats) setPicked(form.seats);
-		notice = noticeFor(form);
+		const answer = form;
+		// Only the answer is a dependency: setPicked reads the URL, which it also changes.
+		untrack(() => {
+			if (answer.held) {
+				setPicked([]);
+				notice = '';
+				return;
+			}
+			if (answer.seats) setPicked(answer.seats);
+			notice = noticeFor(answer);
+		});
 	});
 
-	// The pick follows the URL when a navigation changes it: a released or lapsed hold gives its
-	// seats back as `?seats=`, and this page stays mounted across that navigation.
-	const urlSeats = $derived(page.url.searchParams.get('seats'));
-	$effect(() => {
-		const next = parseSeats(urlSeats);
-		untrack(() => {
-			if (serializeSeats(next) !== serializeSeats(picked)) picked = next;
-		});
+	// A navigation that brings a pick takes it: a released or lapsed hold gives its seats back
+	// as `?seats=`, and this page stays mounted across that navigation. One without `?seats=`
+	// leaves the pick alone: a hold attempt's answer also arrives as a navigation, to the
+	// action's URL, and the pick it keeps comes from the answer instead.
+	afterNavigate(({ to }) => {
+		const seats = to?.url.searchParams.get('seats');
+		if (!seats) return;
+		const next = parseSeats(seats);
+		if (serializeSeats(next) !== serializeSeats(picked)) picked = next;
 	});
 
 	// A picked seat someone else took meanwhile leaves the pick, and the buyer is told.
@@ -126,9 +131,10 @@
 		const url = new URL(page.url.href);
 		if (next.length) url.searchParams.set('seats', serializeSeats(next));
 		else url.searchParams.delete('seats');
-		// Same page, only its query changes: the path is already the resolved, localized one.
+		// Same page, only its query changes (a shallow update: no navigation, no data reload);
+		// the path is already the resolved, localized one.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		replaceState(url, {});
+		void goto(url, { shallow: true, replace: true, state: {} });
 	}
 
 	function onToggle(id: string) {
@@ -241,6 +247,7 @@
 			}}
 		>
 			<input type="hidden" name="seats" value={serializeSeats(picked)} />
+			<input type="hidden" name="page" value={data.holdPage} />
 			<input type="hidden" name="attempt" value={attempt} />
 			<Button type="submit" full loading={holding}>
 				{m.hold_button({ count: picked.length })}

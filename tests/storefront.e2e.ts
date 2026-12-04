@@ -397,4 +397,94 @@ test.describe('b4: holding the pick', () => {
 			await context.close();
 		});
 	});
+
+	test.describe('Checkpoint (b)', () => {
+		test('two buyers race for one seat: one holds it, the other holds the rest in one tap', async ({
+			browser
+		}) => {
+			const scout = await browser.newPage();
+			const [shared, ownA, ownB] = await freeSeats(scout, 3);
+			await scout.close();
+			const buyers = await Promise.all(
+				[ownA, ownB].map(async (own) => {
+					const context = await browser.newContext();
+					const page = await context.newPage();
+					await registerBuyer(page);
+					await page.goto(withSeats([shared, own]));
+					return { context, page, own };
+				})
+			);
+			// Both tap at once.
+			await Promise.all(
+				buyers.map((b) => b.page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click())
+			);
+			const told = (page: Page) =>
+				page.getByText(
+					`Someone else just took ${name(shared)}. The rest of your pick is still here.`
+				);
+			await expect
+				.poll(async () => {
+					const [a, b] = buyers;
+					return [await bar(a.page).count(), await told(b.page).count()].join() === '1,1' ||
+						[await bar(b.page).count(), await told(a.page).count()].join() === '1,1'
+						? 'settled'
+						: 'racing';
+				})
+				.toBe('settled');
+			const aWon = (await bar(buyers[0].page).count()) === 1;
+			const [winner, loser] = aWon ? buyers : [buyers[1], buyers[0]];
+			await expect(bar(winner.page)).toContainText(name(shared));
+			await expect(bar(loser.page)).toHaveCount(0);
+			// One tap holds what is left.
+			await loser.page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(loser.page)).toContainText(name(loser.own));
+			await expect(bar(loser.page)).not.toContainText(name(shared));
+			for (const b of buyers) await b.context.close();
+		});
+
+		test('tap → hold confirmed: p95 within 400 ms over 20 holds', async ({ page }) => {
+			test.setTimeout(60_000); // 20 holds and releases
+			await registerBuyer(page);
+			const [id] = await freeSeats(page, 1);
+			const times: number[] = [];
+			for (let i = 0; i < 20; i++) {
+				await page.goto(withSeats([id]));
+				const button = page.getByRole('button', { name: 'Hold 1 for 10 minutes' });
+				await button.waitFor();
+				// Timed in the page: from the hold form's submit to the hold bar in the DOM. Listened
+				// for on the document, so a form drawn again before the tap is still heard.
+				await page.evaluate(() => {
+					const w = window as unknown as { holdMs?: Promise<number> };
+					w.holdMs = new Promise((resolve) => {
+						const onSubmit = (event: Event) => {
+							const form = event.target as HTMLFormElement;
+							if (form.getAttribute('action') !== '?/hold') return;
+							document.removeEventListener('submit', onSubmit, true);
+							const start = performance.now();
+							const observer = new MutationObserver(() => {
+								if (!document.querySelector('aside[aria-labelledby="hold-title"]')) return;
+								observer.disconnect();
+								resolve(performance.now() - start);
+							});
+							observer.observe(document.body, { childList: true, subtree: true });
+						};
+						document.addEventListener('submit', onSubmit, true);
+					});
+				});
+				await button.click();
+				times.push(
+					await page.evaluate(() => (window as unknown as { holdMs: Promise<number> }).holdMs)
+				);
+				await bar(page).getByRole('button', { name: 'Release' }).click();
+				await expect(bar(page)).toHaveCount(0);
+			}
+			const sorted = [...times].sort((a, b) => a - b);
+			const p = (q: number) => sorted[Math.ceil(q * sorted.length) - 1];
+			console.log(
+				`tap → hold confirmed (${REAL ? 'ticketmesh' : 'mock'}, ${times.length} holds): ` +
+					`p50 ${p(0.5).toFixed(0)} ms, p95 ${p(0.95).toFixed(0)} ms, max ${sorted.at(-1)?.toFixed(0)} ms`
+			);
+			expect(p(0.95)).toBeLessThanOrEqual(400);
+		});
+	});
 });
