@@ -1,0 +1,55 @@
+import { error } from '@sveltejs/kit';
+import { blocksOf, fromPriceCents } from '#lib/api/layout.js';
+import type { Hold } from '#lib/api/schemas.js';
+import { gatewayFor } from '#lib/server/gateway-instance.js';
+import type { LayoutServerLoad } from './$types';
+
+/**
+ * The event, for its page and for each section's seat picker. Shared links land here, so it
+ * renders on the server and, for an anonymous visit, may be cached at the edge: the same for
+ * everyone, while seat states come from a separate request (a7). A signed-in visit carries a
+ * personal header and the buyer's hold, so it is private.
+ */
+export const load: LayoutServerLoad = async ({ params, fetch, locals, setHeaders }) => {
+	const result = await gatewayFor(fetch).getEventBySlug(params.slug);
+	if (!result.ok) {
+		if (result.error.kind === 'not_found') error(404, 'not_found');
+		error(503, 'unavailable');
+	}
+	const event = result.value;
+	// Drafts and cancelled events are not public pages.
+	if (event.status !== 'published') error(404, 'not_found');
+
+	setHeaders({
+		'cache-control': locals.session
+			? 'private, no-store'
+			: 'public, max-age=0, s-maxage=60, stale-while-revalidate=300'
+	});
+
+	// Signed in: the buyer's active hold for this event (C6), so a reload or a new tab finds it
+	// again. The server's time goes with it, to correct the countdown for the browser's clock.
+	let hold: (Hold & { serverNow: number }) | null = null;
+	if (locals.session) {
+		const holds = await gatewayFor(fetch).activeHolds(locals.session.token);
+		const mine = holds.ok
+			? holds.value.items.find((h) => h.eventId === event.id && h.status === 'held')
+			: undefined;
+		if (mine) hold = { ...mine, serverNow: Date.now() };
+	}
+
+	return {
+		hold,
+		event: {
+			id: event.id,
+			slug: event.slug,
+			name: event.name,
+			venue: event.venue,
+			startsAt: event.startsAt,
+			currency: event.currency,
+			limits: event.limits ?? null,
+			fromCents: fromPriceCents(event.seatMap),
+			/** The layout, for the plan and the map; availability comes separately, never cached. */
+			layout: blocksOf(event.seatMap)
+		}
+	};
+};

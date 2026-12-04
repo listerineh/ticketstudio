@@ -90,7 +90,7 @@ test.describe('S2: the event page opens from a shared link', () => {
 		page
 	}) => {
 		const availability = page.waitForResponse((r) => r.url().includes('/availability?event='));
-		await page.goto(`${await anEvent(page)}?section=platea`);
+		await page.goto(`${await anEvent(page)}/platea`);
 		const response = await availability;
 		expect(response.headers()['cache-control']).toBe('no-store');
 		const section = page.getByRole('region', { name: /^Platea/ });
@@ -143,7 +143,7 @@ test.describe('a7: the seat map stays current', () => {
 			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-state')).join());
 
 	test('a seat that changes elsewhere repaints within 5 s, without a reload', async ({ page }) => {
-		await page.goto('/events/sample-band-live?section=platea');
+		await page.goto('/events/sample-band-live/platea');
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		const before = await snapshot(page);
 		await page.waitForResponse((r) => r.url().includes('/availability?event='), { timeout: 7000 });
@@ -151,7 +151,7 @@ test.describe('a7: the seat map stays current', () => {
 	});
 
 	test('a hidden tab stops asking, and asks again when it comes back', async ({ page }) => {
-		await page.goto('/events/sample-band-live?section=platea');
+		await page.goto('/events/sample-band-live/platea');
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		let requests = 0;
 		page.on('request', (r) => {
@@ -171,7 +171,7 @@ test.describe('a7: the seat map stays current', () => {
 });
 
 test.describe('b3: picking seats in a section', () => {
-	const platea = '/events/sample-band-live?section=platea';
+	const platea = '/events/sample-band-live/platea';
 	// Free seats at the front of the Platea in the mock (A-5 is a background sale).
 	const FRONT = ['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'];
 	const seat = (page: import('@playwright/test').Page, name: string) => {
@@ -196,9 +196,23 @@ test.describe('b3: picking seats in a section', () => {
 			.getByRole('link')
 			.filter({ hasText: 'Balcón' })
 			.click();
-		await expect(page).toHaveURL(/section=balcon/);
+		await expect(page).toHaveURL(/\/events\/sample-band-live\/balcon/);
 		await expect(page.getByRole('grid', { name: 'Balcón: seat map' })).toBeVisible();
 		await context.close();
+	});
+
+	test('a link from before the picker had its own route still lands on it, with its pick', async ({
+		page
+	}) => {
+		await page.goto('/events/sample-band-live?section=platea&seats=platea-A-2');
+		await expect(page).toHaveURL(/\/events\/sample-band-live\/platea\?seats=platea-A-2/);
+		await expect(seat(page, 'A-2')).toHaveAttribute('aria-selected', 'true');
+	});
+
+	test('a section the room does not have is the designed 404', async ({ page }) => {
+		const response = await page.goto('/events/sample-band-live/palco');
+		expect(response?.status()).toBe(404);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not on the bill');
 	});
 
 	test('picked seats are marked, summed and kept in the URL across a reload', async ({ page }) => {
@@ -235,7 +249,7 @@ test.describe('b3: picking seats in a section', () => {
 	test('a standing section shows its places and says when it goes on sale, without faking it', async ({
 		page
 	}) => {
-		await page.goto('/events/sample-band-live?section=pista');
+		await page.goto('/events/sample-band-live/pista');
 		await expect(page.getByRole('spinbutton', { name: 'How many' })).toBeDisabled();
 		await expect(
 			page.getByText('Standing tickets for this section go on sale here soon.')
@@ -248,7 +262,7 @@ test.describe('b4: holding the pick', () => {
 	// picks seats that are free right now, never the b3 seats, and the tests run one at a time.
 	test.describe.configure({ mode: 'serial' });
 	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
-	const platea = '/events/sample-band-live?section=platea';
+	const platea = '/events/sample-band-live/platea';
 	type Page = import('@playwright/test').Page;
 
 	/** The first `count` free Platea seats at the front, outside the b3 set. */
@@ -263,7 +277,9 @@ test.describe('b4: holding the pick', () => {
 		return seats;
 	}
 	const name = (id: string) => id.replace(/^platea-/, 'Platea ');
-	const withSeats = (seats: string[]) => `${platea}&seats=${seats.join('%2C')}`;
+	const withSeats = (seats: string[]) => `${platea}?seats=${seats.join('%2C')}`;
+	/** The hold bar (b5), where a held pick shows. */
+	const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
 
 	test('an anonymous hold goes to log in and comes back with the same pick', async ({
 		browser,
@@ -282,17 +298,16 @@ test.describe('b4: holding the pick', () => {
 		await expect(page.getByRole('button', { name: 'Hold 2 for 10 minutes' })).toBeVisible();
 	});
 
-	test('a signed-in buyer holds the pick and sees it held, with its total and time', async ({
+	test('a signed-in buyer holds the pick and sees it held, with its total and time left', async ({
 		page
 	}) => {
 		await registerBuyer(page);
 		const seats = await freeSeats(page, 2);
 		await page.goto(withSeats(seats));
 		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
-		const held = page.getByRole('status').filter({ hasText: 'Held for you' });
-		await expect(held).toBeVisible();
-		await expect(held).toContainText(`${name(seats[0])}, ${name(seats[1])} · $70`);
-		await expect(held).toContainText(/Yours until .+\. Paying comes next\./);
+		await expect(bar(page)).toBeVisible();
+		await expect(bar(page)).toContainText(`${name(seats[0])}, ${name(seats[1])} · $70`);
+		await expect(bar(page).getByRole('timer')).toHaveText(/^(10:00|9:5\d) left$/);
 		await expect(page.getByRole('button', { name: /^Hold / })).toHaveCount(0);
 	});
 
@@ -304,7 +319,7 @@ test.describe('b4: holding the pick', () => {
 		const [taken, kept] = await freeSeats(rival, 2);
 		await rival.goto(withSeats([taken]));
 		await rival.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
-		await expect(rival.getByRole('status').filter({ hasText: 'Held for you' })).toBeVisible();
+		await expect(bar(rival)).toBeVisible();
 		await rival.close();
 
 		const context = await browser.newContext({ javaScriptEnabled: false });
@@ -317,5 +332,69 @@ test.describe('b4: holding the pick', () => {
 		).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Hold 1 for 10 minutes' })).toBeVisible();
 		await context.close();
+	});
+
+	test.describe('b5: the hold bar', () => {
+		async function holdOne(page: Page) {
+			await registerBuyer(page);
+			const [id] = await freeSeats(page, 1);
+			await page.goto(withSeats([id]));
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(page)).toBeVisible();
+			return id;
+		}
+
+		test('the hold shows in a bar with its countdown, and a reload finds it again', async ({
+			page
+		}) => {
+			const id = await holdOne(page);
+			await expect(bar(page)).toContainText(`${name(id)} · $35`);
+			await expect(bar(page).getByRole('timer')).toHaveText(/^(10:00|9:5\d) left$/);
+			await page.reload();
+			await expect(bar(page)).toContainText(name(id));
+			// The event page (the plan) shows it too, from the server (C6).
+			await page.goto('/events/sample-band-live');
+			await expect(bar(page)).toContainText(name(id));
+		});
+
+		test('on a phone the bar stays at the bottom of the screen', async ({ page }) => {
+			await page.setViewportSize({ width: 375, height: 812 });
+			await holdOne(page);
+			const box = await bar(page).boundingBox();
+			expect(box && Math.round(box.y + box.height)).toBe(812);
+		});
+
+		test('Release frees the seat on the map and gives it back to the pick', async ({ page }) => {
+			const id = await holdOne(page);
+			await bar(page).getByRole('button', { name: 'Release' }).click();
+			await expect(bar(page)).toHaveCount(0);
+			const cell = page.locator(`[data-seat="${id}"]`);
+			await expect(cell).toHaveAttribute('aria-selected', 'true');
+			await expect(cell).toHaveAttribute('data-state', 'available');
+			await expect(page.getByRole('button', { name: 'Hold 1 for 10 minutes' })).toBeVisible();
+		});
+
+		test('the countdown is right when the phone’s clock is 3 minutes fast', async ({ page }) => {
+			await page.clock.install({ time: Date.now() + 3 * 60_000 });
+			await holdOne(page);
+			await expect(bar(page).getByRole('timer')).toHaveText(/^(10:00|9:5\d) left$/);
+		});
+
+		test('without JavaScript, Release works as a plain form', async ({ browser }) => {
+			// Free seats come from availability, which needs JavaScript: find one first.
+			const scout = await browser.newPage();
+			const [id] = await freeSeats(scout, 1);
+			await scout.close();
+			const context = await browser.newContext({ javaScriptEnabled: false });
+			const page = await context.newPage();
+			await registerBuyer(page);
+			await page.goto(withSeats([id]));
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(page)).toBeVisible();
+			await bar(page).getByRole('button', { name: 'Release' }).click();
+			await expect(bar(page)).toHaveCount(0);
+			await expect(page).toHaveURL(new RegExp(`seats=${id}`));
+			await context.close();
+		});
 	});
 });

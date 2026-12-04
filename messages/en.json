@@ -95,5 +95,12 @@
 	"hold_empty": "Pick at least one seat first.",
 	"held_title": "Held for you",
 	"held_seats": "{seats} · {total}",
-	"held_until": "Yours until {time}. Paying comes next."
+	"held_next": "Paying comes next.",
+	"hold_left": "{time} left",
+	"hold_timer_label": "Time left on your hold",
+	"hold_last_minute": "Less than a minute left on your hold.",
+	"hold_release": "Release",
+	"hold_release_failed": "We couldn't release your hold just now. Try again.",
+	"hold_expired": "Your hold ran out. Your seats are picked again, if they're still free.",
+	"hold_active": "You're holding seats. Release them to pick different ones."
 }

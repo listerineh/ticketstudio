@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { blocksOf } from '#lib/api/layout.js';
 import type { Block } from '#lib/api/schemas.js';
+import { mixedEvent } from '../../../mocks/venues.js';
 import {
 	AISLE,
 	GAP,
@@ -9,6 +11,8 @@ import {
 	firstSeat,
 	layoutBlocks,
 	nextSeat,
+	seatLabel,
+	sectionOf,
 	stateOf
 } from './seat-model.js';
 
@@ -87,5 +91,17 @@ describe('firstSeat', () => {
 		] as const);
 		expect(firstSeat(seated, states)).toBe('platea-A-3');
 		expect(firstSeat(seated, null)).toBe('platea-A-2');
+	});
+});
+
+describe('seatLabel and sectionOf', () => {
+	const rooms = layoutBlocks(blocksOf(mixedEvent.seatMap));
+	it('names a seat by section, row and number, and finds its section', () => {
+		expect(seatLabel(rooms, 'platea-B-4')).toBe('Platea B-4');
+		expect(sectionOf(rooms, 'balcon-A-2')).toBe('balcon');
+	});
+	it('leaves an unknown seat as its id, with no section', () => {
+		expect(seatLabel(rooms, 'nope-Z-9')).toBe('nope-Z-9');
+		expect(sectionOf(rooms, 'nope-Z-9')).toBeNull();
 	});
 });

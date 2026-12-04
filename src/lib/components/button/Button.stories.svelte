@@ -37,6 +37,15 @@
 	{/snippet}
 </Story>
 
+<Story name="On a band">
+	{#snippet template()}
+		<div class="flex items-center justify-between gap-4 bg-band-action px-4 py-3 text-band-text">
+			<span class="font-semibold">9:41 left</span>
+			<Button variant="onBand">Release</Button>
+		</div>
+	{/snippet}
+</Story>
+
 <Story name="Outline and ghost">
 	{#snippet template()}
 		<div class="flex flex-wrap items-center gap-4">

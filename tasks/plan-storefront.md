@@ -81,7 +81,7 @@ Decisions for this slice:
   - Acceptance: another buyer's holds never appear; expired and released ones do not either.
   - Verify: Go unit tests (API) and an integration test (store), `make test-inventory-it`. Size: S.
 - [ ] **Task b3: the venue plan and picking seats.**
-  - The event page shows the room like a cinema (owner's decision, 2026-11-30): the stage, then each section laid out from it in the layout's order (first = nearest the stage), with name, price and seats or places left. Tapping a section opens it; the page keeps one section open at a time and the URL says which (`?section=platea`).
+  - The event page shows the room like a cinema (owner's decision, 2026-11-30): the stage, then each section laid out from it in the layout's order (first = nearest the stage), with name, price and seats or places left. Tapping a section opens it; the page keeps one section open at a time and the URL says which (`?section=platea`). Since b5 (owner's decision, 2026-11-30) an open section is its own route, `/events/{slug}/{section}`, below the same plan: the event page stays under its 60 KB budget and the picker (map, pick, hold, bar) has 65 KB. Old `?section=` links redirect there.
   - Inside a seated section, seats become selectable: `aria-selected`, click or Space toggles, only available seats; the limit stops more with a message; the selection mirrors `?seats=`.
   - A standing section shows its places left and a quantity stepper; holding standing places joins in slice (d) (C4), so until then the stepper is shown disabled with that said, not faked.
   - A pure selection model (toggle, limit, taken seats removed, URL round trip), unit-tested.
@@ -92,7 +92,7 @@ Decisions for this slice:
   - A 409 names the taken seats, marks them on the map, keeps the rest selected and offers one tap to hold what is left (S5).
   - Acceptance: works without JavaScript; a double submit makes one hold (same key); a 429 or 503 shows a retry message and keeps the selection.
   - Files: `src/routes/events/[slug]/+page.server.ts`, the page, messages, e2e. Size: M.
-- [ ] **Task b5: the hold bar and resuming a hold (S4).**
+- [ ] **Task b5: the hold bar and resuming a hold (S4).** Starts by moving the picker to `/events/{slug}/{section}`: with b4 the event page reached 60.2 KB (budget 60).
   - The hold shows in a bar fixed to the bottom on phones (the poster's yellow action band): seats, total, the countdown, Release (`?/release`). At 60 s it says so; at 0 the hold lapses, the map refreshes and the selection returns.
   - Signed in, the event page loads the buyer's active hold for this event (C6), so a reload or a new tab finds it again.
   - Acceptance: countdown right with a skewed client clock; release frees the seats on the map; reload restores the bar.

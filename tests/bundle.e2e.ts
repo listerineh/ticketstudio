@@ -26,8 +26,8 @@ test('no server-only code reaches the browser bundle', () => {
  * JavaScript a first visit to a route downloads, gzipped: SvelteKit's client entry, the app,
  * the root layout and the route's page, with every static import and the startup's dynamic
  * ones (the client router is a dynamic import of the entry; leaving it out undercounted every
- * page by about 16 KB until 2026-11-30). Other routes' nodes, loaded only on navigation, stay
- * out. Read from the Vite manifest.
+ * page by about 16 KB until 2026-11-30). The route's own layouts count too. Other routes'
+ * nodes, loaded only on navigation, stay out. Read from the Vite manifest.
  */
 function routeJsGzip(page: string): number {
 	const manifest = JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8')) as Record<
@@ -35,8 +35,12 @@ function routeJsGzip(page: string): number {
 		{ file: string; imports?: string[]; dynamicImports?: string[]; isEntry?: boolean }
 	>;
 	const generated = readFileSync('.svelte-kit/generated/build/client-optimized/app.js', 'utf8');
-	const node = new RegExp(`"${page.replace(/[[\]]/g, '\\$&')}": \\[~?(\\d+)`).exec(generated)?.[1];
-	if (!node) throw new Error(`route ${page} not in the client app`);
+	// `"/events/[slug]": [~8,[3]]`: the page's node, then its layouts' (0, the root, is implied).
+	const route = new RegExp(
+		`"${page.replace(/[[\]]/g, '\\$&')}": \\[~?(\\d+)(?:,\\[([\\d,]*)\\])?`
+	).exec(generated);
+	if (!route) throw new Error(`route ${page} not in the client app`);
+	const nodes = ['0', route[1], ...(route[2] ? route[2].split(',') : [])].join('|');
 	const files = new Set<string>();
 	const walk = (key: string) => {
 		const entry = manifest[key];
@@ -49,7 +53,7 @@ function routeJsGzip(page: string): number {
 		.filter(
 			(k) =>
 				manifest[k].isEntry &&
-				new RegExp(`(entry|payload|app)\\.js$|nodes/(0|${node})\\.js$`).test(k)
+				new RegExp(`(entry|payload|app)\\.js$|nodes/(${nodes})\\.js$`).test(k)
 		)
 		.forEach(walk);
 	return [...files]
@@ -61,4 +65,11 @@ test('the event page ships at most 60 KB of JavaScript, gzipped (SPEC budget)', 
 	const kb = routeJsGzip('/events/[slug]') / 1024;
 	console.log(`event page JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(60);
+});
+
+test('a section’s seat picker ships at most 65 KB of JavaScript, gzipped (SPEC budget)', () => {
+	// The map, the pick and the hold live here, so the shared event link stays under 60 KB.
+	const kb = routeJsGzip('/events/[slug]/[section]') / 1024;
+	console.log(`seat picker JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(65);
 });

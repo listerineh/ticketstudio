@@ -20,7 +20,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] b2. GET /v1/inventory/holds?status=held for the caller (ticketmesh)
 - [x] b3. Venue plan like a cinema (stage + sections), open a section, pick seats (limit, ?seats=)
 - [x] b4. Holding the selection: form action with idempotency key, login round trip, 409 recovery
-- [ ] b5. Hold bar with server-corrected countdown, release, resume after reload
+- [x] b5. Hold bar with server-corrected countdown, release, resume after reload
 - [ ] Checkpoint (b): mock and real e2e (two buyers race), hold p95 and selection INP recorded; review; plan slice (c)
 
 ## Later slices

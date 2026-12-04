@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The room at a glance, like a cinema's plan: the stage, then every section laid out from it,
-	// front to back. Each section is a link (`?section=`), so the plan works without JavaScript;
+	// front to back. Each section is a link to its seat picker, so the plan works without JavaScript;
 	// its width follows its widest row, so the room keeps its shape. Until the Studio gives each
 	// block an explicit place (F3), the layout's order is the distance from the stage.
 	import { money } from '#lib/format.js';

@@ -95,5 +95,12 @@
 	"hold_empty": "Primero elige al menos un asiento.",
 	"held_title": "Reservados para ti",
 	"held_seats": "{seats} · {total}",
-	"held_until": "Tuyos hasta las {time}. Lo siguiente es pagar."
+	"held_next": "Lo siguiente es pagar.",
+	"hold_left": "Quedan {time}",
+	"hold_timer_label": "Tiempo que le queda a tu reserva",
+	"hold_last_minute": "Queda menos de un minuto de tu reserva.",
+	"hold_release": "Soltar",
+	"hold_release_failed": "No pudimos soltar tu reserva ahora. Intenta de nuevo.",
+	"hold_expired": "Tu reserva se acabó. Volvimos a elegir tus asientos, si siguen libres.",
+	"hold_active": "Tienes asientos reservados. Suéltalos para elegir otros."
 }

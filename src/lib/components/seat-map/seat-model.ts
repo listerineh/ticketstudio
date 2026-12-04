@@ -139,3 +139,21 @@ export function firstSeat(layout: SeatedLayout, states: SeatStates | null): stri
 	const all = layout.rows.flatMap((r) => r.seats);
 	return (all.find((s) => stateOf(states, s.id) === 'available') ?? all[0]).id;
 }
+
+/** "Platea B-4": the seat's section, row and number; the id itself if the room lacks it. */
+export function seatLabel(layout: readonly BlockLayout[], id: string): string {
+	for (const block of layout) {
+		if (block.kind !== 'seated') continue;
+		for (const row of block.rows)
+			for (const s of row.seats) if (s.id === id) return `${block.name} ${s.row}-${s.number}`;
+	}
+	return id;
+}
+
+/** The section a seat belongs to, by the room's layout. */
+export function sectionOf(layout: readonly BlockLayout[], seatId: string): string | null {
+	for (const block of layout)
+		if (block.kind === 'seated' && block.rows.some((r) => r.seats.some((s) => s.id === seatId)))
+			return block.id;
+	return null;
+}

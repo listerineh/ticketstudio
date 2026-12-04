@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	export type ButtonVariant = 'action' | 'band' | 'outline' | 'ghost';
+	export type ButtonVariant = 'action' | 'band' | 'outline' | 'ghost' | 'onBand';
 	export type ButtonInk = 'pink' | 'green' | 'orange';
 	export type ButtonSize = 'md' | 'lg';
 </script>
@@ -47,7 +47,10 @@
 		band: 'text-band-text font-semibold uppercase tracking-wide hover:brightness-110',
 		outline:
 			'border-[length:var(--border-width)] border-line-strong text-text font-semibold hover:bg-text hover:text-ground',
-		ghost: 'text-text font-semibold underline-offset-4 hover:underline'
+		ghost: 'text-text font-semibold underline-offset-4 hover:underline',
+		/** A secondary action on a band: the band's black lettering, so it reads in both themes. */
+		onBand:
+			'border-[length:var(--border-width)] border-band-text text-band-text font-semibold hover:bg-band-text hover:text-band-action'
 	};
 	const inks: Record<ButtonInk, string> = {
 		pink: 'bg-band-hook',
@@ -59,13 +62,15 @@
 			action: 'min-h-12 px-6 text-2xl',
 			band: 'min-h-12 px-5 text-base',
 			outline: 'min-h-12 px-5 text-base',
-			ghost: 'min-h-11 px-2 text-base'
+			ghost: 'min-h-11 px-2 text-base',
+			onBand: 'min-h-11 px-4 text-base'
 		},
 		lg: {
 			action: 'min-h-16 px-8 text-[2rem]',
 			band: 'min-h-14 px-6 text-lg',
 			outline: 'min-h-14 px-6 text-lg',
-			ghost: 'min-h-12 px-3 text-lg'
+			ghost: 'min-h-12 px-3 text-lg',
+			onBand: 'min-h-12 px-5 text-lg'
 		}
 	};
 
