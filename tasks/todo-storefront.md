@@ -27,7 +27,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 
 - [x] c1. Contract for orders from a hold: union input, stateful mock with token outcomes and a mock notifier (TicketStudio)
 - [x] c2. C5 order from the buyer's own hold in the orders saga (ticketmesh)
-- [ ] c3. Checkout from the hold: Pay in the bar, /checkout/{holdId}, sample cards (RadioCards), ?/pay
+- [x] c3. Checkout from the hold: Pay in the bar, /checkout/{holdId}, sample cards (RadioCards), ?/pay
 - [ ] c4. Order page with live status over the notifier, polling fallback, retry with another card
 - [ ] Checkpoint (c): mock and real e2e per card, decline then approve, reload mid-payment; Pay → paid p95; review; plan slice (d)
 

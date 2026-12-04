@@ -118,17 +118,17 @@ Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-0
 - _Owner:_ **a declined card keeps the hold**. For an order placed from a hold, a failed payment cancels the order but leaves the hold to the buyer, who can try another card while the countdown lasts; the hold is released only by Release or by lapsing. Today the saga releases it, which would make "retry with another card" impossible.
 - _Owner:_ **C3 (availability pushed over the notifier) moves out of (c)** into its own slice, (f), after (e). It needs public, anonymous channels per event on a notifier built for one buyer's private sockets, and inventory publishing every seat change; polling already holds (p99 4 ms at 200 reads/s, Checkpoint a). Slice (c) stays checkout only.
 
-- [ ] **Task c1: contract for orders from a hold (TicketStudio).**
+- [x] **Task c1: contract for orders from a hold (TicketStudio).**
   - `OrderInput` becomes a union: `{holdId, paymentToken}` (C5) or today's `{eventId, seatIds, paymentToken?}`; the client and its specs.
   - A stateful mock: an order from the mock's own holds (someone else's → 404, lapsed → 409 `hold_expired`, a second open order on the same hold → 409), replays by key, and each sample token's outcome after a short delay (approved → paid; declined → cancelled with the hold kept; unstable → fails once, then paid). The mock's notifier: a ticket endpoint and a WebSocket that sends the same `notification` messages, served beside the preview server in e2e.
   - Acceptance: every path unit-tested through the client; the existing order and notification specs still pass.
   - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, `playwright.config.ts`, specs. Size: M.
-- [ ] **Task c2: C5, an order from the buyer's own hold (ticketmesh orders).**
+- [x] **Task c2: C5, an order from the buyer's own hold (ticketmesh orders).**
   - `POST /v1/orders` accepts `{holdId, paymentToken}` (exactly one of the two shapes). Orders reads the hold over gRPC (`GetHold` with the buyer): not the caller's or unknown → 404; lapsed or not held → 409 `hold_expired`; an order still awaiting payment on it → 409 `order_in_progress`. The order takes the hold's seats, total and expiry; no new hold.
   - A failed payment on an order from a hold cancels the order and keeps the hold (owner's decision); orders placed the old way keep today's release.
   - Acceptance: tests for a foreign hold (404), a lapsed hold (409), a replay with the same key (one order), a declined card then an approved one on the same hold (paid), and the existing saga e2e green.
   - Verify: `uv run pytest` in orders (unit and saga integration), the contract tests, ticketmesh `make e2e`. Size: M.
-- [ ] **Task c3: checkout from the hold (S6).**
+- [x] **Task c3: checkout from the hold (S6).**
   - The hold bar gets Pay (a link to `/checkout/{holdId}`); the checkout page loads the hold (C6) and its event; guards add `/checkout`. A hold that lapsed or is not the buyer's shows that and leads back to the event.
   - `?/pay` places the order from the hold and goes to `/orders/{id}`; 404, 409 and 503 answers stay on the page with a message and the card still chosen.
   - A `RadioCards` primitive in the design system (story, browser spec, axe 0) for the three sample cards.
