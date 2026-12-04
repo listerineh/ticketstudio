@@ -140,6 +140,7 @@ Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-0
   - Declined with the hold still active: "try another card" back to checkout. Paid: the seats and total, and the way to the event.
   - Acceptance: each sample card's outcome shows without a reload; a reload mid-payment shows the current status and keeps following it; the ticket never reaches the page's HTML or logs; CSP allows only the gateway's socket.
   - Files: `src/routes/orders/[id]/*`, a BFF endpoint for the ticket, `src/hooks.server.ts` (CSP), messages, e2e. Size: M.
+  - Built 2026-12-04: `followOrder` (`src/lib/orders/follow.ts`) owns the socket and the polling fallback and takes the socket as a parameter, so it is tested without a browser. The ticket comes from `POST /orders/ws-ticket` (session required, `no-store`) only once the page is in the browser; `hooks.server.ts` adds only the notifier's origin to `connect-src`. "Try another card" shows only when the order was cancelled and its hold is still held.
 
 ### Checkpoint (c)
 
