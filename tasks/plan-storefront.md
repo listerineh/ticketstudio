@@ -146,12 +146,54 @@ Decisions for this slice (the two marked _owner_ decided by the owner, 2026-12-0
 
 - [x] S6 passes e2e against the mock and against ticketmesh: each sample card's outcome, a declined card then an approved one on the same hold, a reload mid-payment, a lapsed hold at checkout.
 - [x] Measured and recorded: Pay → "paid" on screen, p95 on the local stack; the checkout and order pages' JavaScript (budgets set in c3 and c4, from the measured size of the first build).
-- [ ] Review; then the task-level plan for slice (d).
+- [x] Review; then the task-level plan for slice (d).
   - 2026-12-04: e2e and measurements in `docs/verified-facts.md`; the lapsed hold is covered on the mock only (6-second holds). Review done: one fix (a released hold read as lapsed). Left: the plan for slice (d).
 
 ### Slice (d): standing zones and purchase limits (S3 standing)
 
-Quantity stepper per zone; mixed holds (seats and zones); limits shown and enforced. ticketmesh: C4 zone counters (`UPDATE … WHERE available >= n`), limits in orders (max per order; one per account by a unique index), with B12's concurrency tests (200 buyers on 50 places → 50; 20 orders from one account → 1).
+Planned at Checkpoint (c), 2026-12-04, on the code as it is:
+
+- **ticketmesh inventory** already stores each standing zone with `capacity` and `available` (migration 0003) and returns it in availability (C2), but a hold takes only `seat_ids` (1 to 10, `holds.seat_ids text[]`). It validates `limits` in `event.published.v2` and then drops them: nothing stores or enforces a limit.
+- **ticketmesh orders** knows nothing about limits or zones: an order carries `seat_ids`, and an order from a hold (C5) copies the hold's seats from `GetHold`.
+- **TicketStudio** shows a standing zone's places left on the section page, with a disabled stepper and "arrives soon". `selectionLimit` already turns `limits` into a number (1 for one per account, else `min(maxPerOrder, 10)`), and the hold action refuses a pick above it. The BFF allows one active hold per buyer and event (Checkpoint b).
+
+Decisions for this slice (the four marked _open_ wait for the owner; each has a recommendation):
+
+- _Open, recommended:_ **limits are enforced by inventory, at the hold**, not by orders as SPEC says. The hold is where the buyer picks, every order comes from a hold (C5, and the older `{eventId, seatIds}` path places one too), and inventory already receives the limits and keeps every held and confirmed hold. Orders would need a new consumer for catalog events to know them. One per account becomes a partial unique index on holds (event, buyer) where the event is one per account and the hold is held or confirmed, so 20 concurrent tries from one account give exactly 1.
+- _Open, recommended:_ **one pick per event, across sections, held at once.** The pick lives in the URL (`?seats=…&zones=pista:2`) as the buyer moves between sections, and one tap holds all of it, seats and places, as one hold. The alternative (one section per hold) clashes with one active hold per event.
+- _Open, recommended:_ **a hold still holds at most 10 tickets** (seats plus places). A `maxPerOrder` above 10 acts as 10, as `selectionLimit` already does, and the page says "up to 10". Raising the cap to 50 touches every check of 10 in both repos.
+- _Open, recommended:_ **one per account means one ticket per account and event**: a hold of exactly 1, and no second hold while one is held or confirmed. A released, lapsed or refunded one frees the account again.
+- The stepper is a design-system primitive (`QuantityStepper`: minus, the number, plus; arrow keys; says the limit and the places left), never a bare `<input type="number">`. Without JavaScript the section page keeps working: the stepper is a form with the quantity in the URL.
+
+- [ ] **Task d1: contract for standing holds and limits (TicketStudio).**
+  - Hold input `{eventId, seatIds?, zones?: [{zoneId, quantity}]}`, at least one of the two, 1 to 10 tickets in all. The hold (and an order from it) gains `zones: [{zoneId, quantity, priceCents}]`, and the total counts them.
+  - Errors: 409 `zone_unavailable` with the zones short of places; 422 `limit_exceeded` with the limit; 409 `one_per_account`.
+  - The stateful mock decrements a zone's places atomically, gives them back on release and lapse, and enforces both limits; the mock's sample event gets a limit.
+  - SPEC: C4 and the limits row say where limits are enforced (inventory) and the new error codes.
+  - Acceptance: unit tests for the schemas and the mock (a zone never goes below 0; a second hold on a one-per-account event is refused); removing the limit check from the mock fails a test.
+  - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/holds.ts`, `src/mocks/orders.ts`, specs, `SPEC-storefront.md`. Size: M.
+- [ ] **Task d2: zone holds in inventory (ticketmesh, C4).**
+  - A hold takes zones beside seats: one transaction, `UPDATE zones SET available = available - n WHERE event_id = $1 AND zone_id = $2 AND available >= n` per zone, the seats as today; release, lapse and confirm give places back or keep them sold. HTTP and gRPC `GetHold` return the zones.
+  - Acceptance: 200 concurrent buyers on a 50-place zone → exactly 50 held, `available` 0, never negative (integration test with Postgres); a mixed hold (2 seats and 3 places) releases both.
+  - Files: `inventory/internal/store/*` (migration 0004 for `hold_zones`), `inventory/internal/api/*`, `inventory/internal/grpcapi/*`, `contracts/proto`. Size: M.
+- [ ] **Task d3: purchase limits in inventory (ticketmesh).**
+  - Inventory stores the event's limit from `event.published.v2` and checks it on every hold: at most `maxPerOrder` tickets (capped at 10), or for one per account a hold of 1 and the partial unique index.
+  - Acceptance: 20 concurrent holds from one account on a one-per-account event → exactly 1 (integration test); a hold above `maxPerOrder` is 422 `limit_exceeded`; after a release the account may hold again.
+  - Files: `inventory/internal/store/*` (migration 0005), `inventory/internal/events/*`, `inventory/internal/consumer/*`, `inventory/internal/api/*`. Size: M.
+- [ ] **Task d4: orders and the gateway carry zones (ticketmesh).**
+  - An order from a hold copies its zones (`orders.zones jsonb`, Alembic migration), returns them in `GET /v1/orders/{id}` and in its events; the gateway maps the new error codes. Go e2e: a mixed hold paid, a zone sold out, a one-per-account second hold refused.
+  - Files: `orders/src/orders/*`, `orders/migrations/*`, `gateway/*`, `e2e/*`. Size: M.
+- [ ] **Task d5: the stepper and the pick across sections (TicketStudio).**
+  - `QuantityStepper` in the design system (stories, browser spec with axe). The standing section's page uses it: places left, the event's limit said in words ("Up to 4 per order", "One per account"), plus disabled at the limit or at the places left.
+  - The pick travels between sections in the URL; the hold action sends seats and zones; the hold bar, checkout and order page list zone lines ("Pista × 2").
+  - Acceptance: e2e on the mock and ticketmesh: 2 places held and paid; a mixed pick held at once; the limit refuses one more in the page and in a hand-made POST; without JavaScript, places are held. The picker stays within 65 KB of JavaScript (63.7 KB today: measure first).
+  - Files: `src/lib/components/quantity-stepper/*`, the section page and its server, `selection.ts`, the hold bar, checkout and order pages, messages, e2e. Size: L, split in two if the picker's budget needs work first.
+
+### Checkpoint (d)
+
+- [ ] B12's concurrency tests pass in ticketmesh: 200 buyers on a 50-place zone → 50; 20 holds from one account on a one-per-account event → 1.
+- [ ] S3 standing passes e2e against the mock and ticketmesh, limits included; JavaScript budgets hold.
+- [ ] Review; then the task-level plan for slice (e).
 
 ### Slice (e): my tickets and resume (S4 resume, S7)
 

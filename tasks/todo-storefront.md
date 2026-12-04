@@ -29,11 +29,20 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] c2. C5 order from the buyer's own hold in the orders saga (ticketmesh)
 - [x] c3. Checkout from the hold: Pay in the bar, /checkout/{holdId}, sample cards (RadioCards), ?/pay
 - [x] c4. Order page with live status over the notifier, polling fallback, retry with another card
-- [ ] Checkpoint (c): mock and real e2e per card, decline then approve, reload mid-payment; Pay → paid p95; review; plan slice (d)
+- [x] Checkpoint (c): mock and real e2e per card, decline then approve, reload mid-payment; Pay → paid p95; review; plan slice (d)
+
+## Slice (d): standing zones and purchase limits
+
+- [ ] Owner decides the four open points in plan-storefront (limits in inventory, one pick across sections, 10 per hold, one ticket per account)
+- [ ] d1. Contract for standing holds and limits: zones in holds and orders, error codes, stateful mock (TicketStudio)
+- [ ] d2. Zone holds in inventory with an atomic counter, C4 (ticketmesh)
+- [ ] d3. Purchase limits stored and enforced in inventory (ticketmesh)
+- [ ] d4. Orders and the gateway carry zones and the new errors (ticketmesh)
+- [ ] d5. QuantityStepper, the pick across sections, zone lines in hold bar, checkout and order (TicketStudio)
+- [ ] Checkpoint (d): B12 concurrency tests, S3 standing e2e on mock and real, budgets, review, plan slice (e)
 
 ## Later slices
 
-- [ ] (d) Standing zones and purchase limits — ticketmesh C4 zone counters, limits in orders
 - [ ] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
 - [ ] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
 - [ ] Checkpoint F2
