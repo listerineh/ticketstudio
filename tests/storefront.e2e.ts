@@ -564,10 +564,14 @@ test.describe('b4: holding the pick', () => {
 			browser,
 			baseURL
 		}) => {
+			// Finding a free seat reads availability, which needs JavaScript: a separate page.
+			const finder = await browser.newPage();
+			const [id] = await freeSeats(finder, 1);
+			await finder.close();
+
 			const context = await browser.newContext({ javaScriptEnabled: false });
 			const page = await context.newPage();
 			await registerBuyer(page);
-			const [id] = await freeSeats(page, 1);
 			await page.goto(withSeats([id]));
 			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
 			await bar(page).getByRole('link', { name: 'Pay' }).click();
