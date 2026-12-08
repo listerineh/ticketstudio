@@ -208,10 +208,11 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
 
 Planned 2026-12-08, after Checkpoint (d). Resume after a reload already works (b5: the event layout reads the buyer's active hold, C6 holds); what is left is S7, "My tickets", and a way back to an active hold from it.
 
-- [ ] **Task e1: the contract for my orders, and the mock (TicketStudio).**
+- [x] **Task e1: the contract for my orders, and the mock (TicketStudio).**
   - C6 `GET /v1/orders?limit&cursor`: the caller's orders, newest first; `{ items: Order[], nextCursor: string | null }`, `limit` 1–50 (default 20), the cursor opaque. Zod schema, the gateway client's `myOrders`, the stateful mock's handler (its orders by buyer, keyset on created time and id).
   - Acceptance: unit tests for the schema, the client and the mock: newest first, a page and the next, a bad cursor is a 400, another buyer's orders never show.
   - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, specs. Size: S.
+  - Built 2026-12-08: the mock's cursor is base64url of `[createdAt, orderId]`; ticketmesh may make its own, the client never reads it. Errors: 400 `invalid_cursor` and 400 `validation_failed` (limit). 5 tests, a mutation caught.
 - [ ] **Task e2: the buyer's orders in ticketmesh (B12, C6).**
   - orders: `GET /v1/orders` for the buyer of the token, keyset pagination on `(created_at, order_id)` with an opaque cursor, an index on `(buyer_id, created_at desc, order_id)` (Alembic 0006); the gateway already proxies `/v1/orders`. The response matches e1's schema.
   - Acceptance: pytest (unit and against Postgres): newest first; pages never repeat or skip an order when orders arrive between pages; another buyer's orders never show; a tampered cursor is a 400. Go e2e through the gateway. k6: p95 of a first page within the read budget, recorded in verified-facts.

@@ -96,6 +96,55 @@ export function getOrder(id: string, buyerId: string): Order | null {
 	return o && o.buyerId === buyerId ? o.order : null;
 }
 
+/**
+ * The cursor of `GET /v1/orders`, as ticketmesh will make it (e2): opaque to the client, here
+ * the last order's creation time and id, so a page never repeats or skips an order that
+ * arrived between pages. Base64url of `[createdAt, orderId]`.
+ */
+const cursorOf = (o: Order) =>
+	Buffer.from(JSON.stringify([o.createdAt, o.orderId])).toString('base64url');
+
+function readCursor(cursor: string): [string, string] | null {
+	try {
+		const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+		return Array.isArray(value) &&
+			value.length === 2 &&
+			value.every((v) => typeof v === 'string') &&
+			!Number.isNaN(Date.parse(value[0]))
+			? [value[0], value[1]]
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+/** Newest first; orders made in the same millisecond by id, also descending. */
+const newerFirst = (a: Order, b: Order) =>
+	b.createdAt.localeCompare(a.createdAt) || b.orderId.localeCompare(a.orderId);
+
+/**
+ * A buyer's orders, newest first (C6, S7): `limit` of them after the cursor, and the next
+ * page's cursor while more are left. Another buyer's never show. A cursor that does not read
+ * is `null`, which the handler answers 400.
+ */
+export function listOrders(
+	buyerId: string,
+	limit: number,
+	cursor: string | null
+): { items: Order[]; nextCursor: string | null } | null {
+	const after = cursor === null ? null : readCursor(cursor);
+	if (cursor !== null && !after) return null;
+	const mine = [...orders.values()]
+		.filter((o) => o.buyerId === buyerId)
+		.map((o) => o.order)
+		.sort(newerFirst)
+		.filter(
+			(o) => !after || o.createdAt < after[0] || (o.createdAt === after[0] && o.orderId < after[1])
+		);
+	const items = mine.slice(0, limit);
+	return { items, nextCursor: mine.length > limit ? cursorOf(items[items.length - 1]) : null };
+}
+
 /** Settles every payment still pending, now. */
 export function settleOrders() {
 	for (const o of orders.values()) settle(o);

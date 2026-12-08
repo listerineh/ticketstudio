@@ -278,6 +278,15 @@ export const Order = z.object({
 });
 export type Order = z.infer<typeof Order>;
 
+/** The caller's orders, newest first (C6, S7): a page, and the cursor of the next one or null. */
+export const OrderPage = z.object({
+	items: z.array(Order),
+	nextCursor: z.string().min(1).nullable()
+});
+export type OrderPage = z.infer<typeof OrderPage>;
+/** How many orders a page of `GET /v1/orders` holds: `limit` is 1 to 50, 20 when left out. */
+export const ORDER_PAGE = { min: 1, max: 50, default: 20 } as const;
+
 // ── notifier: /v1/notifications ───────────────────────────────────────────────────────────
 
 export const Notification = z.object({

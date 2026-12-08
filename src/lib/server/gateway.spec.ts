@@ -768,3 +768,98 @@ describe('hold input: seats, places or both, 1 to 10 tickets (C4)', () => {
 		expect(HoldInput.safeParse(input).success).toBe(valid);
 	});
 });
+
+describe('gateway client: my orders against the stateful mock (slice e, C6)', () => {
+	const gw = () => gateway();
+	let clock = 0;
+
+	beforeAll(() => vi.useFakeTimers({ toFake: ['Date'] }));
+	afterAll(() => vi.useRealTimers());
+
+	/** One hold for `buyer`, then `cards.length` orders on it, a minute apart, each settled. */
+	async function ordersFor(buyer: string, cards: string[]) {
+		resetOrders({ settleMs: null });
+		// The hold and its orders on one clock: each order a minute after the last.
+		vi.setSystemTime((clock = Date.now()));
+		const held = await gw().placeHold(
+			buyer,
+			{ eventId: MIXED_EVENT_ID, seatIds: [`platea-A-${buyer === 'buyer-1' ? 2 : 3}`] },
+			`key-e1-${buyer}`
+		);
+		if (!held.ok) throw new Error('setup: hold');
+		const ids: string[] = [];
+		for (const [i, card] of cards.entries()) {
+			vi.setSystemTime((clock += 60_000));
+			const placed = await gw().placeOrder(
+				buyer,
+				{ holdId: held.value.holdId, paymentToken: card },
+				`order-e1-${buyer}-${i}`
+			);
+			if (!placed.ok) throw new Error(`setup: order ${i}: ${placed.error.code}`);
+			settleOrders();
+			ids.push(placed.value.orderId);
+		}
+		return ids;
+	}
+
+	it('lists the buyer’s orders newest first, cancelled ones too', async () => {
+		const [first, second, third] = await ordersFor('buyer-1', [
+			'tok_declined',
+			'tok_declined',
+			'tok_ok'
+		]);
+		const page = await gw().myOrders('buyer-1');
+		expect(page.ok && page.value.items.map((o) => [o.orderId, o.status])).toEqual([
+			[third, 'paid'],
+			[second, 'cancelled'],
+			[first, 'cancelled']
+		]);
+		expect(page.ok && page.value.nextCursor).toBeNull();
+	});
+
+	it('pages with the cursor, and an order made between pages neither repeats nor skips one', async () => {
+		const [first, second, third] = await ordersFor('buyer-1', [
+			'tok_declined',
+			'tok_declined',
+			'tok_declined'
+		]);
+		const one = await gw().myOrders('buyer-1', { limit: 2 });
+		if (!one.ok) throw new Error('page one');
+		expect(one.value.items.map((o) => o.orderId)).toEqual([third, second]);
+		expect(one.value.nextCursor).toEqual(expect.any(String));
+
+		// A newer order arrives: it belongs to the first page, not the second.
+		vi.setSystemTime((clock += 60_000));
+		const held = await gw().activeHolds('buyer-1');
+		if (!held.ok) throw new Error('setup: active hold');
+		await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.value.items[0].holdId, paymentToken: 'tok_declined' },
+			'order-e1-between'
+		);
+
+		const two = await gw().myOrders('buyer-1', { limit: 2, cursor: one.value.nextCursor ?? '' });
+		expect(two.ok && two.value.items.map((o) => o.orderId)).toEqual([first]);
+		expect(two.ok && two.value.nextCursor).toBeNull();
+	});
+
+	it('another buyer’s orders never show, and a buyer with none gets an empty page', async () => {
+		await ordersFor('buyer-1', ['tok_ok']);
+		const none = await gw().myOrders('buyer-2');
+		expect(none.ok && none.value).toEqual({ items: [], nextCursor: null });
+	});
+
+	it('a cursor that is not one of ours, or a limit out of range, is a 400', async () => {
+		const bad = await gw().myOrders('buyer-1', { cursor: 'not-a-cursor' });
+		expect(!bad.ok && [bad.error.status, bad.error.code]).toEqual([400, 'invalid_cursor']);
+		const big = await gw().myOrders('buyer-1', { limit: 51 });
+		expect(!big.ok && [big.error.status, big.error.code]).toEqual([400, 'validation_failed']);
+	});
+
+	it('an order page that breaks the contract is caught', async () => {
+		mockGateway.use(
+			http.get(`${GATEWAY}/v1/orders`, () => HttpResponse.json({ items: [], nextCursor: '' }))
+		);
+		await expect(gateway({ strict: true }).myOrders('buyer-1')).rejects.toThrow(ContractError);
+	});
+});

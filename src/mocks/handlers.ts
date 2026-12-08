@@ -5,10 +5,10 @@
  */
 import { http, HttpResponse } from 'msw';
 import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
-import { OrderFromHold } from '#lib/api/schemas.js';
+import { ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
 import { activeHolds, getHold, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
-import { getOrder, placeOrderFromHold } from './orders.js';
+import { getOrder, listOrders, placeOrderFromHold } from './orders.js';
 import { availabilityFor, background, largeEvent, mixedEvent } from './venues.js';
 
 /** Every event the mock knows, layout v1 and v2. */
@@ -230,6 +230,22 @@ export const handlers = [
 					'this Idempotency-Key was used for a different order'
 				);
 		}
+	}),
+	http.get(`${GATEWAY}/v1/orders`, ({ request }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const query = new URL(request.url).searchParams;
+		const limit = Number(query.get('limit') ?? ORDER_PAGE.default);
+		if (!Number.isInteger(limit) || limit < ORDER_PAGE.min || limit > ORDER_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${ORDER_PAGE.min} to ${ORDER_PAGE.max}`
+			);
+		const page = listOrders(buyerOf(request), limit, query.get('cursor'));
+		return page
+			? HttpResponse.json(page)
+			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 	}),
 	http.get(`${GATEWAY}/v1/orders/:id`, ({ request, params }) => {
 		const denied = signedIn(request);

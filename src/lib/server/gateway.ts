@@ -21,6 +21,7 @@ import {
 	type HoldInput,
 	NotificationList,
 	Order,
+	OrderPage,
 	type OrderInput,
 	Registered,
 	SeatSummary,
@@ -233,6 +234,14 @@ export function createGateway(options: GatewayOptions) {
 			}),
 		getOrder: (token: string, id: string) =>
 			call({ method: 'GET', path: `/v1/orders/${seg(id)}`, schema: Order, token }),
+		/** The caller's orders, newest first (C6): one page, and the next one's cursor. */
+		myOrders: (token: string, q: { limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({ method: 'GET', path: `/v1/orders${qs}`, schema: OrderPage, token });
+		},
 
 		// notifier
 		notifications: (token: string, limit = 50) =>

@@ -41,7 +41,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] d5. QuantityStepper, the pick across sections, zone lines in hold bar, checkout and order (TicketStudio); e2e 54/54 on the mock, ticketmesh run at Checkpoint (d)
 - [x] Checkpoint (d): B12 concurrency tests, S3 standing e2e on mock and real, budgets, review
 - [x] Plan slice (e) task by task; owner approved 2026-12-08 with the defaults (cancelled listed muted, 20 a page, reset the stack before a checkpoint run)
-- [ ] e1. Contract for my orders, client and mock (TicketStudio)
+- [x] e1. Contract for my orders, client and mock (TicketStudio)
 - [ ] e2. The buyer's orders in ticketmesh, C6 (ticketmesh)
 - [ ] e3. My tickets page (TicketStudio)
 - [ ] Checkpoint (e): S7 e2e on mock and real, budget, k6, review, plan slice (f)
