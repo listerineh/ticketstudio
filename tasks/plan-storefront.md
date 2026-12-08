@@ -174,10 +174,11 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
   - Acceptance: unit tests for the schemas and the mock (a zone never goes below 0; a second hold on a one-per-account event is refused); removing the limit check from the mock fails a test.
   - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/holds.ts`, `src/mocks/orders.ts`, specs, `SPEC-storefront.md`. Size: M.
   - Built 2026-12-08: `Hold.zones` and `Order.zones` default to none, so the BFF keeps working against ticketmesh until d2 and d4. The mock's Pista no longer drifts on every read: its count is a real counter now (the seats still drift, for a7's polling).
-- [ ] **Task d2: zone holds in inventory (ticketmesh, C4).**
+- [x] **Task d2: zone holds in inventory (ticketmesh, C4).**
   - A hold takes zones beside seats: one transaction, `UPDATE zones SET available = available - n WHERE event_id = $1 AND zone_id = $2 AND available >= n` per zone, the seats as today; release, lapse and confirm give places back or keep them sold. HTTP and gRPC `GetHold` return the zones.
   - Acceptance: 200 concurrent buyers on a 50-place zone → exactly 50 held, `available` 0, never negative (integration test with Postgres); a mixed hold (2 seats and 3 places) releases both.
   - Files: `inventory/internal/store/*` (migration 0004 for `hold_zones`), `inventory/internal/api/*`, `inventory/internal/grpcapi/*`, `contracts/proto`. Size: M.
+  - Built 2026-12-08: 200 buyers on 50 places → 50 held, 150 `zone_unavailable`, 0 left (`-race`, Postgres 17.6). A zone short of places takes nothing and says how many are left; a lapsed hold is never sold (confirm expires it and returns its places); places come back once. Known lag: a lapsed hold's places count as taken until the 15 s sweep, so a zone can read fuller than it is, never emptier. A hold now takes at most 10 seats too (migration 0004).
 - [ ] **Task d3: purchase limits in inventory (ticketmesh).**
   - Inventory stores the event's limit from `event.published.v2` (one per account, or up to N; none means up to 10) and checks it on every hold: at most `maxPerOrder` tickets (capped at 10), or for one per account a hold of 1 and the partial unique index.
   - Acceptance: 20 concurrent holds from one account on a one-per-account event → exactly 1 (integration test); a hold above `maxPerOrder` is 422 `limit_exceeded`; after a release the account may hold again.
