@@ -179,10 +179,11 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
   - Acceptance: 200 concurrent buyers on a 50-place zone → exactly 50 held, `available` 0, never negative (integration test with Postgres); a mixed hold (2 seats and 3 places) releases both.
   - Files: `inventory/internal/store/*` (migration 0004 for `hold_zones`), `inventory/internal/api/*`, `inventory/internal/grpcapi/*`, `contracts/proto`. Size: M.
   - Built 2026-12-08: 200 buyers on 50 places → 50 held, 150 `zone_unavailable`, 0 left (`-race`, Postgres 17.6). A zone short of places takes nothing and says how many are left; a lapsed hold is never sold (confirm expires it and returns its places); places come back once. Known lag: a lapsed hold's places count as taken until the 15 s sweep, so a zone can read fuller than it is, never emptier. A hold now takes at most 10 seats too (migration 0004).
-- [ ] **Task d3: purchase limits in inventory (ticketmesh).**
+- [x] **Task d3: purchase limits in inventory (ticketmesh).**
   - Inventory stores the event's limit from `event.published.v2` (one per account, or up to N; none means up to 10) and checks it on every hold: at most `maxPerOrder` tickets (capped at 10), or for one per account a hold of 1 and the partial unique index.
   - Acceptance: 20 concurrent holds from one account on a one-per-account event → exactly 1 (integration test); a hold above `maxPerOrder` is 422 `limit_exceeded`; after a release the account may hold again.
   - Files: `inventory/internal/store/*` (migration 0005), `inventory/internal/events/*`, `inventory/internal/consumer/*`, `inventory/internal/api/*`. Size: M.
+  - Built 2026-12-08: 20 holds at once from one account on a one-per-account event → 1 held, 19 `one_per_account` (`-race`, Postgres 17.6). The limit is stored per event (`max_per_order` 1–50 or `one_per_account`, none = the hold's cap of 10) and checked before anything is taken; 422 `limit_exceeded` carries `details.limit` as the mock does. A lapsed hold not yet swept is expired on the spot so it does not block the account. gRPC `HoldSeats` answers both as `FAILED_PRECONDITION`.
 - [ ] **Task d4: orders and the gateway carry zones (ticketmesh).**
   - An order from a hold copies its zones (`orders.zones jsonb`, Alembic migration), returns them in `GET /v1/orders/{id}` and in its events; the gateway maps the new error codes. Go e2e: a mixed hold paid, a zone sold out, a one-per-account second hold refused.
   - Files: `orders/src/orders/*`, `orders/migrations/*`, `gateway/*`, `e2e/*`. Size: M.
