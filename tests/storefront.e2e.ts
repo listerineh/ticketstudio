@@ -877,7 +877,7 @@ test.describe('d5: standing places and one pick across sections', () => {
 		await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 	});
 
-	test('without JavaScript, the stepper’s links count and the places are held', async ({
+	test('without JavaScript, the stepper’s buttons count and the places are held', async ({
 		browser
 	}) => {
 		const context = await browser.newContext({ javaScriptEnabled: false });

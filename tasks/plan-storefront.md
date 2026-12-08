@@ -193,7 +193,7 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
   - The pick travels between sections in the URL; the hold action sends seats and zones; the hold bar, checkout and order page list zone lines ("Pista × 2").
   - Acceptance: e2e on the mock and ticketmesh: 2 places held and paid; a mixed pick held at once; the limit refuses one more in the page and in a hand-made POST; without JavaScript, places are held. The picker stays within 65 KB of JavaScript (63.7 KB today: measure first).
   - Files: `src/lib/components/quantity-stepper/*`, the section page and its server, `selection.ts`, the hold bar, checkout and order pages, messages, e2e. Size: L, split in two if the picker's budget needs work first.
-  - Built 2026-12-08: checked by hand on the mock (pick across sections, limit across seats and places, a mixed hold paid). Without JavaScript, minus and plus are submit buttons in a GET form (cheaper than links: one template). The picker's limit notices reuse the plan's line. Picker 65.0 KB (19 B to spare), event page 59.3 KB. The e2e and the stepper's browser spec are written; they run outside the sandbox.
+  - Built 2026-12-08: checked by hand on the mock (pick across sections, limit across seats and places, a mixed hold paid). Without JavaScript, minus and plus are submit buttons in a GET form (cheaper than links: one template). The picker's limit notices reuse the plan's line. Picker 65.0 KB (19 B to spare), event page 59.3 KB. E2E on the mock 54 of 54 and the stepper's spec 5 of 5; the ticketmesh run is part of Checkpoint (d).
 
 ### Checkpoint (d)
 
