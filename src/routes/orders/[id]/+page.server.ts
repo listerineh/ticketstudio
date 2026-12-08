@@ -1,7 +1,8 @@
 import { error, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { blocksOf } from '#lib/api/layout.js';
-import { layoutBlocks, seatLabel } from '#lib/components/seat-map/seat-model.js';
+import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
+import { layoutBlocks } from '#lib/components/seat-map/seat-model.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
@@ -47,7 +48,7 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 		order: {
 			orderId: o.orderId,
 			status: o.status,
-			seats: o.seatIds.map((s) => seatLabel(layout, s)),
+			seats: pickLabels(layout, o.seatIds, o.zones),
 			totalCents: o.totalCents,
 			currency: o.currency,
 			cancellationReason: o.cancellationReason

@@ -1,7 +1,15 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import type { Hold } from '#lib/api/schemas.js';
-import { parseSeats, selectionLimit, serializeSeats } from '#lib/components/seat-map/selection.js';
+import { type Hold, SeatsUnavailable, ZoneUnavailable } from '#lib/api/schemas.js';
+import {
+	type ZonePick,
+	parseSeats,
+	parseZones,
+	selectionLimit,
+	serializeSeats,
+	serializeZones,
+	ticketsIn
+} from '#lib/components/seat-map/selection.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { holdKey, parseAttempt, parsePageNonce } from '#lib/server/hold-key.js';
@@ -19,12 +27,21 @@ export const load: PageServerLoad = async ({ params, parent }) => {
 };
 
 export type HoldFailure =
-	'empty' | 'limit' | 'taken' | 'busy' | 'unavailable' | 'release' | 'active';
+	'empty' | 'limit' | 'one' | 'taken' | 'short' | 'busy' | 'unavailable' | 'release' | 'active';
+
+/** The page's address with this pick: `?seats=` and `?zones=`, each only when it has some. */
+function withPick(url: URL, seats: readonly string[], zones: readonly ZonePick[]): string {
+	const to = new URL(url.pathname, url);
+	if (seats.length) to.searchParams.set('seats', serializeSeats(seats));
+	if (zones.length) to.searchParams.set('zones', serializeZones(zones));
+	return to.pathname + to.search;
+}
 
 /**
- * Holds the buyer's pick (S4). Works as a plain form post, so without JavaScript too. The
- * Idempotency-Key is derived from the buyer, event, seats, page and attempt (hold-key.ts): a double
- * submit replays one hold. A 409 names the seats someone else took and keeps the rest (S5).
+ * Holds the buyer's pick (S4): seats and standing places, from every section, in one hold.
+ * Works as a plain form post, so without JavaScript too. The Idempotency-Key is derived from the
+ * buyer, event, pick, page and attempt (hold-key.ts): a double submit replays one hold. A 409
+ * names the seats someone else took, or the zones short of places, and keeps the rest (S5).
  * One hold per buyer and event: inventory does not refuse a second one, so this does, or the
  * page would show one hold while the other kept its seats, and two holds would pass the limit.
  */
@@ -32,21 +49,29 @@ export const actions: Actions = {
 	hold: async ({ request, locals, params, url, fetch, cookies }) => {
 		const form = await request.formData();
 		const seats = parseSeats(form.get('seats')?.toString() ?? null);
-		const here = () => {
-			const back = new URL(url.pathname, url);
-			if (seats.length) back.searchParams.set('seats', serializeSeats(seats));
-			return back.pathname + back.search;
-		};
+		const zones = parseZones(form.get('zones')?.toString() ?? null);
+		const here = () => withPick(url, seats, zones);
+		// Every answer has the same shape, so the page reads `taken` and `short` without guards.
+		const failed = <T extends object>(status: number, failure: HoldFailure, more?: T) =>
+			fail(status, {
+				failure,
+				seats,
+				zones,
+				taken: [] as string[],
+				short: [] as string[],
+				attempt: undefined as number | undefined,
+				...more
+			});
 		// Anonymous: log in or register, then back to the same section with the same pick.
 		if (!locals.session) redirect(303, loginRedirect(localizeHref('/auth/login'), here()));
-		if (seats.length === 0) return fail(400, { failure: 'empty' as HoldFailure, seats });
+		const tickets = ticketsIn(seats, zones);
+		if (tickets === 0) return failed(400, 'empty');
 
 		const gateway = gatewayFor(fetch);
 		const event = await gateway.getEventBySlug(params.slug);
 		if (!event.ok || event.value.status !== 'published') error(404, 'not_found');
 		// The limit is checked here too: the page enforces it, but a form can be posted by hand.
-		if (seats.length > selectionLimit(event.value.limits))
-			return fail(400, { failure: 'limit' as HoldFailure, seats });
+		if (tickets > selectionLimit(event.value.limits)) return failed(400, 'limit');
 
 		const { token, userId } = locals.session;
 		const held = await gateway.activeHolds(token);
@@ -56,7 +81,7 @@ export const actions: Actions = {
 				sessionRejected(cookies, localizeHref('/auth/login'), here());
 			console.error(`active holds unavailable (${held.error.code}, ${held.error.requestId})`);
 		} else if (held.value.items.some((h) => h.eventId === event.value.id && h.status === 'held')) {
-			return fail(409, { failure: 'active' as HoldFailure, seats });
+			return failed(409, 'active');
 		}
 
 		const holdPage = parsePageNonce(form.get('page'));
@@ -64,8 +89,19 @@ export const actions: Actions = {
 		for (let tries = 0; tries < 3; tries++, attempt++) {
 			const result = await gateway.placeHold(
 				token,
-				{ eventId: event.value.id, seatIds: seats },
-				holdKey(userId, event.value.id, seats, holdPage, attempt)
+				{
+					eventId: event.value.id,
+					...(seats.length ? { seatIds: seats } : {}),
+					...(zones.length ? { zones } : {})
+				},
+				// A zone's places as `pista:2`: never a seat id, which has no colon.
+				holdKey(
+					userId,
+					event.value.id,
+					[...seats, ...serializeZones(zones).split(',')].filter(Boolean),
+					holdPage,
+					attempt
+				)
 			);
 			if (result.ok) {
 				// A replay of a hold that was released or lapsed since: same seats, next attempt.
@@ -75,37 +111,49 @@ export const actions: Actions = {
 			const e = result.error;
 			if (e.kind === 'unauthorized') sessionRejected(cookies, localizeHref('/auth/login'), here());
 			if (e.code === 'seats_unavailable') {
-				const taken = z.object({ unavailable: z.array(z.string()) }).safeParse(e.details);
+				const taken = SeatsUnavailable.safeParse(e.details);
 				const gone = taken.success ? taken.data.unavailable : [];
-				return fail(409, {
-					failure: 'taken' as HoldFailure,
+				return failed(409, 'taken', {
 					taken: gone,
 					seats: seats.filter((s) => !gone.includes(s)),
 					attempt: attempt + 1
 				});
 			}
-			if (e.kind === 'rate_limited') return fail(429, { failure: 'busy' as HoldFailure, seats });
-			return fail(e.kind === 'unavailable' ? 503 : 400, {
-				failure: 'unavailable' as HoldFailure,
-				seats
-			});
+			if (e.code === 'zone_unavailable') {
+				// Each zone short of places keeps what it has left: the pick still holds in one tap.
+				const short = ZoneUnavailable.safeParse(e.details);
+				const left = new Map(
+					short.success ? short.data.zones.map((p) => [p.zoneId, p.available]) : []
+				);
+				return failed(409, 'short', {
+					short: [...left.keys()],
+					zones: zones
+						.map((p) => ({
+							...p,
+							quantity: Math.min(p.quantity, left.get(p.zoneId) ?? p.quantity)
+						}))
+						.filter((p) => p.quantity > 0),
+					attempt: attempt + 1
+				});
+			}
+			if (e.code === 'limit_exceeded') return failed(422, 'limit');
+			if (e.code === 'one_per_account') return failed(409, 'one');
+			if (e.kind === 'rate_limited') return failed(429, 'busy');
+			return failed(e.kind === 'unavailable' ? 503 : 400, 'unavailable');
 		}
-		return fail(503, { failure: 'unavailable' as HoldFailure, seats });
+		return failed(503, 'unavailable');
 	},
 
 	/**
-	 * Releases the buyer's hold (S4) and gives the seats back to the pick, in this section. A
-	 * hold already released or lapsed frees the same seats, so it answers the same way.
+	 * Releases the buyer's hold (S4) and gives its seats and places back to the pick, in this
+	 * section. A hold already released or lapsed frees the same, so it answers the same way.
 	 */
 	release: async ({ request, locals, url, fetch, cookies }) => {
 		const form = await request.formData();
 		const holdId = z.uuid().safeParse(form.get('holdId')?.toString());
 		const seats = parseSeats(form.get('seats')?.toString() ?? null);
-		const back = () => {
-			const to = new URL(url.pathname, url);
-			if (seats.length) to.searchParams.set('seats', serializeSeats(seats));
-			return to.pathname + to.search;
-		};
+		const zones = parseZones(form.get('zones')?.toString() ?? null);
+		const back = () => withPick(url, seats, zones);
 		if (!locals.session) redirect(303, loginRedirect(localizeHref('/auth/login'), back()));
 		if (!holdId.success) return fail(400, { failure: 'release' as HoldFailure });
 

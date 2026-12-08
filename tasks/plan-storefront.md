@@ -188,11 +188,12 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
   - An order from a hold copies its zones (`orders.zones jsonb`, Alembic migration), returns them in `GET /v1/orders/{id}` and in its events; the gateway maps the new error codes. Go e2e: a mixed hold paid, a zone sold out, a one-per-account second hold refused.
   - Files: `orders/src/orders/*`, `orders/migrations/*`, `gateway/*`, `e2e/*`. Size: M.
   - Built 2026-12-08: an order copies its hold's zones (Alembic 0005; `seat_ids` may be empty) and returns them; a mixed hold paid through the real stack totals seats and places, and the zone stays sold. The gateway needed no change: it passes inventory's 409/422 through. Owner chose to edit the `orders.order.*` v1 events (optional `zones`, `seatIds` may be empty) rather than add v2; the notifier accepts it. E2E: mixed hold paid, a zone sold out, one per account (10 at once → 1).
-- [ ] **Task d5: the stepper and the pick across sections (TicketStudio).**
+- [x] **Task d5: the stepper and the pick across sections (TicketStudio).**
   - `QuantityStepper` in the design system (stories, browser spec with axe). The standing section's page uses it: places left, the event's limit said in words ("Up to 4 per order", "One per account"), plus disabled at the limit or at the places left.
   - The pick travels between sections in the URL; the hold action sends seats and zones; the hold bar, checkout and order page list zone lines ("Pista × 2").
   - Acceptance: e2e on the mock and ticketmesh: 2 places held and paid; a mixed pick held at once; the limit refuses one more in the page and in a hand-made POST; without JavaScript, places are held. The picker stays within 65 KB of JavaScript (63.7 KB today: measure first).
   - Files: `src/lib/components/quantity-stepper/*`, the section page and its server, `selection.ts`, the hold bar, checkout and order pages, messages, e2e. Size: L, split in two if the picker's budget needs work first.
+  - Built 2026-12-08: checked by hand on the mock (pick across sections, limit across seats and places, a mixed hold paid). Without JavaScript, minus and plus are submit buttons in a GET form (cheaper than links: one template). The picker's limit notices reuse the plan's line. Picker 65.0 KB (19 B to spare), event page 59.3 KB. The e2e and the stepper's browser spec are written; they run outside the sandbox.
 
 ### Checkpoint (d)
 

@@ -16,6 +16,7 @@
 		seats,
 		total,
 		seatIds,
+		zones = '',
 		releaseAction,
 		payHref,
 		onrelease,
@@ -26,11 +27,13 @@
 		expiresAt: string;
 		/** The server's clock when the page read the hold (ms since the epoch). */
 		serverNow: number;
-		/** The held seats, named for people: "Platea A-2, Platea A-3". */
+		/** What is held, named for people: "Platea A-2, Pista × 2". */
 		seats: string;
 		/** The total, formatted. */
 		total: string;
 		seatIds: readonly string[];
+		/** The held places, as `?zones=` reads them (`pista:2`): Release gives them back too. */
+		zones?: string;
 		/** Where Release posts: a page with a `release` action. */
 		releaseAction: string;
 		/** Checkout for this hold; Pay is the bar's first move. */
@@ -115,6 +118,7 @@
 		>
 			<input type="hidden" name="holdId" value={holdId} />
 			<input type="hidden" name="seats" value={seatIds.join(',')} />
+			<input type="hidden" name="zones" value={zones} />
 			<Button type="submit" variant="onBand" loading={releasing}>{m.hold_release()}</Button>
 		</form>
 	</div>

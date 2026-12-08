@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2 (the box office), slice (d) of (f) is next: standing zones and purchase limits. A buyer can browse events, open a section, pick seats, hold them with a countdown, pay with a sample card and watch the order settle live. The plan is in [tasks/plan-storefront.md](tasks/plan-storefront.md); measured results are in [docs/verified-facts.md](docs/verified-facts.md).
+> **Status:** phase F2 (the box office), slice (d) of (f) is built and its checkpoint is next: standing zones and purchase limits. A buyer can browse events, open a section, pick seats and standing places across sections, hold them at once with a countdown, pay with a sample card and watch the order settle live. The plan is in [tasks/plan-storefront.md](tasks/plan-storefront.md); measured results are in [docs/verified-facts.md](docs/verified-facts.md).
 
 ## How it fits
 

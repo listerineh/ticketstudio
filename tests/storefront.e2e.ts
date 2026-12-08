@@ -222,7 +222,7 @@ test.describe('b3: picking seats in a section', () => {
 		await pick(page, 'A-3');
 		await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveCount(2);
 		await expect(page.getByText(/^2 picked · \$70$/)).toBeVisible();
-		await expect(page).toHaveURL(/seats=platea-A-2%2Cplatea-A-3/);
+		await expect(page).toHaveURL(/seats=platea-A-2,platea-A-3/);
 		await page.reload();
 		await expect(seat(page, 'A-2')).toHaveAttribute('aria-selected', 'true');
 		await expect(seat(page, 'A-3')).toHaveAttribute('aria-selected', 'true');
@@ -243,17 +243,24 @@ test.describe('b3: picking seats in a section', () => {
 		await seat(page, FRONT[6]).click();
 		await expect(seat(page, FRONT[6])).toHaveAttribute('aria-selected', 'false');
 		await expect(page.locator('[role="gridcell"][aria-selected="true"]')).toHaveCount(6);
-		await expect(page.getByText('You can pick up to 6 seats for this event.')).toBeVisible();
+		await expect(
+			page.getByRole('status').filter({ hasText: 'Up to 6 tickets per order.' })
+		).toBeVisible();
 	});
 
-	test('a standing section shows its places and says when it goes on sale, without faking it', async ({
+	test('a standing section counts its places with a stepper, within the event’s limit', async ({
 		page
 	}) => {
 		await page.goto('/events/sample-band-live/pista');
-		await expect(page.getByRole('spinbutton', { name: 'How many' })).toBeDisabled();
-		await expect(
-			page.getByText('Standing tickets for this section go on sale here soon.')
-		).toBeVisible();
+		const howMany = page.getByRole('spinbutton', { name: 'How many' });
+		await expect(howMany).toHaveAttribute('aria-valuenow', '0');
+		await expect(howMany).toHaveAccessibleDescription('Up to 6 tickets per order.');
+		await page.getByRole('button', { name: 'One more' }).click();
+		await page.getByRole('button', { name: 'One more' }).click();
+		await expect(howMany).toHaveAttribute('aria-valuenow', '2');
+		await expect(page.getByText(/^2 picked · \$30$/)).toBeVisible();
+		await expect(page.getByText('Pista × 2')).toBeVisible();
+		await expect(page).toHaveURL(/zones=pista:2/);
 	});
 });
 
@@ -798,5 +805,107 @@ test.describe('b4: holding the pick', () => {
 				await anonymous.close();
 			});
 		});
+	});
+});
+
+test.describe('d5: standing places and one pick across sections', () => {
+	// Holds last 10 minutes and the stack keeps them, so each test picks what is free now.
+	test.describe.configure({ mode: 'serial' });
+	type Page = import('@playwright/test').Page;
+	const event = '/events/sample-band-live';
+	const pista = `${event}/pista`;
+	const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
+	const howMany = (page: Page) => page.getByRole('spinbutton', { name: 'How many' });
+	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
+
+	/** The first `count` free Platea seats, outside the b3 set. */
+	async function freeSeats(page: Page, count: number): Promise<string[]> {
+		await page.goto(`${event}/platea`);
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		const ids = await page
+			.locator('[role="gridcell"][data-state="available"]')
+			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''));
+		return ids.filter((id) => !B3.has(id)).slice(0, count);
+	}
+
+	test('the pick goes along to another section, and the limit counts seats and places', async ({
+		page
+	}) => {
+		const seats = await freeSeats(page, 4);
+		await page.goto(`${event}/platea?seats=${seats.join(',')}`);
+		await page
+			.getByRole('list', { name: 'The room' })
+			.getByRole('link')
+			.filter({ hasText: 'Pista' })
+			.click();
+		await expect(page).toHaveURL(/\/pista\?seats=/);
+		await page.getByRole('button', { name: 'One more' }).click();
+		await page.getByRole('button', { name: 'One more' }).click();
+		// 4 seats and 2 places: the event's 6. Plus is off.
+		await expect(howMany(page)).toHaveAttribute('aria-valuenow', '2');
+		await expect(howMany(page)).toHaveAttribute('aria-valuemax', '2');
+		await expect(page.getByRole('button', { name: 'One more' })).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		await expect(page.getByText(/^6 picked · \$170$/)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Hold 6 for 10 minutes' })).toBeVisible();
+	});
+
+	test('a mixed pick is held at once and paid, its places listed on each page', async ({
+		page
+	}) => {
+		await registerBuyer(page);
+		const [id] = await freeSeats(page, 1);
+		await page.goto(`${pista}?seats=${id}&zones=pista:2`);
+		await page.getByRole('button', { name: 'Hold 3 for 10 minutes' }).click();
+		await expect(bar(page)).toContainText(`${id.replace(/^platea-/, 'Platea ')}, Pista × 2 · $65`);
+		await bar(page).getByRole('link', { name: 'Pay' }).click();
+		await expect(page.getByText('Pista × 2')).toBeVisible();
+		await page.getByRole('button', { name: 'Pay $65' }).click();
+		await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+		await expect(page.getByText('Pista × 2')).toBeVisible();
+	});
+
+	test('two places alone are held and paid', async ({ page }) => {
+		await registerBuyer(page);
+		await page.goto(`${pista}?zones=pista:2`);
+		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
+		await expect(bar(page)).toContainText('Pista × 2 · $30');
+		await bar(page).getByRole('link', { name: 'Pay' }).click();
+		await page.getByRole('button', { name: 'Pay $30' }).click();
+		await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	});
+
+	test('without JavaScript, the stepper’s links count and the places are held', async ({
+		browser
+	}) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await registerBuyer(page);
+		await page.goto(pista);
+		await page.getByRole('button', { name: 'One more' }).click();
+		await page.getByRole('button', { name: 'One more' }).click();
+		await expect(howMany(page)).toHaveAttribute('aria-valuenow', '2');
+		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
+		await expect(bar(page)).toContainText('Pista × 2');
+		await context.close();
+	});
+
+	test('a form posted by hand past the limit is refused, and nothing is held', async ({
+		page,
+		baseURL
+	}) => {
+		await registerBuyer(page);
+		await page.goto(pista);
+		const answer = await page.request.post(`${pista}?/hold`, {
+			form: { zones: 'pista:7', page: '', attempt: '0' },
+			headers: { origin: baseURL ?? '', 'x-sveltekit-action': 'true' }
+		});
+		const body = (await answer.json()) as { type: string; data: string };
+		expect(body.type).toBe('failure');
+		expect(body.data).toContain('limit');
+		await page.goto(pista);
+		await expect(bar(page)).toHaveCount(0);
 	});
 });

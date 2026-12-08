@@ -7,7 +7,8 @@
 	import { page } from '$app/state';
 	import { HoldBar } from '#lib/components/hold-bar/index.js';
 	import { LiveAvailability, setLive } from '#lib/components/seat-map/live.svelte.js';
-	import { layoutBlocks, seatLabel, sectionOf } from '#lib/components/seat-map/seat-model.js';
+	import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
+	import { layoutBlocks, sectionOf } from '#lib/components/seat-map/seat-model.js';
 	import VenuePlan from '#lib/components/seat-map/VenuePlan.svelte';
 	import { eventDate, money } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -30,32 +31,37 @@
 		const id = page.params.section;
 		return layout.some((b) => b.id === id) ? (id ?? null) : null;
 	});
-	// A section's link opens its picker; the open one's closes it. The pick (`?seats=`) goes along.
+	// A section's link opens its picker; the open one's closes it. The pick (`?seats=`,
+	// `?zones=`) goes along, so one pick spans sections.
 	const sectionHref = (id: string) =>
 		id === openId ? `${base}${page.url.search}` : `${base}/${id}${page.url.search}#section`;
 
 	// The buyer's hold, read by the server on every load (C6): it survives a reload or a new tab.
 	const hold = $derived(data.hold);
+	// The section of its first seat, or of its first zone when it holds only places.
 	const holdSection = $derived(
-		hold ? (sectionOf(layout, hold.seatIds[0]) ?? layout[0]?.id ?? '') : ''
+		hold
+			? ((hold.seatIds[0] && sectionOf(layout, hold.seatIds[0])) ??
+					hold.zones[0]?.zoneId ??
+					layout[0]?.id ??
+					'')
+			: ''
 	);
+	// As `?zones=` reads them: `pista:2,vip:1`.
+	const holdZones = $derived(hold?.zones.map((z) => `${z.zoneId}:${z.quantity}`).join(',') ?? '');
 	let expired = $state('');
 
 	// The hold lapsed: the map reads the seats again, the page reads the hold gone, and the
-	// seats go back to the pick in their section, so holding them again is one tap.
+	// seats and places go back to the pick in their section, so holding them again is one tap.
 	async function onexpire() {
 		if (!hold) return;
-		const seats = hold.seatIds.join(',');
 		expired = m.hold_expired();
 		// Read the seats free before they go back to the pick, or the pick would drop them.
 		await live.refresh();
 		// A localized path built from the event's base, like the plan's links.
+		const back = `${base}/${holdSection}?seats=${hold.seatIds.join(',')}&zones=${holdZones}#section`;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		await goto(`${base}/${holdSection}?seats=${seats}#section`, {
-			refreshAll: true,
-			reset: false,
-			replace: true
-		});
+		await goto(back, { refreshAll: true, reset: false, replace: true });
 	}
 
 	const limit = $derived(
@@ -113,7 +119,8 @@
 			expiresAt={hold.expiresAt}
 			serverNow={hold.serverNow}
 			seatIds={hold.seatIds}
-			seats={hold.seatIds.map((id) => seatLabel(layout, id)).join(', ')}
+			zones={holdZones}
+			seats={pickLabels(layout, hold.seatIds, hold.zones).join(', ')}
 			total={money(hold.totalCents, hold.currency, locale)}
 			releaseAction="{base}/{holdSection}?/release"
 			payHref={localizeHref(`/checkout/${hold.holdId}`)}
