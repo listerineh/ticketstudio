@@ -73,6 +73,7 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 | F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada |
 | F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada |
 | F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada |
+| F8   | Entregar una entrada: un comprador pasa una entrada pagada a otra cuenta                                    | B19 entradas y transferencia       | 🗓 planificada |
 
 ## Documentación
 

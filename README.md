@@ -73,6 +73,7 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 | F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned      |
 | F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned      |
 | F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned      |
+| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned      |
 
 ## Documentation
 

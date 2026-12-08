@@ -33,7 +33,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 
 ## Slice (d): standing zones and purchase limits
 
-- [ ] Owner decides the four open points in plan-storefront (limits in inventory, one pick across sections, 10 per hold, one ticket per account)
+- [x] Owner decides the four open points in plan-storefront (limits in inventory, one pick across sections, 10 per hold, one ticket per account): accepted 2026-12-08, limits chosen per event
 - [ ] d1. Contract for standing holds and limits: zones in holds and orders, error codes, stateful mock (TicketStudio)
 - [ ] d2. Zone holds in inventory with an atomic counter, C4 (ticketmesh)
 - [ ] d3. Purchase limits stored and enforced in inventory (ticketmesh)
@@ -46,3 +46,4 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [ ] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
 - [ ] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
 - [ ] Checkpoint F2
+- [ ] Later, F8 (with ticketmesh B19): give a ticket to another account (SPEC R10)

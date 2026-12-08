@@ -102,14 +102,14 @@ tests/storefront.e2e.ts          S1–S7
 
 Vertical slices, each landing in both repositories: contract (Zod schema + mock + tests) → TicketStudio UI against the mock → the ticketmesh endpoint → the same e2e on the real stack.
 
-| Slice | TicketStudio                                                | ticketmesh (B12)                                                    |
-| ----- | ----------------------------------------------------------- | ------------------------------------------------------------------- |
-| a     | Home list (S1), event page by slug (S2), seat map read-only | C1 layout v2, C2 availability, C7 event by slug                     |
-| b     | Seated selection and hold with countdown (S3, S4, S5)       | C6 my active hold; 409 details already exist                        |
-| c     | Checkout from the hold, live order status (S6)              | **C5 order from a hold**                                            |
-| d     | Standing zones and purchase limits (S3)                     | C4 zone counters, limits in orders (max per order, one per account) |
-| e     | My tickets and resume after reload (S4, S7)                 | C6 `GET /v1/orders`                                                 |
-| f     | The seat map follows the room live (S3)                     | C3 availability on the notifier                                     |
+| Slice | TicketStudio                                                | ticketmesh (B12)                                                                              |
+| ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| a     | Home list (S1), event page by slug (S2), seat map read-only | C1 layout v2, C2 availability, C7 event by slug                                               |
+| b     | Seated selection and hold with countdown (S3, S4, S5)       | C6 my active hold; 409 details already exist                                                  |
+| c     | Checkout from the hold, live order status (S6)              | **C5 order from a hold**                                                                      |
+| d     | Standing zones and purchase limits (S3)                     | C4 zone counters, limits enforced by inventory at the hold (max N per order, one per account) |
+| e     | My tickets and resume after reload (S4, S7)                 | C6 `GET /v1/orders`                                                                           |
+| f     | The seat map follows the room live (S3)                     | C3 availability on the notifier                                                               |
 
 Decided: C5 (order from a hold) is added to ticketmesh B12, so the buyer holds with a countdown and pays afterwards. The public event URL is `/events/{slug}` (C7). Decided 2026-12-04: a declined card keeps the hold (the buyer retries while the countdown lasts), and C3 moves to its own slice (f), after (e).
 

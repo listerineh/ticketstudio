@@ -157,12 +157,13 @@ Planned at Checkpoint (c), 2026-12-04, on the code as it is:
 - **ticketmesh orders** knows nothing about limits or zones: an order carries `seat_ids`, and an order from a hold (C5) copies the hold's seats from `GetHold`.
 - **TicketStudio** shows a standing zone's places left on the section page, with a disabled stepper and "arrives soon". `selectionLimit` already turns `limits` into a number (1 for one per account, else `min(maxPerOrder, 10)`), and the hold action refuses a pick above it. The BFF allows one active hold per buyer and event (Checkpoint b).
 
-Decisions for this slice (the four marked _open_ wait for the owner; each has a recommendation):
+Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12-08, as recommended):
 
-- _Open, recommended:_ **limits are enforced by inventory, at the hold**, not by orders as SPEC says. The hold is where the buyer picks, every order comes from a hold (C5, and the older `{eventId, seatIds}` path places one too), and inventory already receives the limits and keeps every held and confirmed hold. Orders would need a new consumer for catalog events to know them. One per account becomes a partial unique index on holds (event, buyer) where the event is one per account and the hold is held or confirmed, so 20 concurrent tries from one account give exactly 1.
-- _Open, recommended:_ **one pick per event, across sections, held at once.** The pick lives in the URL (`?seats=…&zones=pista:2`) as the buyer moves between sections, and one tap holds all of it, seats and places, as one hold. The alternative (one section per hold) clashes with one active hold per event.
-- _Open, recommended:_ **a hold still holds at most 10 tickets** (seats plus places). A `maxPerOrder` above 10 acts as 10, as `selectionLimit` already does, and the page says "up to 10". Raising the cap to 50 touches every check of 10 in both repos.
-- _Open, recommended:_ **one per account means one ticket per account and event**: a hold of exactly 1, and no second hold while one is held or confirmed. A released, lapsed or refunded one frees the account again.
+- _Owner:_ **limits are enforced by inventory, at the hold**, not by orders as SPEC says. The hold is where the buyer picks, every order comes from a hold (C5, and the older `{eventId, seatIds}` path places one too), and inventory already receives the limits and keeps every held and confirmed hold. Orders would need a new consumer for catalog events to know them. One per account becomes a partial unique index on holds (event, buyer) where the event is one per account and the hold is held or confirmed, so 20 concurrent tries from one account give exactly 1.
+- _Owner:_ **one pick per event, across sections, held at once.** The pick lives in the URL (`?seats=…&zones=pista:2`) as the buyer moves between sections, and one tap holds all of it, seats and places, as one hold. The alternative (one section per hold) clashes with one active hold per event.
+- _Owner:_ **a hold still holds at most 10 tickets** (seats plus places). A `maxPerOrder` above 10 acts as 10, as `selectionLimit` already does, and the page says "up to 10". Raising the cap to 50 touches every check of 10 in both repos.
+- _Owner:_ **one per account means one ticket per account and event**: a hold of exactly 1, and no second hold while one is held or confirmed. A released, lapsed or refunded one frees the account again.
+- _Owner, 2026-12-08, functional requirement (SPEC R2):_ **every event chooses its limit when it is created**: one per account, or several up to a maximum N (1 to 10). The Studio's form (F3) always asks; until then the seeded and sample events each carry one, and a v2 event published without `limits` is treated as "several, up to 10".
 - The stepper is a design-system primitive (`QuantityStepper`: minus, the number, plus; arrow keys; says the limit and the places left), never a bare `<input type="number">`. Without JavaScript the section page keeps working: the stepper is a form with the quantity in the URL.
 
 - [ ] **Task d1: contract for standing holds and limits (TicketStudio).**
@@ -177,7 +178,7 @@ Decisions for this slice (the four marked _open_ wait for the owner; each has a 
   - Acceptance: 200 concurrent buyers on a 50-place zone → exactly 50 held, `available` 0, never negative (integration test with Postgres); a mixed hold (2 seats and 3 places) releases both.
   - Files: `inventory/internal/store/*` (migration 0004 for `hold_zones`), `inventory/internal/api/*`, `inventory/internal/grpcapi/*`, `contracts/proto`. Size: M.
 - [ ] **Task d3: purchase limits in inventory (ticketmesh).**
-  - Inventory stores the event's limit from `event.published.v2` and checks it on every hold: at most `maxPerOrder` tickets (capped at 10), or for one per account a hold of 1 and the partial unique index.
+  - Inventory stores the event's limit from `event.published.v2` (one per account, or up to N; none means up to 10) and checks it on every hold: at most `maxPerOrder` tickets (capped at 10), or for one per account a hold of 1 and the partial unique index.
   - Acceptance: 20 concurrent holds from one account on a one-per-account event → exactly 1 (integration test); a hold above `maxPerOrder` is 422 `limit_exceeded`; after a release the account may hold again.
   - Files: `inventory/internal/store/*` (migration 0005), `inventory/internal/events/*`, `inventory/internal/consumer/*`, `inventory/internal/api/*`. Size: M.
 - [ ] **Task d4: orders and the gateway carry zones (ticketmesh).**
