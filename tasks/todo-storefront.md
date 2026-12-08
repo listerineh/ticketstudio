@@ -42,7 +42,8 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] Checkpoint (d): B12 concurrency tests, S3 standing e2e on mock and real, budgets, review
 - [x] Plan slice (e) task by task; owner approved 2026-12-08 with the defaults (cancelled listed muted, 20 a page, reset the stack before a checkpoint run)
 - [x] e1. Contract for my orders, client and mock (TicketStudio)
-- [ ] e2. The buyer's orders in ticketmesh, C6 (ticketmesh)
+- [x] e2. The buyer's orders in ticketmesh, C6 (ticketmesh)
+  - 2026-12-08: 155 orders tests on Postgres, Go e2e green; first page p95 7.29 ms at 100/s (k6).
 - [ ] e3. My tickets page (TicketStudio)
 - [ ] Checkpoint (e): S7 e2e on mock and real, budget, k6, review, plan slice (f)
 - [ ] Follow-up: the real-stack e2e creates its own event per run instead of using up the seeded one

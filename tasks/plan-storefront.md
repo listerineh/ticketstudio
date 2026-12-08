@@ -213,7 +213,7 @@ Planned 2026-12-08, after Checkpoint (d). Resume after a reload already works (b
   - Acceptance: unit tests for the schema, the client and the mock: newest first, a page and the next, a bad cursor is a 400, another buyer's orders never show.
   - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, specs. Size: S.
   - Built 2026-12-08: the mock's cursor is base64url of `[createdAt, orderId]`; ticketmesh may make its own, the client never reads it. Errors: 400 `invalid_cursor` and 400 `validation_failed` (limit). 5 tests, a mutation caught.
-- [ ] **Task e2: the buyer's orders in ticketmesh (B12, C6).**
+- [x] **Task e2: the buyer's orders in ticketmesh (B12, C6).** Done 2026-12-08 (ticketmesh `d29ad8b`..): first page p95 7.29 ms, p99 23.8 ms at 100 reads/s.
   - orders: `GET /v1/orders` for the buyer of the token, keyset pagination on `(created_at, order_id)` with an opaque cursor, an index on `(buyer_id, created_at desc, order_id)` (Alembic 0006); the gateway already proxies `/v1/orders`. The response matches e1's schema.
   - Acceptance: pytest (unit and against Postgres): newest first; pages never repeat or skip an order when orders arrive between pages; another buyer's orders never show; a tampered cursor is a 400. Go e2e through the gateway. k6: p95 of a first page within the read budget, recorded in verified-facts.
   - Files: `orders/src/orders/*`, `orders/migrations/*`, `e2e/*`, `load/*`. Size: M.
