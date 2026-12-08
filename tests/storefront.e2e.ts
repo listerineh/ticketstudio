@@ -825,7 +825,9 @@ test.describe('d5: standing places and one pick across sections', () => {
 		const ids = await page
 			.locator('[role="gridcell"][data-state="available"]')
 			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''));
-		return ids.filter((id) => !B3.has(id)).slice(0, count);
+		const seats = ids.filter((id) => !B3.has(id)).slice(0, count);
+		expect(seats).toHaveLength(count);
+		return seats;
 	}
 
 	test('the pick goes along to another section, and the limit counts seats and places', async ({
@@ -833,12 +835,14 @@ test.describe('d5: standing places and one pick across sections', () => {
 	}) => {
 		const seats = await freeSeats(page, 4);
 		await page.goto(`${event}/platea?seats=${seats.join(',')}`);
+		await expect(page.getByText(/^4 picked · \$140$/)).toBeVisible();
 		await page
 			.getByRole('list', { name: 'The room' })
 			.getByRole('link')
 			.filter({ hasText: 'Pista' })
 			.click();
 		await expect(page).toHaveURL(/\/pista\?seats=/);
+		await expect(page.getByText(/^4 picked · \$140$/)).toBeVisible();
 		await page.getByRole('button', { name: 'One more' }).click();
 		await page.getByRole('button', { name: 'One more' }).click();
 		// 4 seats and 2 places: the event's 6. Plus is off.

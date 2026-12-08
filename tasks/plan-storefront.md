@@ -197,9 +197,10 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
 
 ### Checkpoint (d)
 
-- [ ] B12's concurrency tests pass in ticketmesh: 200 buyers on a 50-place zone → 50; 20 holds from one account on a one-per-account event → 1.
-- [ ] S3 standing passes e2e against the mock and ticketmesh, limits included; JavaScript budgets hold.
-- [ ] Review; then the task-level plan for slice (e).
+- [x] B12's concurrency tests pass in ticketmesh: 200 buyers on a 50-place zone → 50; 20 holds from one account on a one-per-account event → 1.
+- [x] S3 standing passes e2e against the mock and ticketmesh, limits included; JavaScript budgets hold.
+- [x] Review (2026-12-08): see verified-facts. Found: the real-stack e2e uses up the seeded event (paid seats stay sold), so after enough runs Platea had one free seat and the d5 tests failed; `make down && make up && npm run seed:sample` resets it. Follow-up: the e2e should create its own event per run, as ticketmesh's Go e2e does.
+- [ ] The task-level plan for slice (e).
 
 ### Slice (e): my tickets and resume (S4 resume, S7)
 

@@ -10,7 +10,7 @@ TicketStudio es el producto web sobre ticketmesh, un backend de venta de entrada
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Estado:** fase F2 (la boletería), el slice (d) de (f) está hecho y sigue su checkpoint: zonas de pie y límites de compra. Un comprador ya puede ver eventos, abrir una sección, elegir asientos y lugares de pie en varias secciones, reservarlos juntos con cuenta regresiva, pagar con una tarjeta de prueba y ver la orden resolverse en vivo. El plan está en [tasks/plan-storefront.md](tasks/plan-storefront.md); los resultados medidos, en [docs/verified-facts.md](docs/verified-facts.md).
+> **Estado:** fase F2 (la boletería), el slice (d) de (f) está hecho y verificado contra ticketmesh, sigue (e): zonas de pie y límites de compra. Un comprador ya puede ver eventos, abrir una sección, elegir asientos y lugares de pie en varias secciones, reservarlos juntos con cuenta regresiva, pagar con una tarjeta de prueba y ver la orden resolverse en vivo. El plan está en [tasks/plan-storefront.md](tasks/plan-storefront.md); los resultados medidos, en [docs/verified-facts.md](docs/verified-facts.md).
 
 ## Cómo encaja
 
