@@ -166,13 +166,14 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
 - _Owner, 2026-12-08, functional requirement (SPEC R2):_ **every event chooses its limit when it is created**: one per account, or several up to a maximum N (1 to 10). The Studio's form (F3) always asks; until then the seeded and sample events each carry one, and a v2 event published without `limits` is treated as "several, up to 10".
 - The stepper is a design-system primitive (`QuantityStepper`: minus, the number, plus; arrow keys; says the limit and the places left), never a bare `<input type="number">`. Without JavaScript the section page keeps working: the stepper is a form with the quantity in the URL.
 
-- [ ] **Task d1: contract for standing holds and limits (TicketStudio).**
+- [x] **Task d1: contract for standing holds and limits (TicketStudio).**
   - Hold input `{eventId, seatIds?, zones?: [{zoneId, quantity}]}`, at least one of the two, 1 to 10 tickets in all. The hold (and an order from it) gains `zones: [{zoneId, quantity, priceCents}]`, and the total counts them.
   - Errors: 409 `zone_unavailable` with the zones short of places; 422 `limit_exceeded` with the limit; 409 `one_per_account`.
   - The stateful mock decrements a zone's places atomically, gives them back on release and lapse, and enforces both limits; the mock's sample event gets a limit.
   - SPEC: C4 and the limits row say where limits are enforced (inventory) and the new error codes.
   - Acceptance: unit tests for the schemas and the mock (a zone never goes below 0; a second hold on a one-per-account event is refused); removing the limit check from the mock fails a test.
   - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/holds.ts`, `src/mocks/orders.ts`, specs, `SPEC-storefront.md`. Size: M.
+  - Built 2026-12-08: `Hold.zones` and `Order.zones` default to none, so the BFF keeps working against ticketmesh until d2 and d4. The mock's Pista no longer drifts on every read: its count is a real counter now (the seats still drift, for a7's polling).
 - [ ] **Task d2: zone holds in inventory (ticketmesh, C4).**
   - A hold takes zones beside seats: one transaction, `UPDATE zones SET available = available - n WHERE event_id = $1 AND zone_id = $2 AND available >= n` per zone, the seats as today; release, lapse and confirm give places back or keep them sold. HTTP and gRPC `GetHold` return the zones.
   - Acceptance: 200 concurrent buyers on a 50-place zone → exactly 50 held, `available` 0, never negative (integration test with Postgres); a mixed hold (2 seats and 3 places) releases both.
