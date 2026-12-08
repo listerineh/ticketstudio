@@ -37,7 +37,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] d1. Contract for standing holds and limits: zones in holds and orders, error codes, stateful mock (TicketStudio)
 - [x] d2. Zone holds in inventory with an atomic counter, C4 (ticketmesh)
 - [x] d3. Purchase limits stored and enforced in inventory (ticketmesh)
-- [ ] d4. Orders and the gateway carry zones and the new errors (ticketmesh)
+- [x] d4. Orders and the gateway carry zones and the new errors (ticketmesh)
 - [ ] d5. QuantityStepper, the pick across sections, zone lines in hold bar, checkout and order (TicketStudio)
 - [ ] Checkpoint (d): B12 concurrency tests, S3 standing e2e on mock and real, budgets, review, plan slice (e)
 
