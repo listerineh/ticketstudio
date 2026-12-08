@@ -32,6 +32,6 @@
 		/>{/snippet}
 </Story>
 
-<Story name="2,000 seats">
+<Story name="2,000 seats" exportName="TwoThousandSeats">
 	{#snippet template()}<SeatMap layout={sala} states={large} currency="USD" locale="en" />{/snippet}
 </Story>
