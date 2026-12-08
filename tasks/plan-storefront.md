@@ -206,6 +206,28 @@ Decisions for this slice (the four marked _owner_ accepted by the owner, 2026-12
 
 `/orders` list and detail; the current hold found again after a reload. ticketmesh: C6 `GET /v1/orders` for the buyer (cursor).
 
+Planned 2026-12-08, after Checkpoint (d). Resume after a reload already works (b5: the event layout reads the buyer's active hold, C6 holds); what is left is S7, "My tickets", and a way back to an active hold from it.
+
+- [ ] **Task e1: the contract for my orders, and the mock (TicketStudio).**
+  - C6 `GET /v1/orders?limit&cursor`: the caller's orders, newest first; `{ items: Order[], nextCursor: string | null }`, `limit` 1–50 (default 20), the cursor opaque. Zod schema, the gateway client's `myOrders`, the stateful mock's handler (its orders by buyer, keyset on created time and id).
+  - Acceptance: unit tests for the schema, the client and the mock: newest first, a page and the next, a bad cursor is a 400, another buyer's orders never show.
+  - Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, specs. Size: S.
+- [ ] **Task e2: the buyer's orders in ticketmesh (B12, C6).**
+  - orders: `GET /v1/orders` for the buyer of the token, keyset pagination on `(created_at, order_id)` with an opaque cursor, an index on `(buyer_id, created_at desc, order_id)` (Alembic 0006); the gateway already proxies `/v1/orders`. The response matches e1's schema.
+  - Acceptance: pytest (unit and against Postgres): newest first; pages never repeat or skip an order when orders arrive between pages; another buyer's orders never show; a tampered cursor is a 400. Go e2e through the gateway. k6: p95 of a first page within the read budget, recorded in verified-facts.
+  - Files: `orders/src/orders/*`, `orders/migrations/*`, `e2e/*`, `load/*`. Size: M.
+- [ ] **Task e3: My tickets (TicketStudio).**
+  - `/orders`, buyer-only (the guard already covers it): newest first, each order with its status (Paid, Awaiting payment, Cancelled), the event and date, seats and places ("Platea A-2, Pista × 2"), the total, linking to `/orders/{id}`; "Show more" is a link with the next cursor, so it works without JavaScript. An active hold, if any, heads the list with its time left and Pay. Designed empty, loading and error states. "My tickets" in the header for a signed-in buyer.
+  - Acceptance: e2e on the mock and ticketmesh: an order paid shows first with its lines; a declined one shows as cancelled; a second page; the empty state; without JavaScript; another buyer sees none of it. A JavaScript budget for `/orders`, set from its first build (like checkout's, at most 60 KB).
+  - Files: `src/routes/orders/+page.*`, the header, messages, e2e, `bundle.e2e.ts`. Size: M.
+
+### Checkpoint (e)
+
+- [ ] S7 passes e2e against the mock and ticketmesh; `/orders` within its budget; k6 number for the list recorded.
+- [ ] Review; then the task-level plan for slice (f).
+
+Owner approved the plan on 2026-12-08 with these defaults: (1) cancelled orders are listed, muted, not hidden; (2) 20 orders a page; (3) the real-stack e2e keeps using the seeded event for now, with `make down && make up && npm run seed:sample` before a checkpoint run; giving each run its own event is a separate task.
+
 ### Slice (f): the map follows the room live (C3)
 
 Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone changes; the notifier serves public, anonymous channels per event; the map listens instead of polling every 5 s, and polls again if the socket drops. Planned task by task after (e).
