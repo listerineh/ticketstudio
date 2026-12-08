@@ -9,7 +9,7 @@ import { OrderFromHold } from '#lib/api/schemas.js';
 import { activeHolds, getHold, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
 import { getOrder, placeOrderFromHold } from './orders.js';
-import { availabilityFor, largeEvent, mixedEvent, takenSeats } from './venues.js';
+import { availabilityFor, background, largeEvent, mixedEvent } from './venues.js';
 
 /** Every event the mock knows, layout v1 and v2. */
 const events = [sample.event, mixedEvent, largeEvent];
@@ -128,9 +128,9 @@ export const handlers = [
 		const key = request.headers.get('idempotency-key') ?? '';
 		if (!/^[A-Za-z0-9._-]{8,128}$/.test(key))
 			return errorResponse(400, 'idempotency_key_required', 'send an Idempotency-Key header');
-		const body = (await request.json()) as { eventId?: string; seatIds?: string[] };
+		const body = (await request.json()) as { eventId?: unknown };
 		const event = events.find((e) => e.id === body.eventId);
-		const result = placeHold(event, buyerOf(request), key, body, takenSeats);
+		const result = placeHold(event, buyerOf(request), key, body, background);
 		switch (result.kind) {
 			case 'created':
 				return HttpResponse.json(result.hold, { status: 201 });
@@ -140,6 +140,20 @@ export const handlers = [
 				return errorResponse(409, 'seats_unavailable', 'some seats are not available', {
 					details: { unavailable: result.seats }
 				});
+			case 'zone_unavailable':
+				return errorResponse(409, 'zone_unavailable', 'not enough places left', {
+					details: { zones: result.zones }
+				});
+			case 'limit_exceeded':
+				return errorResponse(422, 'limit_exceeded', "over this event's purchase limit", {
+					details: { limit: result.limit }
+				});
+			case 'one_per_account':
+				return errorResponse(
+					409,
+					'one_per_account',
+					'this account already holds or bought its ticket for this event'
+				);
 			case 'invalid':
 				return errorResponse(400, 'validation_failed', result.message);
 			case 'key_reused':

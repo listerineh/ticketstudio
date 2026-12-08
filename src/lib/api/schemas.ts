@@ -163,8 +163,40 @@ export const Availability = z.object({
 });
 export type Availability = z.infer<typeof Availability>;
 
-export const HoldInput = z.object({ eventId: uuid, seatIds: z.array(seatId).min(1).max(10) });
+/** The most tickets one hold takes, seats and standing places together (inventory's cap). */
+export const MAX_TICKETS_PER_HOLD = 10;
+
+/** Places asked for in a standing zone (contract C4). */
+export const ZonePick = z.object({
+	zoneId: blockId,
+	quantity: z.number().int().min(1).max(MAX_TICKETS_PER_HOLD)
+});
+export type ZonePick = z.infer<typeof ZonePick>;
+
+/**
+ * A hold (C4): seats, places in standing zones, or both, 1 to 10 tickets in all. ticketmesh
+ * checks the event's purchase limit on it (owner, 2026-12-08: enforced at the hold).
+ */
+export const HoldInput = z
+	.object({
+		eventId: uuid,
+		seatIds: z.array(seatId).min(1).max(MAX_TICKETS_PER_HOLD).optional(),
+		zones: z.array(ZonePick).min(1).max(MAX_TICKETS_PER_HOLD).optional()
+	})
+	.refine((h) => h.seatIds || h.zones, 'a hold takes seats, places or both')
+	.refine(
+		(h) => new Set(h.zones?.map((z) => z.zoneId)).size === (h.zones?.length ?? 0),
+		'each zone once'
+	)
+	.refine(
+		(h) => ticketsIn(h) <= MAX_TICKETS_PER_HOLD,
+		`at most ${MAX_TICKETS_PER_HOLD} tickets in one hold`
+	);
 export type HoldInput = z.infer<typeof HoldInput>;
+
+/** How many tickets a pick or a hold counts: one per seat, one per standing place. */
+export const ticketsIn = (h: { seatIds?: string[]; zones?: { quantity: number }[] }) =>
+	(h.seatIds?.length ?? 0) + (h.zones ?? []).reduce((sum, z) => sum + z.quantity, 0);
 
 export const HoldStatus = z.enum(['held', 'confirmed', 'released', 'expired']);
 export const Hold = z.object({
@@ -174,10 +206,22 @@ export const Hold = z.object({
 	status: HoldStatus,
 	expiresAt: timestamp,
 	seats: z.array(z.object({ seatId, priceCents: cents })),
+	// Places in standing zones (C4); absent before ticketmesh's d2, so it defaults to none.
+	zones: z.array(ZonePick.extend({ priceCents: cents })).default([]),
 	currency,
 	totalCents: cents
 });
 export type Hold = z.infer<typeof Hold>;
+
+/** `details` of a 409 `seats_unavailable`: the seats someone else holds or bought. */
+export const SeatsUnavailable = z.object({ unavailable: z.array(seatId) });
+/** `details` of a 409 `zone_unavailable`: the zones short of places, and what is left. */
+export const ZoneUnavailable = z.object({
+	zones: z.array(z.object({ zoneId: blockId, available: z.number().int().min(0) }))
+});
+/** `details` of a 422 `limit_exceeded`: the event's limit the hold went over. */
+export const LimitExceeded = z.object({ limit: Limits });
+// A 409 `one_per_account` has no details: the buyer already holds or bought this event's one.
 
 /** The caller's active holds (contract C6): what a reload or a new tab resumes. */
 export const ActiveHolds = z.object({ items: z.array(Hold) });
@@ -194,7 +238,12 @@ const paymentToken = z.string().regex(/^tok_[a-z0-9_]{1,32}$/);
  * itself (the original saga).
  */
 export const OrderFromHold = z.strictObject({ holdId: uuid, paymentToken });
-export const OrderForSeats = HoldInput.extend({ paymentToken: paymentToken.optional() }).strict();
+// The original path places its own hold, of seats only.
+export const OrderForSeats = z.strictObject({
+	eventId: uuid,
+	seatIds: z.array(seatId).min(1).max(MAX_TICKETS_PER_HOLD),
+	paymentToken: paymentToken.optional()
+});
 export const OrderInput = z.union([OrderFromHold, OrderForSeats]);
 export type OrderInput = z.infer<typeof OrderInput>;
 
@@ -215,6 +264,8 @@ export const Order = z.object({
 	status: OrderStatus,
 	eventId: uuid,
 	seatIds: z.array(seatId),
+	// Places in standing zones, copied from the hold (C4); none before ticketmesh's d4.
+	zones: z.array(ZonePick).default([]),
 	holdId: uuid.nullable(),
 	totalCents: cents.nullable(),
 	currency: currency.nullable(),

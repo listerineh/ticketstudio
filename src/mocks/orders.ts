@@ -77,6 +77,7 @@ function orderFor(hold: Hold): Order {
 		status: 'awaiting_payment',
 		eventId: hold.eventId,
 		seatIds: hold.seatIds,
+		zones: hold.zones.map(({ zoneId, quantity }) => ({ zoneId, quantity })),
 		holdId: hold.holdId,
 		totalCents: hold.totalCents,
 		currency: hold.currency,

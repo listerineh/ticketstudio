@@ -4,12 +4,15 @@
  * key reused for another request is a 422, someone else's hold reads as not found, and a hold
  * past its expiry is no longer active. A hold an order paid for is confirmed: its seats are
  * sold. Availability (venues.ts) reads the active and confirmed holds here.
+ *
+ * Slice (d), as agreed for ticketmesh: a hold also takes places in standing zones (C4), from
+ * a counter that never goes below zero (a 409 `zone_unavailable` says what is left), and the
+ * event's purchase limit is checked on every hold: at most `maxPerOrder` tickets (422
+ * `limit_exceeded`), or for one per account a hold of 1 and no second one while the first is
+ * held or paid (409 `one_per_account`).
  */
 import { seatsOf } from '#lib/api/layout.js';
-import type { CatalogEvent, Hold } from '#lib/api/schemas.js';
-
-/** inventory's maximum of seats per hold. */
-export const MAX_SEATS_PER_HOLD = 10;
+import { type CatalogEvent, type Hold, HoldInput, ticketsIn } from '#lib/api/schemas.js';
 
 interface MockHold {
 	hold: Hold;
@@ -45,6 +48,15 @@ export function heldSeats(eventId: string): Set<string> {
 	return seats;
 }
 
+/** Places taken in a standing zone by the buyers' active and paid holds. */
+export function placesTaken(eventId: string, zoneId: string): number {
+	let taken = 0;
+	for (const h of holds.values())
+		if (h.hold.eventId === eventId && (isActive(h) || h.hold.status === 'confirmed'))
+			taken += h.hold.zones.find((z) => z.zoneId === zoneId)?.quantity ?? 0;
+	return taken;
+}
+
 /** Seats sold through the buyers' paid orders. */
 export function confirmedSeats(eventId: string): Set<string> {
 	const seats = new Set<string>();
@@ -65,24 +77,41 @@ export function confirmHold(id: string, buyerId: string): boolean {
 export type PlaceResult =
 	| { kind: 'created' | 'replayed'; hold: Hold }
 	| { kind: 'unavailable'; seats: string[] }
+	| { kind: 'zone_unavailable'; zones: { zoneId: string; available: number }[] }
+	| { kind: 'limit_exceeded'; limit: NonNullable<CatalogEvent['limits']> }
+	| { kind: 'one_per_account' }
 	| { kind: 'invalid'; message: string }
 	| { kind: 'key_reused' }
 	| { kind: 'not_found' };
+
+/** What other (simulated) buyers already took: seats, and places in each standing zone. */
+export interface Background {
+	seats: (event: CatalogEvent) => Set<string>;
+	places: (event: CatalogEvent, zoneId: string) => number;
+}
 
 export function placeHold(
 	event: CatalogEvent | undefined,
 	buyerId: string,
 	key: string,
-	body: { eventId?: string; seatIds?: string[] },
-	soldSeats: (event: CatalogEvent) => Set<string>
+	body: unknown,
+	background: Background
 ): PlaceResult {
-	const seatIds = body.seatIds ?? [];
-	if (seatIds.length === 0 || seatIds.length > MAX_SEATS_PER_HOLD)
-		return { kind: 'invalid', message: 'seatIds: 1 to 10 seats' };
+	const input = HoldInput.safeParse(body);
+	if (!input.success)
+		return { kind: 'invalid', message: input.error.issues.map((i) => i.message).join('; ') };
+	const { eventId, seatIds = [], zones = [] } = input.data;
 	if (new Set(seatIds).size !== seatIds.length)
 		return { kind: 'invalid', message: 'seatIds: duplicates' };
 
-	const request = `${body.eventId}|${[...seatIds].sort().join(',')}`;
+	const request = [
+		eventId,
+		[...seatIds].sort().join(','),
+		[...zones]
+			.sort((a, b) => a.zoneId.localeCompare(b.zoneId))
+			.map((z) => `${z.zoneId}:${z.quantity}`)
+			.join(',')
+	].join('|');
 	const previous = [...holds.values()].find((h) => h.buyerId === buyerId && h.key === key);
 	if (previous) {
 		return previous.request === request
@@ -91,17 +120,46 @@ export function placeHold(
 	}
 	if (!event || event.status !== 'published') return { kind: 'not_found' };
 
+	// The event's purchase limit, before anything is taken (none means up to 10, the hold's cap).
+	const tickets = ticketsIn(input.data);
+	const limit = event.limits;
+	if (limit && 'onePerAccount' in limit) {
+		if (tickets > 1) return { kind: 'limit_exceeded', limit };
+		const already = [...holds.values()].some(
+			(h) =>
+				h.buyerId === buyerId &&
+				h.hold.eventId === event.id &&
+				(isActive(h) || h.hold.status === 'confirmed')
+		);
+		if (already) return { kind: 'one_per_account' };
+	} else if (limit && tickets > limit.maxPerOrder) {
+		return { kind: 'limit_exceeded', limit };
+	}
+
+	const blocks = 'blocks' in event.seatMap ? event.seatMap.blocks : [];
 	const layout = new Map(
-		('blocks' in event.seatMap ? event.seatMap.blocks : [])
-			.flatMap((b) => (b.kind === 'seated' ? seatsOf(b) : []))
-			.map((s) => [s.id, s])
+		blocks.flatMap((b) => (b.kind === 'seated' ? seatsOf(b) : [])).map((s) => [s.id, s])
 	);
 	const held = heldSeats(event.id);
-	const sold = new Set([...soldSeats(event), ...confirmedSeats(event.id)]);
+	const sold = new Set([...background.seats(event), ...confirmedSeats(event.id)]);
 	const unavailable = seatIds.filter((id) => !layout.has(id) || held.has(id) || sold.has(id));
 	if (unavailable.length) return { kind: 'unavailable', seats: unavailable };
 
+	// Each zone's counter: capacity less what the background and the buyers' holds took.
+	const standing = new Map(blocks.flatMap((b) => (b.kind === 'standing' ? [[b.id, b]] : [])));
+	const left = (zoneId: string) => {
+		const block = standing.get(zoneId);
+		if (!block) return 0;
+		const taken = background.places(event, zoneId) + placesTaken(event.id, zoneId);
+		return Math.max(0, block.capacity - taken);
+	};
+	const short = zones
+		.filter((z) => z.quantity > left(z.zoneId))
+		.map((z) => ({ zoneId: z.zoneId, available: left(z.zoneId) }));
+	if (short.length) return { kind: 'zone_unavailable', zones: short };
+
 	const seats = seatIds.map((id) => ({ seatId: id, priceCents: layout.get(id)!.priceCents }));
+	const places = zones.map((z) => ({ ...z, priceCents: standing.get(z.zoneId)!.priceCents }));
 	const hold: Hold = {
 		holdId: crypto.randomUUID(),
 		eventId: event.id,
@@ -109,8 +167,11 @@ export function placeHold(
 		status: 'held',
 		expiresAt: new Date(Date.now() + ttlMs).toISOString(),
 		seats,
+		zones: places,
 		currency: event.currency,
-		totalCents: seats.reduce((sum, s) => sum + s.priceCents, 0)
+		totalCents:
+			seats.reduce((sum, s) => sum + s.priceCents, 0) +
+			places.reduce((sum, z) => sum + z.priceCents * z.quantity, 0)
 	};
 	holds.set(hold.holdId, { hold, buyerId, key, request, released: false });
 	return { kind: 'created', hold };

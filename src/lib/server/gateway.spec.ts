@@ -7,7 +7,7 @@ import { resetHolds } from '../../mocks/holds.js';
 import { redeemTicket, resetNotifier, subscribe } from '../../mocks/notifier.js';
 import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
-import { OrderInput } from '#lib/api/schemas.js';
+import { HoldInput, OrderInput } from '#lib/api/schemas.js';
 import { ContractError, createGateway } from './gateway.js';
 
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
@@ -576,5 +576,195 @@ describe('order input: one shape or the other (C5)', () => {
 		[{ holdId, paymentToken: '4242 4242 4242 4242' }, false] // never card data
 	])('%j → %s', (input, valid) => {
 		expect(OrderInput.safeParse(input).success).toBe(valid);
+	});
+});
+
+describe('gateway client: standing places and purchase limits against the stateful mock (slice d)', () => {
+	const gw = () => gateway();
+	// The mixed event: Pista holds 120, 30 of them taken by the background; up to 6 per order.
+	const PISTA_LEFT = 90;
+	const pista = (quantity: number) => [{ zoneId: 'pista', quantity }];
+	const placesLeft = async () => {
+		const a = await gw().availability(MIXED_EVENT_ID);
+		return a.ok ? a.value.zones.pista.available : -1;
+	};
+
+	it('holds seats and places at once, prices both, and gives the places back on release', async () => {
+		expect(await placesLeft()).toBe(PISTA_LEFT);
+		const placed = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: ['platea-A-2'], zones: pista(3) },
+			'key-d1-0001'
+		);
+		expect(placed.ok && placed.status).toBe(201);
+		if (!placed.ok) return;
+		expect(placed.value).toMatchObject({
+			seatIds: ['platea-A-2'],
+			zones: [{ zoneId: 'pista', quantity: 3, priceCents: 1500 }],
+			totalCents: 3500 + 3 * 1500
+		});
+		expect(await placesLeft()).toBe(PISTA_LEFT - 3);
+
+		expect((await gw().releaseHold('buyer-1', placed.value.holdId)).ok).toBe(true);
+		expect(await placesLeft()).toBe(PISTA_LEFT);
+	});
+
+	it('a zone never goes below zero: the hold that would is a 409 saying what is left', async () => {
+		for (let i = 0; i < PISTA_LEFT / 6; i++) {
+			const r = await gw().placeHold(
+				`buyer-${i}`,
+				{ eventId: MIXED_EVENT_ID, zones: pista(6) },
+				`key-d1-fill-${i}`
+			);
+			expect(r.ok).toBe(true);
+		}
+		expect(await placesLeft()).toBe(0);
+		const late = await gw().placeHold(
+			'buyer-late',
+			{ eventId: MIXED_EVENT_ID, zones: pista(1) },
+			'key-d1-late'
+		);
+		expect(late.ok).toBe(false);
+		if (late.ok) return;
+		expect(late.error).toMatchObject({
+			kind: 'conflict',
+			status: 409,
+			code: 'zone_unavailable',
+			details: { zones: [{ zoneId: 'pista', available: 0 }] }
+		});
+		expect(await placesLeft()).toBe(0);
+	});
+
+	it('over the event’s maximum per order is a 422 naming the limit, seats and places counted together', async () => {
+		const over = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: ['platea-A-2', 'platea-A-3'], zones: pista(5) },
+			'key-d1-0002'
+		);
+		expect(over.ok).toBe(false);
+		if (over.ok) return;
+		expect(over.error).toMatchObject({
+			status: 422,
+			code: 'limit_exceeded',
+			details: { limit: { maxPerOrder: 6 } }
+		});
+		expect(await placesLeft()).toBe(PISTA_LEFT);
+		const atLimit = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, seatIds: ['platea-A-2', 'platea-A-3'], zones: pista(4) },
+			'key-d1-0003'
+		);
+		expect(atLimit.ok).toBe(true);
+	});
+
+	it('one per account: a hold of one, no second while it is held or paid, free again once released', async () => {
+		const two = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-1', 'sala-A-2'] },
+			'key-d1-0004'
+		);
+		expect(!two.ok && two.error).toMatchObject({
+			status: 422,
+			code: 'limit_exceeded',
+			details: { limit: { onePerAccount: true } }
+		});
+		const one = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-1'] },
+			'key-d1-0005'
+		);
+		if (!one.ok) throw new Error('setup: one ticket');
+		const second = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-2'] },
+			'key-d1-0006'
+		);
+		expect(!second.ok && second.error).toMatchObject({ status: 409, code: 'one_per_account' });
+		// Another account is not affected.
+		const other = await gw().placeHold(
+			'buyer-2',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-2'] },
+			'key-d1-0007'
+		);
+		expect(other.ok).toBe(true);
+
+		await gw().releaseHold('buyer-1', one.value.holdId);
+		const again = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-1'] },
+			'key-d1-0008'
+		);
+		expect(again.ok).toBe(true);
+	});
+
+	it('one per account counts a paid hold too', async () => {
+		resetOrders({ settleMs: null });
+		const one = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-1'] },
+			'key-d1-0009'
+		);
+		if (!one.ok) throw new Error('setup: hold');
+		const order = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: one.value.holdId, paymentToken: 'tok_ok' },
+			'order-d1-0001'
+		);
+		if (!order.ok) throw new Error('setup: order');
+		settleOrders();
+		const after = await gw().placeHold(
+			'buyer-1',
+			{ eventId: LARGE_EVENT_ID, seatIds: ['sala-A-2'] },
+			'key-d1-0010'
+		);
+		expect(!after.ok && after.error.code).toBe('one_per_account');
+	});
+
+	it('an order from a mixed hold carries its places, and paying sells them', async () => {
+		resetOrders({ settleMs: null });
+		const held = await gw().placeHold(
+			'buyer-1',
+			{ eventId: MIXED_EVENT_ID, zones: pista(2) },
+			'key-d1-0011'
+		);
+		if (!held.ok) throw new Error('setup: hold');
+		const order = await gw().placeOrder(
+			'buyer-1',
+			{ holdId: held.value.holdId, paymentToken: 'tok_ok' },
+			'order-d1-0002'
+		);
+		expect(order.ok && order.value).toMatchObject({
+			seatIds: [],
+			zones: [{ zoneId: 'pista', quantity: 2 }],
+			totalCents: 3000
+		});
+		settleOrders();
+		// Paid places stay taken.
+		expect(await placesLeft()).toBe(PISTA_LEFT - 2);
+	});
+});
+
+describe('hold input: seats, places or both, 1 to 10 tickets (C4)', () => {
+	const eventId = MIXED_EVENT_ID;
+	it.each([
+		[{ eventId, seatIds: ['platea-A-1'] }, true],
+		[{ eventId, zones: [{ zoneId: 'pista', quantity: 10 }] }, true],
+		[{ eventId, seatIds: ['platea-A-1'], zones: [{ zoneId: 'pista', quantity: 9 }] }, true],
+		[{ eventId }, false], // nothing to hold
+		[{ eventId, seatIds: [] }, false],
+		[{ eventId, seatIds: ['platea-A-1'], zones: [{ zoneId: 'pista', quantity: 10 }] }, false], // 11
+		[{ eventId, zones: [{ zoneId: 'pista', quantity: 0 }] }, false],
+		[
+			{
+				eventId,
+				zones: [
+					{ zoneId: 'pista', quantity: 1 },
+					{ zoneId: 'pista', quantity: 1 }
+				]
+			},
+			false // each zone once
+		]
+	])('%j → %s', (input, valid) => {
+		expect(HoldInput.safeParse(input).success).toBe(valid);
 	});
 });

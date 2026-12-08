@@ -4,7 +4,7 @@
  */
 import { seatsOf } from '#lib/api/layout.js';
 import { Availability, CatalogEvent, type SeatState } from '#lib/api/schemas.js';
-import { confirmedSeats, heldSeats } from './holds.js';
+import { type Background, confirmedSeats, heldSeats, placesTaken } from './holds.js';
 import { largeEventData, mixedEventData } from './sample-events.js';
 
 export { LARGE_EVENT_ID, MIXED_EVENT_ID } from './sample-events.js';
@@ -45,6 +45,19 @@ export const takenSeats = (event: CatalogEvent) => {
 	return new Set([...sold, ...held]);
 };
 
+/** Places other (simulated) buyers already took in every standing zone: a fixed 30. */
+export const BACKGROUND_PLACES = 30;
+
+/** What a new hold cannot take besides the buyers' holds (holds.ts). */
+export const background: Background = {
+	seats: takenSeats,
+	places: (event, zoneId) => {
+		const blocks = 'blocks' in event.seatMap ? event.seatMap.blocks : [];
+		const zone = blocks.find((b) => b.kind === 'standing' && b.id === zoneId);
+		return zone && zone.kind === 'standing' ? Math.min(BACKGROUND_PLACES, zone.capacity) : 0;
+	}
+};
+
 export function availabilityFor(event: CatalogEvent): Availability {
 	const version = (versions.get(event.id) ?? 0) + 1;
 	versions.set(event.id, version);
@@ -56,7 +69,9 @@ export function availabilityFor(event: CatalogEvent): Availability {
 	const zones: Record<string, { available: number }> = {};
 	for (const block of blocks) {
 		if (block.kind === 'standing') {
-			zones[block.id] = { available: Math.max(0, block.capacity - 30 - (version % 20)) };
+			// A counter, as in inventory: what the background and the buyers' holds left.
+			const taken = background.places(event, block.id) + placesTaken(event.id, block.id);
+			zones[block.id] = { available: Math.max(0, block.capacity - taken) };
 			continue;
 		}
 		for (const seat of seatsOf(block)) {
