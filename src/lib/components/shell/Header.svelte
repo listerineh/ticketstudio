@@ -9,11 +9,14 @@
 	import { deLocalizeHref, localizeHref } from '#lib/paraglide/runtime.js';
 	import LanguageLinks from './LanguageLinks.svelte';
 
-	let { user }: { user: { studio: boolean } | null } = $props();
+	let { user }: { user: { studio: boolean; tickets: boolean } | null } = $props();
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
-	const nav = $derived(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : []);
+	const nav = $derived([
+		...(user?.tickets ? [{ path: '/orders', label: m.nav_tickets }] : []),
+		...(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : [])
+	]);
 	// Logging in from a page brings the visitor back to it; not from the account pages themselves.
 	const loginHref = $derived(
 		resolve(

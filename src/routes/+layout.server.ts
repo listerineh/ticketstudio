@@ -9,7 +9,9 @@ export const load: LayoutServerLoad = ({ locals }) => ({
 		? {
 				id: locals.session.userId,
 				roles: locals.session.roles,
-				studio: canUseStudio(locals.session.roles)
+				studio: canUseStudio(locals.session.roles),
+				// My tickets is a buyer's (the /orders guard says the same).
+				tickets: locals.session.roles.includes('buyer')
 			}
 		: null
 });

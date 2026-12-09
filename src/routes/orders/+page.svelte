@@ -1,0 +1,145 @@
+<script lang="ts">
+	// My tickets (S7): the buyer's running holds, then their orders, newest first. Each order
+	// links to its page; "Older orders" is a plain link with ticketmesh's cursor, so the list
+	// pages without JavaScript. Cancelled and other settled-without-tickets orders stay listed,
+	// muted, so a declined card is never a mystery.
+	import type { Path } from '$app/types';
+	import { afterNavigate, beforeNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { Ticket } from '@lucide/svelte';
+	import { Badge, type BadgeTone } from '#lib/components/badge/index.js';
+	import { Button } from '#lib/components/button/index.js';
+	import { EmptyState } from '#lib/components/empty-state/index.js';
+	import { Skeleton } from '#lib/components/skeleton/index.js';
+	import type { OrderStatus } from '#lib/api/schemas.js';
+	import { eventDate, money } from '#lib/format.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
+	import HeldRow from './HeldRow.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	const locale = $derived(getLocale());
+	const link = (path: string) => resolve(localizeHref(path) as Path);
+	// Paging to older (or back to the newest) orders: the list shows it is loading. Navigation
+	// hooks, not `navigating`: that grows a chunk every route shares (the picker's budget).
+	let loading = $state(false);
+	beforeNavigate(({ to }) => (loading = to?.route.id === page.route.id));
+	afterNavigate(() => (loading = false));
+
+	const STATUS: Record<OrderStatus, { label: () => string; tone: BadgeTone; settled: boolean }> = {
+		paid: { label: m.orders_status_paid, tone: 'green', settled: false },
+		pending: { label: m.orders_status_paying, tone: 'yellow', settled: false },
+		awaiting_payment: { label: m.orders_status_paying, tone: 'yellow', settled: false },
+		cancelled: { label: m.orders_status_cancelled, tone: 'neutral', settled: true },
+		expired: { label: m.orders_status_expired, tone: 'neutral', settled: true },
+		rejected: { label: m.orders_status_rejected, tone: 'neutral', settled: true },
+		refunding: { label: m.orders_status_refunded, tone: 'neutral', settled: true },
+		refunded: { label: m.orders_status_refunded, tone: 'neutral', settled: true }
+	};
+	const when = (e: { startsAt: string; venue: string; city: string } | null) =>
+		e ? `${eventDate(e.startsAt, locale)} · ${e.venue}, ${e.city}` : '';
+	const total = (cents: number | null, currency: string | null) =>
+		cents !== null && currency ? money(cents, currency, locale) : '';
+</script>
+
+<svelte:head>
+	<title>{m.orders_title()} · {m.app_name()}</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div class="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
+	<h1
+		class="font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"
+	>
+		{m.orders_title()}
+	</h1>
+
+	{#if data.holds.length}
+		<section aria-labelledby="held" class="mt-6">
+			<h2 id="held" class="sr-only">{m.orders_held()}</h2>
+			<ul class="flex flex-col gap-3">
+				{#each data.holds as h (h.holdId)}
+					<li>
+						<HeldRow
+							event={h.event?.name ?? m.orders_some_event()}
+							when={when(h.event)}
+							lines={h.lines.join(', ')}
+							total={total(h.totalCents, h.currency)}
+							expiresAt={h.expiresAt}
+							serverNow={data.serverNow}
+							payHref={link(`/checkout/${h.holdId}`)}
+						/>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<section aria-labelledby="orders" class="mt-8">
+		<h2 id="orders" class="sr-only">{m.orders_title()}</h2>
+		{#if loading}
+			<Skeleton lines={6} label={m.orders_loading()} />
+		{:else if data.orders === null}
+			<EmptyState title={m.orders_error_title()} body={m.orders_error_body()}>
+				{#snippet action()}
+					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+						{m.orders_retry()}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		{:else if data.orders.length === 0 && !data.older}
+			<EmptyState icon={Ticket} title={m.orders_empty_title()} body={m.orders_empty_body()}>
+				{#snippet action()}
+					<Button href={link('/')}>{m.orders_empty_action()}</Button>
+				{/snippet}
+			</EmptyState>
+		{:else}
+			<ul class="border-t-2 border-line-strong">
+				{#each data.orders as o (o.orderId)}
+					{@const s = STATUS[o.status]}
+					<li
+						class="relative flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4 {s.settled
+							? 'text-muted'
+							: ''}"
+						data-status={o.status}
+					>
+						<div class="min-w-0 flex-1">
+							<h3 class="text-lg font-bold {s.settled ? '' : 'text-text'}">
+								<!-- The whole row opens the order; the name is the link's text. -->
+								<a
+									href={link(`/orders/${o.orderId}`)}
+									class="underline-offset-4 after:absolute after:inset-0 hover:underline"
+									>{o.event?.name ?? m.orders_some_event()}</a
+								>
+							</h3>
+							{#if o.event}<p class="text-sm">{when(o.event)}</p>{/if}
+							<p class="mt-1 font-semibold">{o.lines.join(', ')}</p>
+						</div>
+						<div class="flex flex-col items-end gap-2">
+							<Badge tone={s.tone}>{s.label()}</Badge>
+							<p class="numeric font-bold">{total(o.totalCents, o.currency)}</p>
+						</div>
+					</li>
+				{/each}
+			</ul>
+			{#if data.nextCursor || data.older}
+				<nav aria-label={m.orders_title()} class="mt-6 flex flex-wrap gap-4">
+					{#if data.older}
+						<Button href={link('/orders')} variant="ghost">{m.orders_newest()}</Button>
+					{/if}
+					{#if data.nextCursor}
+						<Button
+							href={resolve(
+								(localizeHref('/orders') + `?cursor=${encodeURIComponent(data.nextCursor)}`) as Path
+							)}
+							variant="outline">{m.orders_older()}</Button
+						>
+					{/if}
+				</nav>
+			{/if}
+		{/if}
+	</section>
+</div>

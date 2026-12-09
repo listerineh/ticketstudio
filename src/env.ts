@@ -30,5 +30,15 @@ export const variables = defineEnvVars({
 				throw new Error(`MOCK_HOLD_TTL_SECONDS must be 1 to 3600, got ${value}`);
 			return seconds;
 		}
+	},
+	ORDERS_PAGE_SIZE: {
+		description:
+			'Orders per page of My tickets, 1 to 50 (ticketmesh C6), 20 by default. The e2e uses 2, so a second page needs three orders.',
+		schema: (value) => {
+			const size = Number(value || 20);
+			if (!Number.isInteger(size) || size < 1 || size > 50)
+				throw new Error(`ORDERS_PAGE_SIZE must be 1 to 50, got ${value}`);
+			return size;
+		}
 	}
 });

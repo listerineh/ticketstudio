@@ -9,8 +9,14 @@ export default defineConfig({
 		command: 'npm run build && npm run preview',
 		port: 4173,
 		env: real
-			? { GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://localhost:8080' }
-			: { GATEWAY_URL: 'http://gateway.mock', MOCK_GATEWAY: '1', MOCK_NOTIFIER_PORT: '4176' }
+			? { GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://localhost:8080', ORDERS_PAGE_SIZE: '2' }
+			: {
+					GATEWAY_URL: 'http://gateway.mock',
+					MOCK_GATEWAY: '1',
+					MOCK_NOTIFIER_PORT: '4176',
+					// My tickets pages by 2 here, so three orders make a second page (orders.e2e.ts).
+					ORDERS_PAGE_SIZE: '2'
+				}
 	},
 	testMatch: '**/*.e2e.{ts,js}'
 	// The lapse tests need holds that last seconds: their own server, playwright.lapse.config.ts.
