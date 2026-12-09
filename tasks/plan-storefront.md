@@ -266,9 +266,43 @@ Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone cha
 - [ ] S3 live on the mock and ticketmesh; hold on one screen → seat held on another, p95 recorded; budgets.
 - [ ] Review; then Checkpoint F2.
 
+### Slice (g): architecture in C4, and contract tests between TicketStudio and ticketmesh
+
+Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api/schemas.ts` are the HTTP contract, checked only by the real-stack e2e; ticketmesh's `contracts/` covers its own events (JSON Schema) and gRPC (`buf breaking`), not the HTTP and WebSocket API TicketStudio calls. And neither repo has C4 diagrams: ticketmesh's `docs/architecture.md` has flowcharts, TicketStudio only the README's.
+
+**Proposed defaults (to approve):**
+
+1. **C4 in Mermaid** (`C4Context`, `C4Container`, `C4Component`, `C4Dynamic`) inside the markdown, so GitHub renders them and no tool is added. Mermaid's C4 is marked experimental; if a view renders badly, that view becomes a flowchart in C4's notation (person, system, container, labelled arrows with protocol).
+2. **Each repo draws its own side and links to the other.** ticketmesh: L1 system context (buyer, organizer, admin, TicketStudio, ticketmesh, the payment provider), L2 containers (gateway, sidecars, the services, Postgres, Mongo, NATS / Pub/Sub, Redis if any), L3 for orders (the saga) and the notifier, and one dynamic view: hold → order → payment → paid on the socket. TicketStudio: L2 (browser, SvelteKit BFF, edge cache, the mocked gateway) and L3 of the BFF (routes, gateway client, session, notifier URL), plus dynamic views for checkout and the live map (C3).
+3. **HTTP and WebSocket contracts as JSON Schema in ticketmesh's `contracts/http/`**, one file per response and message (C1–C7, C3's channel messages, the error body), each with an example, exported from TicketStudio's zod schemas with zod 4's own `z.toJSONSchema` (no new dependency) by `npm run contracts:export`. Consumer-driven: TicketStudio says what it reads; ticketmesh proves it sends it.
+4. **Both sides test against the same files:** TicketStudio checks the export matches the committed files (drift fails CI) and that every mock response validates; ticketmesh validates each service's responses in its integration tests (ajv in Node, `jsonschema` in Python, `santhosh-tekuri/jsonschema` in Go, all already in the repo) and the Go e2e through the gateway. Versions follow ticketmesh's event rules: a new optional field edits v1; anything else is v2, served beside v1 until TicketStudio moves.
+
+- [ ] **Task g1: C4 for ticketmesh (ticketmesh).**
+  - `docs/architecture.md`: L1, L2, L3 (orders, notifier) and the dynamic hold → paid view, replacing the overview flowchart; the GCP target as an L2 deployment note. README en/es link to it.
+  - Acceptance: every container in `docker-compose.yml` and every Cloud Run service in Terraform appears once; every arrow names its protocol (HTTP, gRPC, NATS subject, WebSocket); the diagrams render on GitHub.
+  - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
+- [ ] **Task g2: C4 for TicketStudio (TicketStudio).**
+  - `docs/architecture.md` (new): L2 and L3 of the BFF, dynamic views for checkout and the live map; links to ticketmesh's L1/L2 instead of copying them. README en/es "How it fits" links to it.
+  - Acceptance: each route group and server module named in `src/` appears; the edge-cache boundary (what is cached, what never is) is drawn; renders on GitHub.
+  - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
+- [ ] **Task g3: export the contracts and test the mock against them (TicketStudio).**
+  - `scripts/contracts-export.ts` writes one JSON Schema per contract with its example to a folder (ticketmesh's `contracts/http/` on the owner's machine); a unit test fails when the export differs from the committed copy in `contracts/http/` here; every mock handler's response and channel message validates against its schema.
+  - Acceptance: changing a field in a zod schema without exporting fails a test; a mock answer missing a field fails a test.
+  - Files: `scripts/contracts-export.ts`, `contracts/http/*`, `src/mocks/*.spec.ts`, `package.json` (script only). Size: M.
+- [ ] **Task g4: ticketmesh proves it sends them (ticketmesh).**
+  - `contracts/http/` with the files from g3 and a table in `contracts/README.md` (endpoint, schema, provider, consumer); catalog, inventory, orders and the notifier validate their responses in integration tests; the Go e2e validates every response it reads through the gateway; CI fails on an edit to a v1 file that is not backward-compatible.
+  - Acceptance: removing a field a schema requires from any provider's response fails that service's tests and the e2e.
+  - Files: `contracts/http/*`, `contracts/README.md`, each service's tests, `e2e/*`. Size: M (split per service if it grows).
+
+### Checkpoint (g)
+
+- [ ] C4 views in both repos, reviewed by the owner on GitHub.
+- [ ] The same contract files pass on both sides; a broken field fails on each.
+
 ### Checkpoint F2
 
 - [ ] S1–S7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded; axe 0; both languages.
+- [ ] HTTP and WebSocket contract tests pass on both sides; C4 views current in both repos (slice g).
 - [ ] ticketmesh B12 (with C5 and C7) passes its concurrency, contract and k6 checks; its README and verified-facts updated.
 
 ## Risks and mitigations
