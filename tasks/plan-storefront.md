@@ -286,7 +286,7 @@ Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api
   - `docs/architecture.md` (new): L2 and L3 of the BFF, dynamic views for checkout and the live map; links to ticketmesh's L1/L2 instead of copying them. README en/es "How it fits" links to it.
   - Acceptance: each route group and server module named in `src/` appears; the edge-cache boundary (what is cached, what never is) is drawn; renders on GitHub.
   - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
-- [ ] **Task g3: export the contracts and test the mock against them (TicketStudio).**
+- [x] **Task g3: export the contracts and test the mock against them (TicketStudio).** Done 2026-12-09: 18 contracts (C1–C7, both sockets' messages, the error body and its three details) in `src/contracts/http.ts`; `npm run contracts:export` loads it through Vite and writes 18 schemas and 18 examples; validation uses zod's own `z.fromJSONSchema`, no new dependency. Mutation-checked: a zod constraint changed without exporting fails the drift test; the mock's ws-ticket without `expiresInMs` fails the mock test.
   - `scripts/contracts-export.ts` writes one JSON Schema per contract with its example to a folder (ticketmesh's `contracts/http/` on the owner's machine); a unit test fails when the export differs from the committed copy in `contracts/http/` here; every mock handler's response and channel message validates against its schema.
   - Acceptance: changing a field in a zod schema without exporting fails a test; a mock answer missing a field fails a test.
   - Files: `scripts/contracts-export.ts`, `contracts/http/*`, `src/mocks/*.spec.ts`, `package.json` (script only). Size: M.
