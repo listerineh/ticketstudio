@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2 (the box office), slices (a) to (g) are built and checked against ticketmesh, and both repos test the same HTTP contract. Next is the checkpoint that closes F2. A buyer can:
+> **Status:** phase F2 (the box office) is done: slices (a) to (g) are built and checked against ticketmesh, and both repos test the same HTTP contract. Checkpoint F2 closed it on 2026-12-09: every story passes against the mock and against ticketmesh, within its budgets (event page LCP 0.8 s), with axe at 0 in both languages. Next is F3, the studio. A buyer can:
 >
 > - browse events and open a section;
 > - pick seats and standing places across sections, while other buyers' holds show on the map as they happen;
@@ -72,16 +72,16 @@ The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves
 
 Each frontend phase lands with the ticketmesh phase it needs, and the whole system runs locally while both grow ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-| Phase | What it delivers                                                                                       | ticketmesh phase               | Status         |
-| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | -------------- |
-| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done        |
-| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | 🚧 in progress |
-| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🗓 planned      |
-| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned      |
-| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned      |
-| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned      |
-| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned      |
-| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned      |
+| Phase | What it delivers                                                                                       | ticketmesh phase               | Status    |
+| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | --------- |
+| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done   |
+| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | ✅ done   |
+| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🗓 planned |
+| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned |
+| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned |
+| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned |
+| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned |
+| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned |
 
 ## Documentation
 

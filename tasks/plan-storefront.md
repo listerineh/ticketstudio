@@ -303,10 +303,10 @@ Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api
 
 ### Checkpoint F2
 
-- [ ] S1–S7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded; axe 0; both languages.
-- [ ] HTTP and WebSocket contract tests pass on both sides; C4 views current in both repos (slice g).
-- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
-- [ ] ticketmesh B12 (with C5 and C7) passes its concurrency, contract and k6 checks; its README and verified-facts updated.
+- [x] S1–S7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded; axe 0; both languages. (2026-12-09: 94 passed on ticketmesh; LCP 0.8 s; axe 0 on every page, both languages and themes.)
+- [x] HTTP and WebSocket contract tests pass on both sides; C4 views current in both repos (slice g).
+- [x] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
+- [x] ticketmesh B12 (with C5 and C7) passes its concurrency, contract and k6 checks; its README and verified-facts updated.
 
 **Every checkpoint (owner, 2026-12-08):** besides its checks, improve the READMEs (en and es) and all the docs of both repos, not only the lines the slice touched; one `docs(...)` commit per repo.
 

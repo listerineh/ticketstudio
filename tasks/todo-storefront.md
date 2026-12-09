@@ -69,5 +69,5 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 
 - [x] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
 - [x] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
-- [ ] Checkpoint F2
+- [x] Checkpoint F2 (2026-12-09): S1–S7 pass on the mock and on ticketmesh; budgets, axe 0, both languages; B12 checks pass. See docs/verified-facts.md.
 - [ ] Later, F8 (with ticketmesh B19): give a ticket to another account (SPEC R10)
