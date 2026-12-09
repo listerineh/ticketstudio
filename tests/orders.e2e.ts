@@ -1,11 +1,12 @@
 import { type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { EVENT } from './sample-event.js';
 
 // e3, S7: My tickets. playwright.config.ts pages it by 2 (ORDERS_PAGE_SIZE), so three orders
 // make a second page. One buyer, one flow, tests in order.
 // Balcón, not Platea: CI runs this file beside storefront.e2e.ts on another worker, and the mock's
 // seats are shared, so two files taking "the first free seats" of one section race each other.
-const balcon = '/events/sample-band-live/balcon';
+const balcon = `${EVENT}/balcon`;
 const ORDER = /\/orders\/[0-9a-f-]{36}$/;
 const name = (id: string) => id.replace(/^balcon-/, 'Balcón ');
 const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });

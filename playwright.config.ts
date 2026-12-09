@@ -18,6 +18,8 @@ export default defineConfig({
 					ORDERS_PAGE_SIZE: '2'
 				}
 	},
+	// With E2E_GATEWAY=real, a fresh sample event per run (paid seats stay sold).
+	globalSetup: './tests/global-setup.ts',
 	testMatch: '**/*.e2e.{ts,js}'
 	// The lapse tests need holds that last seconds: their own server, playwright.lapse.config.ts.
 });

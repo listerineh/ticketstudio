@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { REAL, logIn, registerBuyer } from './accounts.js';
+import { EVENT } from './sample-event.js';
 
 // Storefront v1 (SPEC-storefront.md). Against the mock the sample events are known; against
 // ticketmesh only their shape is.
@@ -55,10 +56,10 @@ test.describe('S1: the home page lists what is on sale', () => {
 });
 
 test.describe('S2: the event page opens from a shared link', () => {
-	// The same sample event in both modes: the mock serves it, and `npm run seed:sample` puts it
-	// on ticketmesh before an E2E_GATEWAY=real run.
+	// The same sample event in both modes: the mock serves it, and against ticketmesh the global
+	// setup creates a copy per run (tests/sample-event.ts).
 	async function anEvent(_page: import('@playwright/test').Page) {
-		return '/events/sample-band-live';
+		return EVENT;
 	}
 
 	test('the show leads: date, name, venue, then tickets and the limit', async ({ page }) => {
@@ -127,7 +128,7 @@ test.describe('S2: the event page opens from a shared link', () => {
 	test.describe('without JavaScript', () => {
 		test.use({ javaScriptEnabled: false });
 		test('the page is complete in the server HTML', async ({ page }) => {
-			await page.goto('/events/sample-band-live');
+			await page.goto(EVENT);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		});
 	});
@@ -147,7 +148,7 @@ test.describe('a7: without the live channel, the seat map still stays current', 
 			.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-state')).join());
 
 	test('a seat that changes elsewhere repaints within 5 s, without a reload', async ({ page }) => {
-		await page.goto('/events/sample-band-live/platea');
+		await page.goto(`${EVENT}/platea`);
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		const before = await snapshot(page);
 		await page.waitForResponse((r) => r.url().includes('/availability?event='), { timeout: 7000 });
@@ -155,7 +156,7 @@ test.describe('a7: without the live channel, the seat map still stays current', 
 	});
 
 	test('a hidden tab stops asking, and asks again when it comes back', async ({ page }) => {
-		await page.goto('/events/sample-band-live/platea');
+		await page.goto(`${EVENT}/platea`);
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		let requests = 0;
 		page.on('request', (r) => {
@@ -175,7 +176,7 @@ test.describe('a7: without the live channel, the seat map still stays current', 
 });
 
 test.describe('b3: picking seats in a section', () => {
-	const platea = '/events/sample-band-live/platea';
+	const platea = `${EVENT}/platea`;
 	// Free seats at the front of the Platea in the mock (A-5 is a background sale).
 	const FRONT = ['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'];
 	const seat = (page: import('@playwright/test').Page, name: string) => {
@@ -194,13 +195,13 @@ test.describe('b3: picking seats in a section', () => {
 	test('a section opens from the plan, also without JavaScript', async ({ browser }) => {
 		const context = await browser.newContext({ javaScriptEnabled: false });
 		const page = await context.newPage();
-		await page.goto('/events/sample-band-live');
+		await page.goto(EVENT);
 		await page
 			.getByRole('list', { name: 'The room' })
 			.getByRole('link')
 			.filter({ hasText: 'Balcón' })
 			.click();
-		await expect(page).toHaveURL(/\/events\/sample-band-live\/balcon/);
+		await expect(page).toHaveURL(new RegExp(`${EVENT}/balcon`));
 		await expect(page.getByRole('grid', { name: 'Balcón: seat map' })).toBeVisible();
 		await context.close();
 	});
@@ -208,13 +209,13 @@ test.describe('b3: picking seats in a section', () => {
 	test('a link from before the picker had its own route still lands on it, with its pick', async ({
 		page
 	}) => {
-		await page.goto('/events/sample-band-live?section=platea&seats=platea-A-2');
-		await expect(page).toHaveURL(/\/events\/sample-band-live\/platea\?seats=platea-A-2/);
+		await page.goto(`${EVENT}?section=platea&seats=platea-A-2`);
+		await expect(page).toHaveURL(new RegExp(`${EVENT}/platea\\?seats=platea-A-2`));
 		await expect(seat(page, 'A-2')).toHaveAttribute('aria-selected', 'true');
 	});
 
 	test('a section the room does not have is the designed 404', async ({ page }) => {
-		const response = await page.goto('/events/sample-band-live/palco');
+		const response = await page.goto(`${EVENT}/palco`);
 		expect(response?.status()).toBe(404);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not on the bill');
 	});
@@ -255,7 +256,7 @@ test.describe('b3: picking seats in a section', () => {
 	test('a standing section counts its places with a stepper, within the event’s limit', async ({
 		page
 	}) => {
-		await page.goto('/events/sample-band-live/pista');
+		await page.goto(`${EVENT}/pista`);
 		const howMany = page.getByRole('spinbutton', { name: 'How many' });
 		await expect(howMany).toHaveAttribute('aria-valuenow', '0');
 		await expect(howMany).toHaveAccessibleDescription('Up to 6 tickets per order.');
@@ -273,7 +274,7 @@ test.describe('b4: holding the pick', () => {
 	// picks seats that are free right now, never the b3 seats, and the tests run one at a time.
 	test.describe.configure({ mode: 'serial' });
 	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
-	const platea = '/events/sample-band-live/platea';
+	const platea = `${EVENT}/platea`;
 	type Page = import('@playwright/test').Page;
 
 	/** The first `count` free Platea seats at the front, outside the b3 set. */
@@ -364,7 +365,7 @@ test.describe('b4: holding the pick', () => {
 			await page.reload();
 			await expect(bar(page)).toContainText(name(id));
 			// The event page (the plan) shows it too, from the server (C6).
-			await page.goto('/events/sample-band-live');
+			await page.goto(EVENT);
 			await expect(bar(page)).toContainText(name(id));
 		});
 
@@ -603,7 +604,7 @@ test.describe('b4: holding the pick', () => {
 			await expect(page).toHaveURL(ORDER);
 			// Once the decline settles, the hold is still the buyer's, with Pay.
 			await expect(async () => {
-				await page.goto('/events/sample-band-live');
+				await page.goto(EVENT);
 				await expect(bar(page)).toContainText(name(id), { timeout: 500 });
 				await expect(bar(page).getByRole('link', { name: 'Pay' })).toBeVisible({ timeout: 500 });
 			}).toPass({ timeout: 10_000 });
@@ -666,7 +667,7 @@ test.describe('b4: holding the pick', () => {
 
 		test('a released hold is not there any more, and Pay is gone', async ({ page }) => {
 			const { checkout } = await toCheckout(page);
-			await page.goto('/events/sample-band-live');
+			await page.goto(EVENT);
 			await bar(page).getByRole('button', { name: 'Release' }).click();
 			await expect(bar(page)).toHaveCount(0);
 			await page.goto(checkout);
@@ -856,7 +857,7 @@ test.describe('d5: standing places and one pick across sections', () => {
 	// Holds last 10 minutes and the stack keeps them, so each test picks what is free now.
 	test.describe.configure({ mode: 'serial' });
 	type Page = import('@playwright/test').Page;
-	const event = '/events/sample-band-live';
+	const event = EVENT;
 	const pista = `${event}/pista`;
 	const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
 	const howMany = (page: Page) => page.getByRole('spinbutton', { name: 'How many' });
@@ -960,7 +961,7 @@ test.describe('d5: standing places and one pick across sections', () => {
 
 test.describe('f4: the map follows the room', () => {
 	type Page = import('@playwright/test').Page;
-	const platea = '/events/sample-band-live/platea';
+	const platea = `${EVENT}/platea`;
 	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
 	const state = (page: Page, seat: string) =>
 		page.locator(`[data-seat="${seat}"]`).getAttribute('data-state');

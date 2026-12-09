@@ -1,13 +1,13 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { EVENT as event } from './sample-event.js';
 
 // Checkpoint F2: axe at 0 on every box-office page, in both languages and both themes. The
 // component specs run axe without layout; here the pages are real, fonts and all, so colour
 // contrast is checked too. Places in Pista, not Platea seats: the mock keeps what is held for
 // the whole run, and Platea's seats are counted out by storefront.e2e.ts.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
-const event = '/events/sample-band-live';
 
 async function expectNoAxeViolations(page: Page, label: string) {
 	await page.addScriptTag({ path: axePath });
