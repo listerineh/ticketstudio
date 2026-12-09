@@ -57,7 +57,7 @@ git config core.hooksPath .githooks   # rejects non-conventional commit messages
 npm run dev                           # http://localhost:5173
 ```
 
-The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Without it, `MOCK_GATEWAY=1 npm run dev` serves the same API from in-process mocks (MSW), including a mock notifier WebSocket on port 4175; `npm run seed:sample` creates the sample events on a real gateway.
+The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Without it, `MOCK_GATEWAY=1 npm run dev` serves the same API from in-process mocks (MSW), including a mock notifier WebSocket on port 4175; `npm run seed:sample` creates the sample events on a real gateway. `E2E_GATEWAY=real npx playwright test` runs the e2e against ticketmesh; it needs no seeding and no fresh volumes, because each run creates and publishes its own copy of the sample event (`tests/global-setup.ts`).
 
 | Command                      | What it does                                                                     |
 | ---------------------------- | -------------------------------------------------------------------------------- |

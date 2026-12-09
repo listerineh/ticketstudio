@@ -1,7 +1,8 @@
 /**
  * The sample events, as plain data with no imports: the mock parses them with the gateway
- * schemas (venues.ts), and `npm run seed:sample` creates the same events on a real ticketmesh,
- * so the e2e suite checks the same shows in both modes. Synthetic and labelled.
+ * schemas (venues.ts), `npm run seed:sample` creates the same events on a real ticketmesh, and
+ * the e2e global setup creates a copy of the mixed one per real run, so the suite checks the
+ * same shows in both modes. Synthetic and labelled.
  */
 export const MIXED_EVENT_ID = 'e0000000-0000-4000-8000-000000000002';
 export const LARGE_EVENT_ID = 'e0000000-0000-4000-8000-000000000003';
