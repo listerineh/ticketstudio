@@ -58,6 +58,9 @@ export const background: Background = {
 	}
 };
 
+/** The seat each section's simulated buyer showed held on the last read: never the same twice. */
+const movedLast = new Map<string, string>();
+
 export function availabilityFor(event: CatalogEvent): Availability {
 	const version = (versions.get(event.id) ?? 0) + 1;
 	versions.set(event.id, version);
@@ -74,6 +77,7 @@ export function availabilityFor(event: CatalogEvent): Availability {
 			zones[block.id] = { available: Math.max(0, block.capacity - taken) };
 			continue;
 		}
+		const free: string[] = [];
 		for (const seat of seatsOf(block)) {
 			seats[seat.id] =
 				sold.has(seat.id) || paid.has(seat.id)
@@ -81,14 +85,24 @@ export function availabilityFor(event: CatalogEvent): Availability {
 					: held.has(seat.id) || holds.has(seat.id)
 						? 'held'
 						: 'available';
+			if (seats[seat.id] === 'available') free.push(seat.id);
+		}
+		// One more seat of each section looks held on every read, as if another buyer acted (the
+		// map's polling has something to show). It is display only: a hold on it still succeeds.
+		// The simulated buyer only takes seats in the back half of a section, so tests that pick
+		// the first free seats never race it; a picked seat it takes would leave the pick, as on
+		// the real stack. Per section, not across the room: a section's map then changes on every
+		// read, however the run has filled the room (a7 failed in CI when the room-wide pick
+		// landed in Balcón twice while it watched the Platea).
+		const back = free.slice(Math.floor(free.length / 2));
+		const key = `${event.id}/${block.id}`;
+		const last = movedLast.get(key);
+		const choices = back.length > 1 ? back.filter((id) => id !== last) : back;
+		const moved = choices[(version * 13) % (choices.length || 1)];
+		if (moved) {
+			seats[moved] = 'held';
+			movedLast.set(key, moved);
 		}
 	}
-	// One more seat looks held on every read, as if another buyer acted (the map's polling has
-	// something to show). It is display only: a hold on it still succeeds. The simulated buyer
-	// only takes seats in the back half of the room, so tests that pick the first free seats
-	// never race it; a picked seat it takes would leave the pick, as on the real stack.
-	const free = Object.keys(seats).filter((id) => seats[id] === 'available');
-	const back = free.slice(Math.floor(free.length / 2));
-	if (back.length) seats[back[(version * 13) % back.length]] = 'held';
 	return Availability.parse({ eventId: event.id, version, seats, zones });
 }
