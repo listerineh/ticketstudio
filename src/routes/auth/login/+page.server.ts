@@ -29,12 +29,7 @@ export const actions: Actions = {
 			const { status, error } = authFailure(result.error, 'credentials');
 			return fail(status, { email, error });
 		}
-		startSession(
-			cookies,
-			result.value.access_token,
-			result.value.expires_in,
-			Math.floor(Date.now() / 1000)
-		);
+		startSession(cookies, result.value, Math.floor(Date.now() / 1000));
 		redirect(303, destination(next));
 	}
 };

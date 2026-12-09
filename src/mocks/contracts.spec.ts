@@ -6,6 +6,7 @@ import { subscribeAvailability, resetAvailabilityFeed } from './availability-fee
 import { EVENT_ID, sample } from './fixtures.js';
 import { GATEWAY } from './handlers.js';
 import { resetHolds } from './holds.js';
+import { admin, resetAccounts } from './accounts.js';
 import { mockGateway } from './node.js';
 import { resetNotifier, subscribe } from './notifier.js';
 import { resetOrders, settleOrders } from './orders.js';
@@ -30,6 +31,7 @@ afterEach(() => {
 	resetNotifier();
 	resetAvailability();
 	resetAvailabilityFeed();
+	resetAccounts();
 });
 afterAll(() => mockGateway.close());
 
@@ -59,10 +61,24 @@ describe('the mock keeps the contract', () => {
 		});
 		expect(registered.status).toBe(201);
 		expectContract('auth.registered', registered.body);
-		expectContract(
-			'auth.token',
-			(await call('POST', '/v1/auth/token', { body: sample.credentials })).body
-		);
+		const token = (await call('POST', '/v1/auth/token', { body: sample.credentials })).body;
+		expectContract('auth.token', token);
+		const refreshed = await call('POST', '/v1/auth/refresh', {
+			body: { refresh_token: (token as { refresh_token: string }).refresh_token }
+		});
+		expectContract('auth.token', refreshed.body);
+		const adminToken = (await call('POST', '/v1/auth/token', { body: admin })).body as {
+			access_token: string;
+		};
+		const business = await call('POST', '/v1/admin/businesses', {
+			buyer: adminToken.access_token,
+			body: {
+				name: 'Sample biz',
+				member: { email: 'biz@sample.test', password: 'sample-password-1' }
+			}
+		});
+		expect(business.status).toBe(201);
+		expectContract('admin.business', business.body);
 		expectContract('catalog.event-page', (await call('GET', '/v1/events')).body);
 		expectContract('catalog.event', (await call('GET', `/v1/events/${MIXED_EVENT_ID}`)).body);
 		expectContract('catalog.event', (await call('GET', '/v1/events/slug/sample-band-live')).body);

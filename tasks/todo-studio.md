@@ -4,7 +4,7 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 
 ## Slice (a): business accounts and sessions (T1)
 
-- [ ] a1. Contract for C8 and C9, the mock and the BFF's refresh (TicketStudio)
+- [x] a1. Contract for C8 and C9, the mock and the BFF's refresh (TicketStudio)
 - [ ] a2. ADR 0010, roles and businesses in identity, the admin endpoint (ticketmesh)
 - [ ] a3. Refresh tokens: rotation, reuse detection, grace window (ticketmesh)
 - [ ] a4. Policies and ownership by business; the seed's organizer joins the sample business (ticketmesh)

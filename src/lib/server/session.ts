@@ -1,24 +1,35 @@
 /**
  * The BFF session: the ticketmesh access token lives in an httpOnly cookie the browser can
- * never read, and expires with the token. The claims are decoded here for the UI only (who is
+ * never read, and expires with the token. From ticketmesh B11 (C9) a refresh token lives beside
+ * it, in its own httpOnly cookie, and `refresh.ts` trades it for a new pair before the access
+ * token runs out, so a session lasts as long as the refresh token does. The claims are decoded here for the UI only (who is
  * signed in, which areas to show); the sidecars still verify every request's signature.
  */
 import { type Cookies, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { Role } from '#lib/api/schemas.js';
+import { type AccessToken, Role } from '#lib/api/schemas.js';
 
 export const SESSION_COOKIE = 'ts_session';
+export const REFRESH_COOKIE = 'ts_refresh';
+
+/** The access token is renewed when it has less than this left, in seconds. */
+export const REFRESH_LEEWAY_SECONDS = 60;
+
+const COOKIE = { path: '/', httpOnly: true, secure: true, sameSite: 'lax' } as const;
 
 const Claims = z.object({
 	sub: z.string().min(1),
 	exp: z.number().int(),
-	roles: z.array(z.string()).default([])
+	roles: z.array(z.string()).default([]),
+	business_id: z.string().min(1).optional()
 });
 
 export interface Session {
 	token: string;
 	userId: string;
 	roles: Role[];
+	/** A business member's business (C8); absent for everyone else. */
+	businessId?: string;
 	/** Epoch seconds. */
 	expiresAt: number;
 }
@@ -37,31 +48,38 @@ export function decodeSession(token: string | undefined, nowSeconds: number): Se
 	const claims = Claims.safeParse(payload);
 	if (!claims.success || claims.data.exp <= nowSeconds) return null;
 	const roles = claims.data.roles.filter((r): r is Role => Role.safeParse(r).success);
-	return { token, userId: claims.data.sub, roles, expiresAt: claims.data.exp };
+	const session: Session = { token, userId: claims.data.sub, roles, expiresAt: claims.data.exp };
+	if (claims.data.business_id) session.businessId = claims.data.business_id;
+	return session;
 }
 
-/** Stores the token. The cookie dies when the token does, whichever comes first. */
-export function startSession(
-	cookies: Cookies,
-	token: string,
-	expiresIn: number,
-	nowSeconds: number
-) {
-	const session = decodeSession(token, nowSeconds);
-	const maxAge = Math.max(0, Math.min(expiresIn, (session?.expiresAt ?? nowSeconds) - nowSeconds));
-	cookies.set(SESSION_COOKIE, token, {
-		path: '/',
-		httpOnly: true,
-		secure: true,
-		sameSite: 'lax',
-		maxAge
-	});
+/**
+ * Stores what `POST /v1/auth/token` or `/refresh` answered. The access cookie dies when the
+ * token does, whichever comes first; the refresh cookie lives as long as its token.
+ */
+export function startSession(cookies: Cookies, tokens: AccessToken, nowSeconds: number) {
+	const session = decodeSession(tokens.access_token, nowSeconds);
+	const maxAge = Math.max(
+		0,
+		Math.min(tokens.expires_in, (session?.expiresAt ?? nowSeconds) - nowSeconds)
+	);
+	cookies.set(SESSION_COOKIE, tokens.access_token, { ...COOKIE, maxAge });
+	if (tokens.refresh_token && tokens.refresh_expires_in)
+		cookies.set(REFRESH_COOKIE, tokens.refresh_token, {
+			...COOKIE,
+			maxAge: tokens.refresh_expires_in
+		});
 	return session;
 }
 
 export function endSession(cookies: Cookies) {
-	cookies.delete(SESSION_COOKIE, { path: '/', httpOnly: true, secure: true, sameSite: 'lax' });
+	cookies.delete(SESSION_COOKIE, COOKIE);
+	cookies.delete(REFRESH_COOKIE, COOKIE);
 }
+
+/** True when there is a refresh token and the access token is gone or about to go. */
+export const needsRefresh = (session: Session | null, hasRefresh: boolean, nowSeconds: number) =>
+	hasRefresh && (!session || session.expiresAt - nowSeconds < REFRESH_LEEWAY_SECONDS);
 
 /**
  * The way back in: the login page, then this page. `loginPath` is the localized login path;

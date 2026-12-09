@@ -4,6 +4,7 @@ import { GATEWAY, errorResponse } from '../../mocks/handlers.js';
 import { EVENT_ID, sample } from '../../mocks/fixtures.js';
 import { mockGateway } from '../../mocks/node.js';
 import { resetHolds } from '../../mocks/holds.js';
+import { admin as mockAdmin, resetAccounts } from '../../mocks/accounts.js';
 import { redeemTicket, resetNotifier, subscribe } from '../../mocks/notifier.js';
 import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
@@ -16,6 +17,7 @@ afterEach(() => {
 	resetHolds();
 	resetOrders();
 	resetNotifier();
+	resetAccounts();
 });
 afterAll(() => mockGateway.close());
 
@@ -26,6 +28,54 @@ describe('gateway client: happy paths against the mock', () => {
 	it('exchanges credentials for a token', async () => {
 		const result = await gateway().token(sample.credentials);
 		expect(result.ok && result.value).toMatchObject({ token_type: 'Bearer', expires_in: 900 });
+	});
+
+	it('rotates the refresh token: the next pair once, then the spent one is refused', async () => {
+		const gw = gateway();
+		const first = await gw.token(sample.credentials);
+		const spent = first.ok ? first.value.refresh_token! : '';
+		const next = await gw.refresh(spent);
+		expect(next.ok && next.value.refresh_token).not.toBe(spent);
+		resetAccounts({ graceMs: 0 });
+		const again = await gw.token(sample.credentials);
+		const token = again.ok ? again.value.refresh_token! : '';
+		expect((await gw.refresh(token)).ok).toBe(true);
+		await new Promise((r) => setTimeout(r, 5));
+		const reused = await gw.refresh(token);
+		expect(!reused.ok && reused.error).toMatchObject({
+			kind: 'unauthorized',
+			code: 'invalid_refresh'
+		});
+	});
+
+	it('lets an admin create a business whose member logs in as business', async () => {
+		const gw = gateway();
+		const admin = await gw.token(mockAdmin);
+		const member = { email: 'owner@biz.test', password: 'sample-password-1' };
+		const created = await gw.createBusiness(admin.ok ? admin.value.access_token : '', {
+			name: 'Biz',
+			member
+		});
+		expect(created.ok && created.value.member.email).toBe(member.email);
+		const login = await gw.token(member);
+		const claims = JSON.parse(
+			Buffer.from((login.ok ? login.value.access_token : '').split('.')[1], 'base64url').toString()
+		);
+		expect(claims).toMatchObject({
+			roles: ['business'],
+			business_id: created.ok && created.value.id
+		});
+		const buyer = await gw.token(sample.credentials);
+		const refused = await gw.createBusiness(buyer.ok ? buyer.value.access_token : '', {
+			name: 'Other',
+			member: { email: 'x@biz.test', password: 'sample-password-1' }
+		});
+		expect(!refused.ok && refused.error.kind).toBe('forbidden');
+		const taken = await gw.createBusiness(admin.ok ? admin.value.access_token : '', {
+			name: 'Again',
+			member
+		});
+		expect(!taken.ok && taken.error.kind).toBe('conflict');
 	});
 
 	it('lists, reads and checks seats of events', async () => {

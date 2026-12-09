@@ -21,7 +21,7 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
 
 ### Slice (a): business accounts and sessions (T1)
 
-- [ ] **Task a1: contract for C8 and C9, the mock and the BFF's refresh (TicketStudio).**
+- [x] **Task a1: contract for C8 and C9, the mock and the BFF's refresh (TicketStudio).**
   - Schemas: the token response with `refreshToken` and `refreshExpiresIn`; `POST /v1/auth/refresh`; `POST /v1/admin/businesses` (name, first member's email and password) → business and member ids; the `business` role and `businessId` claim.
   - Mock: business accounts, refresh with rotation and reuse detection, short access TTL configurable for tests.
   - `session.ts`: keeps both cookies; refreshes when under 60 s are left; a refused refresh ends the session as today (login with `next`).

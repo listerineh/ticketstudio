@@ -40,12 +40,45 @@ export type Role = z.infer<typeof Role>;
 export const Registered = z.object({ id, email: z.string(), roles: z.array(z.string()) });
 export type Registered = z.infer<typeof Registered>;
 
-export const AccessToken = z.object({
-	access_token: z.string().min(1),
-	token_type: z.literal('Bearer'),
-	expires_in: z.number().int().positive()
-});
+/**
+ * `POST /v1/auth/token` and (C9) `POST /v1/auth/refresh`. The refresh token comes with ticketmesh
+ * B11 (task a3); before it the answer has none, and the session ends with the access token.
+ * Each refresh rotates it: the answer carries the next one, and the one sent is spent.
+ */
+export const AccessToken = z
+	.object({
+		access_token: z.string().min(1),
+		token_type: z.literal('Bearer'),
+		expires_in: z.number().int().positive(),
+		refresh_token: z.string().min(1).optional(),
+		refresh_expires_in: z.number().int().positive().optional()
+	})
+	.refine((t) => (t.refresh_token === undefined) === (t.refresh_expires_in === undefined), {
+		message: 'refresh_token and refresh_expires_in come together'
+	});
 export type AccessToken = z.infer<typeof AccessToken>;
+
+/** C9: `POST /v1/auth/refresh`. 401 `invalid_refresh` when spent, revoked or expired. */
+export const RefreshInput = z.object({ refresh_token: z.string().min(1) });
+export type RefreshInput = z.infer<typeof RefreshInput>;
+
+/**
+ * C8: `POST /v1/admin/businesses` (role `admin`) creates a business and its first member, who
+ * logs in with role `business` and a `business_id` claim. 409 `email_taken` when the member's
+ * email has an account.
+ */
+export const BusinessInput = z.object({
+	name: z.string().trim().min(1).max(120),
+	member: Credentials
+});
+export type BusinessInput = z.infer<typeof BusinessInput>;
+
+export const Business = z.object({
+	id,
+	name: z.string().min(1),
+	member: z.object({ id, email: z.string() })
+});
+export type Business = z.infer<typeof Business>;
 
 // ── catalog: /v1/events ───────────────────────────────────────────────────────────────────
 

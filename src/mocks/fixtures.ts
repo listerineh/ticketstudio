@@ -5,6 +5,7 @@
  */
 import {
 	AccessToken,
+	Business,
 	CatalogEvent,
 	Hold,
 	Notification,
@@ -20,13 +21,22 @@ export const HOLD_ID = 'f0000000-0000-4000-8000-000000000001';
 export const ORDER_ID = 'a0000000-0000-4000-8000-000000000001';
 
 /** An unsigned JWT with the claims identity puts in a real one. The BFF never verifies it. */
-export function mockJwt(sub: string, roles: string[], ttlSeconds = 900, now = Date.now()) {
+export function mockJwt(
+	sub: string,
+	roles: string[],
+	ttlSeconds = 900,
+	now = Date.now(),
+	extra: { business_id?: string } = {}
+) {
 	const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 	const iat = Math.floor(now / 1000);
-	return `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub, roles, iat, exp: iat + ttlSeconds, iss: 'mock' })}.mock`;
+	const claims = { sub, roles, iat, exp: iat + ttlSeconds, iss: 'mock', ...extra };
+	return `${part({ alg: 'none', typ: 'JWT' })}.${part(claims)}.mock`;
 }
 
 export const ORGANIZER_ID = 'b0000000-0000-4000-8000-000000000002';
+export const ADMIN_ID = 'b0000000-0000-4000-8000-000000000003';
+export const BUSINESS_ID = 'c0000000-0000-4000-8000-000000000001';
 
 export const sample = {
 	credentials: { email: 'buyer@sample.test', password: 'sample-password-1' },
@@ -37,7 +47,15 @@ export const sample = {
 	token: AccessToken.parse({
 		access_token: 'sample.jwt.token',
 		token_type: 'Bearer',
-		expires_in: 900
+		expires_in: 900,
+		refresh_token: 'sample-refresh-token',
+		refresh_expires_in: 2_592_000
+	}),
+
+	business: Business.parse({
+		id: BUSINESS_ID,
+		name: 'Sample productions (sample data)',
+		member: { id: ORGANIZER_ID, email: 'organizer@sample.test' }
 	}),
 
 	event: CatalogEvent.parse({

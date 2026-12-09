@@ -1,0 +1,124 @@
+/**
+ * The mock's identity (ticketmesh auth, B11): accounts, businesses and refresh tokens.
+ * - Access tokens are unsigned JWTs (`mockJwt`) that last `accessTtlSeconds` (900, as auth).
+ * - A refresh token is spent on use and answered with the next one, in the same family. Spent
+ *   again within `graceMs` (two tabs, two requests at once), it answers again; later, the
+ *   family is revoked and every token in it refused, as a stolen token would be.
+ * - An admin creates a business and its first member, who logs in with `business` and a
+ *   `business_id` claim (C8).
+ */
+import { ADMIN_ID, BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
+
+export interface MockUser {
+	id: string;
+	password: string;
+	roles: string[];
+	businessId?: string;
+}
+
+interface RefreshToken {
+	userEmail: string;
+	family: string;
+	expiresAt: number;
+	/** When it was spent, and the pair it was answered with. */
+	spentAt?: number;
+	answer?: TokenPair;
+}
+
+export interface TokenPair {
+	access_token: string;
+	token_type: 'Bearer';
+	expires_in: number;
+	refresh_token: string;
+	refresh_expires_in: number;
+}
+
+export const REFRESH_TTL_SECONDS = 30 * 24 * 3600;
+
+const users = new Map<string, MockUser>();
+const refreshTokens = new Map<string, RefreshToken>();
+const revokedFamilies = new Set<string>();
+const businesses = new Map<string, { id: string; name: string }>();
+let accessTtlSeconds = 900;
+let graceMs = 5000;
+
+export const admin = { email: 'admin@sample.test', password: 'sample-password-1' };
+
+/** Seeded accounts: a buyer, the organizer (until B11 retires the role) and an admin. */
+export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
+	users.clear();
+	refreshTokens.clear();
+	revokedFamilies.clear();
+	businesses.clear();
+	accessTtlSeconds = options.accessTtlSeconds ?? 900;
+	graceMs = options.graceMs ?? 5000;
+	users.set(sample.credentials.email, {
+		id: BUYER_ID,
+		password: sample.credentials.password,
+		roles: ['buyer']
+	});
+	users.set(sample.organizer.email, {
+		id: ORGANIZER_ID,
+		password: sample.organizer.password,
+		roles: ['organizer']
+	});
+	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
+}
+resetAccounts();
+
+export const findUser = (email: string) => users.get(email);
+
+export function addUser(email: string, user: MockUser): boolean {
+	if (users.has(email)) return false;
+	users.set(email, user);
+	return true;
+}
+
+/** A fresh pair for a user; `family` continues a rotation. */
+export function issueTokens(email: string, family: string = crypto.randomUUID(), now = Date.now()) {
+	const user = users.get(email);
+	if (!user) throw new Error(`no mock user ${email}`);
+	const refresh = crypto.randomUUID();
+	refreshTokens.set(refresh, {
+		userEmail: email,
+		family,
+		expiresAt: now + REFRESH_TTL_SECONDS * 1000
+	});
+	const extra = user.businessId ? { business_id: user.businessId } : {};
+	return {
+		access_token: mockJwt(user.id, user.roles, accessTtlSeconds, now, extra),
+		token_type: 'Bearer',
+		expires_in: accessTtlSeconds,
+		refresh_token: refresh,
+		refresh_expires_in: REFRESH_TTL_SECONDS
+	} satisfies TokenPair;
+}
+
+/** Spends a refresh token: the next pair, or null (unknown, expired, revoked, reused late). */
+export function refresh(token: string, now = Date.now()): TokenPair | null {
+	const entry = refreshTokens.get(token);
+	if (!entry || revokedFamilies.has(entry.family) || entry.expiresAt <= now) return null;
+	if (entry.spentAt !== undefined) {
+		if (now - entry.spentAt <= graceMs && entry.answer) return entry.answer;
+		revokedFamilies.add(entry.family);
+		return null;
+	}
+	entry.spentAt = now;
+	entry.answer = issueTokens(entry.userEmail, entry.family, now);
+	return entry.answer;
+}
+
+/** C8. Null when the member's email has an account. */
+export function createBusiness(name: string, member: { email: string; password: string }) {
+	if (users.has(member.email)) return null;
+	const business = { id: crypto.randomUUID(), name };
+	const memberId = crypto.randomUUID();
+	businesses.set(business.id, business);
+	users.set(member.email, {
+		id: memberId,
+		password: member.password,
+		roles: ['business'],
+		businessId: business.id
+	});
+	return { ...business, member: { id: memberId, email: member.email } };
+}

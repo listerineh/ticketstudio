@@ -10,6 +10,8 @@ import type { z } from 'zod';
 import {
 	AccessToken,
 	ActiveHolds,
+	Business,
+	type BusinessInput,
 	Availability,
 	CatalogEvent,
 	type Credentials,
@@ -173,6 +175,18 @@ export function createGateway(options: GatewayOptions) {
 			call({ method: 'POST', path: '/v1/auth/register', schema: Registered, body }),
 		token: (body: Credentials) =>
 			call({ method: 'POST', path: '/v1/auth/token', schema: AccessToken, body }),
+		/** C9: spends `refreshToken` and returns the next pair. */
+		refresh: (refreshToken: string) =>
+			call({
+				method: 'POST',
+				path: '/v1/auth/refresh',
+				schema: AccessToken,
+				body: { refresh_token: refreshToken }
+			}),
+
+		// admin (C8)
+		createBusiness: (token: string, body: BusinessInput) =>
+			call({ method: 'POST', path: '/v1/admin/businesses', schema: Business, token, body }),
 
 		// catalog
 		listEvents: (q: { status?: EventStatus; limit?: number; cursor?: string } = {}) => {

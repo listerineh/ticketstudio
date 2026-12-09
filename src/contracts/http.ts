@@ -15,6 +15,7 @@ import { z } from 'zod';
 import {
 	AccessToken,
 	ActiveHolds,
+	Business,
 	Availability,
 	CatalogEvent,
 	ErrorEnvelope,
@@ -62,11 +63,21 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'auth.token',
-		contract: 'platform',
-		sentBy: ['POST /v1/auth/token → 200'],
-		description: 'An access token for a user, RS256-signed by auth.',
+		contract: 'platform, C9',
+		sentBy: ['POST /v1/auth/token → 200', 'POST /v1/auth/refresh → 200'],
+		description:
+			'An access token for a user, RS256-signed by auth, and (from ticketmesh B11) a refresh token that rotates on every use.',
 		schema: AccessToken,
 		example: sample.token
+	},
+	{
+		name: 'admin.business',
+		contract: 'C8',
+		sentBy: ['POST /v1/admin/businesses → 201'],
+		description:
+			'A business an admin created, with its first member: that account logs in with role business and a business_id claim.',
+		schema: Business,
+		example: sample.business
 	},
 	{
 		name: 'catalog.event',

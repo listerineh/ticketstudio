@@ -78,7 +78,7 @@ flowchart LR
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
-        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookie, claims for the UI</sub>"]
+        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookies, claims for the UI,<br/>refresh before the token runs out</sub>"]
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]

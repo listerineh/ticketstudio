@@ -31,6 +31,16 @@ export const variables = defineEnvVars({
 			return seconds;
 		}
 	},
+	MOCK_ACCESS_TTL_SECONDS: {
+		description:
+			'How long a mock access token lasts (with MOCK_GATEWAY), 900 like ticketmesh. The session e2e uses a few seconds to see it refreshed.',
+		schema: (value) => {
+			const seconds = Number(value || 900);
+			if (!Number.isInteger(seconds) || seconds < 1 || seconds > 3600)
+				throw new Error(`MOCK_ACCESS_TTL_SECONDS must be 1 to 3600, got ${value}`);
+			return seconds;
+		}
+	},
 	ORDERS_PAGE_SIZE: {
 		description:
 			'Orders per page of My tickets, 1 to 50 (ticketmesh C6), 20 by default. The e2e uses 2, so a second page needs three orders.',

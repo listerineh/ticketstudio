@@ -4,7 +4,8 @@
  * only that a token is present, the way the sidecars reject a missing one.
  */
 import { http, HttpResponse } from 'msw';
-import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
+import { sample } from './fixtures.js';
+import { addUser, createBusiness, findUser, issueTokens, refresh } from './accounts.js';
 import { ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
 import { publishAvailability } from './availability-feed.js';
 import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
@@ -35,33 +36,20 @@ export function errorResponse(
 	return HttpResponse.json({ error }, { status, headers: init.headers });
 }
 
-interface MockUser {
-	id: string;
-	password: string;
-	roles: string[];
-}
-
-/** Seeded accounts; registrations add buyers. Reset between tests with `resetMockUsers`. */
-const users = new Map<string, MockUser>();
-export function resetMockUsers() {
-	users.clear();
-	users.set(sample.credentials.email, {
-		id: BUYER_ID,
-		password: sample.credentials.password,
-		roles: ['buyer']
-	});
-	users.set(sample.organizer.email, {
-		id: ORGANIZER_ID,
-		password: sample.organizer.password,
-		roles: ['organizer']
-	});
-}
-resetMockUsers();
-
 /**
  * The buyer a request acts for, as the sidecar would set X-User-Id: the token's subject. A
  * token that is not a JWT (unit tests pass plain strings) stands for itself.
  */
+/** The token's claims, or null when there is none or it is not a JWT. */
+function claimsOf(request: Request): { sub?: string; roles?: string[] } | null {
+	const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
+	try {
+		return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
+	} catch {
+		return null;
+	}
+}
+
 function buyerOf(request: Request): string {
 	const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
 	try {
@@ -79,20 +67,35 @@ const signedIn = (request: Request) =>
 export const handlers = [
 	http.post(`${GATEWAY}/v1/auth/register`, async ({ request }) => {
 		const { email, password } = (await request.json()) as { email: string; password: string };
-		if (users.has(email)) return errorResponse(409, 'email_taken', 'email already registered');
 		const id = crypto.randomUUID();
-		users.set(email, { id, password, roles: ['buyer'] });
+		if (!addUser(email, { id, password, roles: ['buyer'] }))
+			return errorResponse(409, 'email_taken', 'email already registered');
 		return HttpResponse.json({ id, email, roles: ['buyer'] }, { status: 201 });
 	}),
 	http.post(`${GATEWAY}/v1/auth/token`, async ({ request }) => {
 		const { email, password } = (await request.json()) as { email: string; password: string };
-		const user = users.get(email);
+		const user = findUser(email);
 		if (!user || user.password !== password)
 			return errorResponse(401, 'invalid_credentials', 'email or password is incorrect');
-		return HttpResponse.json(
-			{ access_token: mockJwt(user.id, user.roles), token_type: 'Bearer', expires_in: 900 },
-			{ headers: { 'cache-control': 'no-store' } }
-		);
+		return HttpResponse.json(issueTokens(email), { headers: { 'cache-control': 'no-store' } });
+	}),
+	http.post(`${GATEWAY}/v1/auth/refresh`, async ({ request }) => {
+		const { refresh_token } = (await request.json()) as { refresh_token?: string };
+		const next = refresh_token ? refresh(refresh_token) : null;
+		if (!next) return errorResponse(401, 'invalid_refresh', 'refresh token is not valid');
+		return HttpResponse.json(next, { headers: { 'cache-control': 'no-store' } });
+	}),
+	http.post(`${GATEWAY}/v1/admin/businesses`, async ({ request }) => {
+		const roles = claimsOf(request)?.roles ?? [];
+		if (!roles.length) return errorResponse(401, 'unauthorized', 'missing bearer token');
+		if (!roles.includes('admin')) return errorResponse(403, 'insufficient_role', 'admin only');
+		const body = (await request.json()) as {
+			name: string;
+			member: { email: string; password: string };
+		};
+		const business = createBusiness(body.name.trim(), body.member);
+		if (!business) return errorResponse(409, 'email_taken', 'email already registered');
+		return HttpResponse.json(business, { status: 201 });
 	}),
 
 	http.get(`${GATEWAY}/v1/events`, ({ request }) => {

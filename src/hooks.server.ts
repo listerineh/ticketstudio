@@ -1,11 +1,18 @@
 import { redirect } from '@sveltejs/kit';
 import { type Handle, type ServerInit, sequence } from '@sveltejs/kit/hooks';
-import { MOCK_GATEWAY, MOCK_HOLD_TTL_SECONDS, MOCK_NOTIFIER_PORT } from '$app/env/private';
+import {
+	MOCK_ACCESS_TTL_SECONDS,
+	MOCK_GATEWAY,
+	MOCK_HOLD_TTL_SECONDS,
+	MOCK_NOTIFIER_PORT
+} from '$app/env/private';
 import { deLocalizeHref, getTextDirection, localizeHref } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { THEME_COOKIE, parseTheme, themeAttribute } from '#lib/design/theme.js';
 import { access } from '#lib/server/guards.js';
-import { SESSION_COOKIE, decodeSession, endSession, loginRedirect } from '#lib/server/session.js';
+import { loginRedirect } from '#lib/server/session.js';
+import { resumeSession } from '#lib/server/refresh.js';
+import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { notifierOriginFor } from '#lib/server/notifier-instance.js';
 import { allowConnect } from '#lib/server/notifier-url.js';
 
@@ -27,14 +34,21 @@ export const init: ServerInit = async () => {
 	};
 	global[MOCK]?.close();
 	await global[MOCK_SOCKET]?.close();
-	const [{ setupServer }, { handlers }, { startNotifierSocket }, { resetHolds }] =
-		await Promise.all([
-			import('msw/node'),
-			import('./mocks/handlers.js'),
-			import('./mocks/notifier-socket.js'),
-			import('./mocks/holds.js')
-		]);
+	const [
+		{ setupServer },
+		{ handlers },
+		{ startNotifierSocket },
+		{ resetHolds },
+		{ resetAccounts }
+	] = await Promise.all([
+		import('msw/node'),
+		import('./mocks/handlers.js'),
+		import('./mocks/notifier-socket.js'),
+		import('./mocks/holds.js'),
+		import('./mocks/accounts.js')
+	]);
 	resetHolds({ ttlMs: MOCK_HOLD_TTL_SECONDS * 1000 });
+	resetAccounts({ accessTtlSeconds: MOCK_ACCESS_TTL_SECONDS });
 	const server = setupServer(...handlers);
 	server.listen({ onUnhandledRequest: 'bypass' });
 	global[MOCK] = server;
@@ -63,13 +77,15 @@ const handleTheme: Handle = ({ event, resolve }) => {
 	});
 };
 
-// Who is signed in, for the UI. An expired or unreadable cookie is dropped here, so a page
-// never shows a session the gateway would refuse.
-const handleSession: Handle = ({ event, resolve }) => {
-	const raw = event.cookies.get(SESSION_COOKIE);
-	const session = decodeSession(raw, Math.floor(Date.now() / 1000));
-	if (raw && !session) endSession(event.cookies);
-	event.locals.session = session;
+// Who is signed in, for the UI. An access token with under a minute left is renewed first
+// (refresh.ts); an expired or unreadable cookie is dropped, so a page never shows a session the
+// gateway would refuse.
+const handleSession: Handle = async ({ event, resolve }) => {
+	event.locals.session = await resumeSession(
+		event.cookies,
+		(token) => gatewayFor(event.fetch).refresh(token),
+		Math.floor(Date.now() / 1000)
+	);
 	return resolve(event);
 };
 

@@ -2,6 +2,7 @@ import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { mockJwt } from '../../mocks/fixtures.js';
 import {
+	REFRESH_COOKIE,
 	SESSION_COOKIE,
 	canUseStudio,
 	decodeSession,
@@ -11,6 +12,9 @@ import {
 
 const NOW = 1_800_000_000;
 const at = (seconds: number) => seconds * 1000;
+
+const tokens = (access_token: string, expires_in: number) =>
+	({ access_token, token_type: 'Bearer', expires_in }) as const;
 
 const fakeCookies = () =>
 	({ set: vi.fn(), delete: vi.fn() }) as unknown as Cookies & {
@@ -27,6 +31,11 @@ describe('decodeSession', () => {
 			roles: ['buyer', 'organizer'],
 			expiresAt: NOW + 900
 		});
+	});
+
+	it('reads the business of a business member', () => {
+		const token = mockJwt('user-1', ['business'], 900, at(NOW), { business_id: 'biz-1' });
+		expect(decodeSession(token, NOW)?.businessId).toBe('biz-1');
 	});
 
 	it('drops roles the app does not know', () => {
@@ -53,7 +62,7 @@ describe('decodeSession', () => {
 describe('startSession / endSession', () => {
 	it('stores the token httpOnly, Secure, SameSite=Lax, for as long as it lives', () => {
 		const cookies = fakeCookies();
-		startSession(cookies, mockJwt('user-1', ['buyer'], 900, at(NOW)), 900, NOW);
+		startSession(cookies, tokens(mockJwt('user-1', ['buyer'], 900, at(NOW)), 900), NOW);
 		expect(cookies.set).toHaveBeenCalledWith(SESSION_COOKIE, expect.any(String), {
 			path: '/',
 			httpOnly: true,
@@ -65,17 +74,35 @@ describe('startSession / endSession', () => {
 
 	it('never outlives the token, whatever expires_in says', () => {
 		const cookies = fakeCookies();
-		startSession(cookies, mockJwt('user-1', ['buyer'], 60, at(NOW)), 900, NOW);
+		startSession(cookies, tokens(mockJwt('user-1', ['buyer'], 60, at(NOW)), 900), NOW);
 		expect(cookies.set.mock.calls[0][2].maxAge).toBe(60);
 	});
 
-	it('deletes the cookie on logout', () => {
+	it('keeps the refresh token in its own httpOnly cookie, for as long as it lives', () => {
+		const cookies = fakeCookies();
+		startSession(
+			cookies,
+			{
+				...tokens(mockJwt('user-1', ['buyer'], 900, at(NOW)), 900),
+				refresh_token: 'refresh-1',
+				refresh_expires_in: 3600
+			},
+			NOW
+		);
+		expect(cookies.set).toHaveBeenCalledWith(REFRESH_COOKIE, 'refresh-1', {
+			path: '/',
+			httpOnly: true,
+			secure: true,
+			sameSite: 'lax',
+			maxAge: 3600
+		});
+	});
+
+	it('deletes both cookies on logout', () => {
 		const cookies = fakeCookies();
 		endSession(cookies);
-		expect(cookies.delete).toHaveBeenCalledWith(
-			SESSION_COOKIE,
-			expect.objectContaining({ path: '/' })
-		);
+		for (const name of [SESSION_COOKIE, REFRESH_COOKIE])
+			expect(cookies.delete).toHaveBeenCalledWith(name, expect.objectContaining({ path: '/' }));
 	});
 });
 
