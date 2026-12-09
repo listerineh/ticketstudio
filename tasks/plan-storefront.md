@@ -282,7 +282,7 @@ Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api
   - `docs/architecture.md`: L1, L2, L3 (orders, notifier) and the dynamic hold → paid view, replacing the overview flowchart; the GCP target as an L2 deployment note. README en/es link to it.
   - Acceptance: every container in `docker-compose.yml` and every Cloud Run service in Terraform appears once; every arrow names its protocol (HTTP, gRPC, NATS subject, WebSocket); the diagrams render on GitHub.
   - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
-- [ ] **Task g2: C4 for TicketStudio (TicketStudio).**
+- [x] **Task g2: C4 for TicketStudio (TicketStudio).** Done 2026-12-09: L2 with the edge-cache table, L3 of the BFF, checkout and the live map as sequences; all four rendered on Mermaid 11 and exported to `docs/c4/` (SVG, PNG, .mmd), as ticketmesh's are. GitHub not yet checked.
   - `docs/architecture.md` (new): L2 and L3 of the BFF, dynamic views for checkout and the live map; links to ticketmesh's L1/L2 instead of copying them. README en/es "How it fits" links to it.
   - Acceptance: each route group and server module named in `src/` appears; the edge-cache boundary (what is cached, what never is) is drawn; renders on GitHub.
   - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
