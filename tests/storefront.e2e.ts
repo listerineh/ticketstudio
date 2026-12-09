@@ -956,4 +956,71 @@ test.describe('f4: the map follows the room', () => {
 		expect(reads).toBe(2);
 		await rival.context().close();
 	});
+
+	test('Checkpoint (f): a hold shows on another map within 1 s at p95, over 20 holds', async ({
+		browser,
+		page
+	}) => {
+		test.setTimeout(90_000); // 20 holds and releases
+		await page.goto(platea);
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		const seat = (
+			await page
+				.locator('[role="gridcell"][data-state="available"]')
+				.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''))
+		)
+			.filter((id) => !B3.has(id))
+			.at(-2)!;
+		const rival = await (await browser.newContext()).newPage();
+		await registerBuyer(rival);
+		const bar = rival.getByRole('complementary', { name: 'Held for you' });
+		const times: number[] = [];
+		for (let i = 0; i < 20; i++) {
+			await rival.goto(`${platea}?seats=${seat}`);
+			const button = rival.getByRole('button', { name: 'Hold 1 for 10 minutes' });
+			await button.waitFor();
+			// Both pages run on this machine, so their wall clocks agree: the rival stamps the
+			// hold form's submit, the watching page the moment the seat turns held.
+			await page.evaluate((id) => {
+				const w = window as unknown as { heldAt?: Promise<number> };
+				w.heldAt = new Promise((resolve) => {
+					const observer = new MutationObserver(() => {
+						if (
+							document.querySelector(`[data-seat="${id}"]`)?.getAttribute('data-state') !== 'held'
+						)
+							return;
+						observer.disconnect();
+						resolve(Date.now());
+					});
+					observer.observe(document.body, { attributes: true, subtree: true });
+				});
+			}, seat);
+			await rival.evaluate(() => {
+				const w = window as unknown as { submittedAt?: number };
+				document.addEventListener('submit', () => (w.submittedAt ??= Date.now()), {
+					capture: true,
+					once: true
+				});
+			});
+			await button.click();
+			const heldAt = await page.evaluate(
+				() => (window as unknown as { heldAt: Promise<number> }).heldAt
+			);
+			const submittedAt = await rival.evaluate(
+				() => (window as unknown as { submittedAt: number }).submittedAt
+			);
+			times.push(heldAt - submittedAt);
+			await bar.getByRole('button', { name: 'Release' }).click();
+			await expect(bar).toHaveCount(0);
+			await expect.poll(() => state(page, seat), { timeout: 5000 }).toBe('available');
+		}
+		const sorted = [...times].sort((a, b) => a - b);
+		const p = (q: number) => sorted[Math.ceil(q * sorted.length) - 1];
+		console.log(
+			`hold → seat held on another map (${REAL ? 'ticketmesh' : 'mock'}, ${times.length} holds): ` +
+				`p50 ${p(0.5)} ms, p95 ${p(0.95)} ms, max ${sorted.at(-1)} ms`
+		);
+		expect(p(0.95)).toBeLessThan(1000);
+		await rival.context().close();
+	});
 });
