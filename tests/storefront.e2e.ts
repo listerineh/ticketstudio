@@ -133,9 +133,13 @@ test.describe('S2: the event page opens from a shared link', () => {
 	});
 });
 
-test.describe('a7: the seat map stays current', () => {
+test.describe('a7: without the live channel, the seat map still stays current', () => {
 	// The mock moves one seat on every read, as if another buyer acted.
 	test.skip(REAL, 'needs seats that change on their own: the mock');
+	// The event's channel (f4) refused: the page falls back to reading C2 every 5 s.
+	test.beforeEach(async ({ page }) => {
+		await page.routeWebSocket(/\/v1\/notifications\/events\/[^/]+\/ws$/, (ws) => ws.close());
+	});
 
 	const snapshot = (page: import('@playwright/test').Page) =>
 		page
@@ -911,5 +915,45 @@ test.describe('d5: standing places and one pick across sections', () => {
 		expect(body.data).toContain('limit');
 		await page.goto(pista);
 		await expect(bar(page)).toHaveCount(0);
+	});
+});
+
+test.describe('f4: the map follows the room', () => {
+	type Page = import('@playwright/test').Page;
+	const platea = '/events/sample-band-live/platea';
+	const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
+	const state = (page: Page, seat: string) =>
+		page.locator(`[data-seat="${seat}"]`).getAttribute('data-state');
+
+	test("another buyer's hold shows on this map in under a second, without asking again", async ({
+		browser,
+		page
+	}) => {
+		let reads = 0;
+		page.on('request', (r) => {
+			if (r.url().includes('/availability?event=')) reads++;
+		});
+		await page.goto(platea);
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		// Listening: the first read, then the one after the channel said ready, then none.
+		await expect.poll(() => reads, { timeout: 3000 }).toBe(2);
+		const seat = (
+			await page
+				.locator('[role="gridcell"][data-state="available"]')
+				.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''))
+		)
+			.filter((id) => !B3.has(id))
+			.at(-1);
+		expect(seat).toBeTruthy();
+
+		const rival = await (await browser.newContext()).newPage();
+		await registerBuyer(rival);
+		await rival.goto(`${platea}?seats=${seat}`);
+		await rival.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+		const held = Date.now();
+		await expect.poll(() => state(page, seat!), { timeout: 1000 }).toBe('held');
+		console.log(`hold → seat shown held on the other map: ${Date.now() - held} ms`);
+		expect(reads).toBe(2);
+		await rival.context().close();
 	});
 });

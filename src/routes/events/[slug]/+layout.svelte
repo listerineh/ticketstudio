@@ -25,7 +25,8 @@
 
 	const live = new LiveAvailability(() => `${base}/availability?event=${event.id}`);
 	setLive(live);
-	onMount(() => live.start());
+	// The plan and the open section follow the room: each change arrives on the event's channel.
+	onMount(() => live.start(event.id, data.channel));
 
 	const openId = $derived.by(() => {
 		const id = page.params.section;
@@ -124,7 +125,7 @@
 			total={money(hold.totalCents, hold.currency, locale)}
 			releaseAction="{base}/{holdSection}?/release"
 			payHref={localizeHref(`/checkout/${hold.holdId}`)}
-			onrelease={() => live.refresh()}
+			onrelease={async () => void (await live.refresh())}
 			{onexpire}
 		/>
 	{/if}

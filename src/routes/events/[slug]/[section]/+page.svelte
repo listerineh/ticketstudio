@@ -128,7 +128,7 @@
 
 	// A picked seat someone else took meanwhile leaves the pick, and the buyer is told.
 	$effect(() => {
-		if (live.version < 0) return;
+		if (live.changes === 0) return;
 		untrack(() => {
 			const pruned = pruneTaken(picked, live.states);
 			if (!pruned.taken.length) return;

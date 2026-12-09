@@ -2,6 +2,8 @@ import { error } from '@sveltejs/kit';
 import { blocksOf, fromPriceCents } from '#lib/api/layout.js';
 import type { Hold } from '#lib/api/schemas.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
+import { notifierOriginFor } from '#lib/server/notifier-instance.js';
+import { eventChannelUrl } from '#lib/server/notifier-url.js';
 import type { LayoutServerLoad } from './$types';
 
 /**
@@ -10,7 +12,7 @@ import type { LayoutServerLoad } from './$types';
  * everyone, while seat states come from a separate request (a7). A signed-in visit carries a
  * personal header and the buyer's hold, so it is private.
  */
-export const load: LayoutServerLoad = async ({ params, fetch, locals, setHeaders }) => {
+export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHeaders }) => {
 	const result = await gatewayFor(fetch).getEventBySlug(params.slug);
 	if (!result.ok) {
 		if (result.error.kind === 'not_found') error(404, 'not_found');
@@ -42,6 +44,8 @@ export const load: LayoutServerLoad = async ({ params, fetch, locals, setHeaders
 
 	return {
 		hold,
+		/** The event's live channel (C3): public and the same for everyone, so it may be cached. */
+		channel: eventChannelUrl(notifierOriginFor(url), event.id),
 		event: {
 			id: event.id,
 			slug: event.slug,
