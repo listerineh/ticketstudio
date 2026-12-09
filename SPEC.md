@@ -145,9 +145,9 @@ Through the gateway only:
 
 **Gaps the frontend will need** (they become backend work, not frontend workarounds), each owned by a backend phase:
 
-1. **Buyer lists:** `GET /v1/orders` (my orders) and my current hold, to resume after a reload. → **B12**
-2. **Standing zones and purchase limits:** zone counters in inventory, max per order and one per account in orders. → **B12**
-3. **Live seat availability:** until inventory publishes seat changes to the notifier, the seat map polls a small availability endpoint a few seconds apart. → **B12**
+1. **Buyer lists:** `GET /v1/orders` (my orders) and my current hold, to resume after a reload. → **B12** ✅ closed: the buyer's active holds (slice b), My tickets on `GET /v1/orders` (slice e).
+2. **Standing zones and purchase limits:** zone counters in inventory, max per order and one per account in orders. → **B12** ✅ closed in slice (d): inventory enforces both at the hold.
+3. **Live seat availability:** inventory publishes each seat and zone change, and the notifier sends it on a public channel per event; the seat map follows it and polls availability every 5 s only while the channel is down. → **B12** ✅ closed in slice (f), 2026-12-08.
 4. **Roles and business accounts:** today the only organizer is seeded; there is no way to grant a role, and no business entity. → **B11**
 5. **Sessions:** auth issues only 15-minute access tokens, with no refresh token. Until it does, the BFF ends the session when the token expires and returns the user where they were after logging in. → **B11**
 6. **Event lifecycle:** unpublish to draft and cancel with refunds. → **B13**

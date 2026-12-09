@@ -10,7 +10,15 @@ TicketStudio es el producto web sobre ticketmesh, un backend de venta de entrada
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Estado:** fase F2 (la boletería), el slice (d) de (f) está hecho y verificado contra ticketmesh, sigue (e): zonas de pie y límites de compra. Un comprador ya puede ver eventos, abrir una sección, elegir asientos y lugares de pie en varias secciones, reservarlos juntos con cuenta regresiva, pagar con una tarjeta de prueba y ver la orden resolverse en vivo. El plan está en [tasks/plan-storefront.md](tasks/plan-storefront.md); los resultados medidos, en [docs/verified-facts.md](docs/verified-facts.md).
+> **Estado:** fase F2 (la boletería): los slices (a) a (f) están hechos y verificados contra ticketmesh. Sigue (g): diagramas C4 y tests de contrato con ticketmesh. Un comprador ya puede:
+>
+> - ver eventos y abrir una sección;
+> - elegir asientos y lugares de pie en varias secciones, y ver en el mapa las reservas de otros compradores en el momento en que ocurren;
+> - reservar lo elegido de una vez, con cuenta regresiva;
+> - pagar con una tarjeta de prueba y ver la orden resolverse en vivo;
+> - encontrar sus órdenes en Mis entradas.
+>
+> El plan está en [tasks/plan-storefront.md](tasks/plan-storefront.md); los resultados medidos, en [docs/verified-facts.md](docs/verified-facts.md).
 
 ## Cómo encaja
 
@@ -18,7 +26,7 @@ Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se
 flowchart LR
     browser([navegador]) -->|HTML, form actions| kit[TicketStudio<br/><sub>SvelteKit · su servidor es el BFF</sub>]
     kit -->|token de la cookie de sesión| gw[gateway de ticketmesh]
-    browser -.->|WebSocket, ticket de un solo uso| gw
+    browser -.->|WebSocket: una orden con ticket de un solo uso,<br/>el canal público de un evento| gw
     gw --> services[auth · catalog · inventory · orders · notifier]
 ```
 
@@ -79,9 +87,8 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 
 - [SPEC.md](SPEC.md): objetivo, stack, mapa de módulos, contrato con el backend y sus huecos, principios de diseño, estrategia de tests
 - [tasks/plan.md](tasks/plan.md): el plan de la fase 1, tarea por tarea, con criterios de aceptación
-- [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(f)
+- [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(g)
 - [docs/verified-facts.md](docs/verified-facts.md): cada número medido (tamaño del bundle, LCP, INP, latencia de la reserva) y los bugs que encontró cada checkpoint
-- [docs/verified-facts.md](docs/verified-facts.md): solo resultados medidos
 
 ## Licencia
 

@@ -160,8 +160,8 @@ export const Availability = z.object({
 	version: z.number().int().min(0),
 	/**
 	 * The last change this state includes (C3): the event's channel numbers each change, so a
-	 * page reads this once and applies the deltas after it. Optional until inventory sends it
-	 * (slice f, task f2); without it a page keeps polling.
+	 * page reads this once and applies the deltas after it. Inventory sends it since slice (f);
+	 * a state without it is still shown, and the page keeps polling.
 	 */
 	seq: z.number().int().min(0).optional(),
 	seats: z.record(seatId, SeatState),

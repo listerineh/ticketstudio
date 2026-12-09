@@ -10,7 +10,15 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2 (the box office), slice (d) of (f) is done and checked against ticketmesh, (e) is next: standing zones and purchase limits. A buyer can browse events, open a section, pick seats and standing places across sections, hold them at once with a countdown, pay with a sample card and watch the order settle live. The plan is in [tasks/plan-storefront.md](tasks/plan-storefront.md); measured results are in [docs/verified-facts.md](docs/verified-facts.md).
+> **Status:** phase F2 (the box office), slices (a) to (f) are built and checked against ticketmesh. Next is (g): C4 diagrams and contract tests with ticketmesh. A buyer can:
+>
+> - browse events and open a section;
+> - pick seats and standing places across sections, while other buyers' holds show on the map as they happen;
+> - hold the pick at once, with a countdown;
+> - pay with a sample card and watch the order settle live;
+> - find their orders in My tickets.
+>
+> The plan is in [tasks/plan-storefront.md](tasks/plan-storefront.md); measured results are in [docs/verified-facts.md](docs/verified-facts.md).
 
 ## How it fits
 
@@ -18,7 +26,7 @@ It is a portfolio and learning project, built phase by phase. Only measured numb
 flowchart LR
     browser([browser]) -->|HTML, form actions| kit[TicketStudio<br/><sub>SvelteKit · server side is the BFF</sub>]
     kit -->|bearer token from the session cookie| gw[ticketmesh gateway]
-    browser -.->|WebSocket, single-use ticket| gw
+    browser -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| gw
     gw --> services[auth · catalog · inventory · orders · notifier]
 ```
 
@@ -79,9 +87,8 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 
 - [SPEC.md](SPEC.md): objective, stack, capability map, backend contract and gaps, design principles, testing strategy
 - [tasks/plan.md](tasks/plan.md): the phase 1 plan, task by task, with acceptance criteria
-- [SPEC-storefront.md](SPEC-storefront.md) and [tasks/plan-storefront.md](tasks/plan-storefront.md): phase F2, its screens, the backend contract (C1–C7) and the slices (a)–(f)
+- [SPEC-storefront.md](SPEC-storefront.md) and [tasks/plan-storefront.md](tasks/plan-storefront.md): phase F2, its screens, the backend contract (C1–C7) and the slices (a)–(g)
 - [docs/verified-facts.md](docs/verified-facts.md): every measured number (bundle sizes, LCP, INP, hold latency) and the bugs each checkpoint found
-- [docs/verified-facts.md](docs/verified-facts.md): measured results only
 
 ## License
 

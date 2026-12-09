@@ -1,7 +1,7 @@
 /**
- * Keeps a seat map current until slice (c) pushes changes over the notifier: one request every
- * `intervalMs` while the page is visible, none while it is hidden, one right away when it
- * comes back. Never two requests in flight.
+ * Keeps a seat map current while the event's live channel is down (follow-availability): one
+ * request every `intervalMs` while the page is visible, none while it is hidden, one right away
+ * when it comes back. Never two requests in flight.
  */
 import type { SeatState } from '#lib/api/schemas.js';
 
