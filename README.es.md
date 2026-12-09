@@ -10,7 +10,7 @@ TicketStudio es el producto web sobre ticketmesh, un backend de venta de entrada
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Estado:** fase F2 (la boletería): los slices (a) a (f) están hechos y verificados contra ticketmesh. Sigue (g): diagramas C4 y tests de contrato con ticketmesh. Un comprador ya puede:
+> **Estado:** fase F2 (la boletería): los slices (a) a (g) están hechos y verificados contra ticketmesh, y los dos repos prueban el mismo contrato HTTP. Sigue el checkpoint que cierra F2. Un comprador ya puede:
 >
 > - ver eventos y abrir una sección;
 > - elegir asientos y lugares de pie en varias secciones, y ver en el mapa las reservas de otros compradores en el momento en que ocurren;
@@ -90,6 +90,7 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 - [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(g)
 - [contracts/http](contracts/http): el contrato HTTP y WebSocket que TicketStudio lee de ticketmesh, en JSON Schema con un ejemplo cada uno. Se exportan desde los esquemas zod con `npm run contracts:export`; un test falla si se desincronizan, y el mock se valida contra ellos.
 - [docs/architecture.md](docs/architecture.md): vistas C4 (contenedores, el BFF, el checkout, el mapa en vivo) y las reglas de caché del edge
+- [docs/observability.md de ticketmesh](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): seguir una petición de esta app por el backend: el `X-Trace-Id` del gateway, la traza en Jaeger, los dashboards de Grafana
 - [docs/verified-facts.md](docs/verified-facts.md): cada número medido (tamaño del bundle, LCP, INP, latencia de la reserva) y los bugs que encontró cada checkpoint
 
 ## Licencia

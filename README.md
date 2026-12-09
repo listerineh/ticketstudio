@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2 (the box office), slices (a) to (f) are built and checked against ticketmesh. Next is (g): C4 diagrams and contract tests with ticketmesh. A buyer can:
+> **Status:** phase F2 (the box office), slices (a) to (g) are built and checked against ticketmesh, and both repos test the same HTTP contract. Next is the checkpoint that closes F2. A buyer can:
 >
 > - browse events and open a section;
 > - pick seats and standing places across sections, while other buyers' holds show on the map as they happen;
@@ -90,6 +90,7 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 - [SPEC-storefront.md](SPEC-storefront.md) and [tasks/plan-storefront.md](tasks/plan-storefront.md): phase F2, its screens, the backend contract (C1–C7) and the slices (a)–(g)
 - [contracts/http](contracts/http): the HTTP and WebSocket contract TicketStudio reads from ticketmesh, as JSON Schema with an example each. They are exported from the zod schemas by `npm run contracts:export`; a test fails when they drift, and the mock is checked against them.
 - [docs/architecture.md](docs/architecture.md): C4 views (containers, the BFF, checkout, the live seat map) and the edge-cache rules
+- [ticketmesh's docs/observability.md](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): follow a request from this app through the backend: the gateway's `X-Trace-Id`, the trace in Jaeger, the Grafana dashboards
 - [docs/verified-facts.md](docs/verified-facts.md): every measured number (bundle sizes, LCP, INP, hold latency) and the bugs each checkpoint found
 
 ## License
