@@ -50,7 +50,8 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
   - 2026-12-08: e2e 11/11 mock, 5/5 ticketmesh; /orders 55.3 KB; list p95 7.29 ms; review clean; slice (f) planned, awaiting approval.
 - [x] f1. Contract C3, mock public channel, followAvailability (TicketStudio)
   - 2026-12-08: 215 server tests; on the dev mock C2 seq 1 → delta seq 2 (2 seats) → C2 seq 3.
-- [ ] f2. inventory publishes availability deltas with a sequence (ticketmesh)
+- [x] f2. inventory publishes availability deltas with a sequence (ticketmesh)
+  - 2026-12-08: Postgres tests green with -race; 200 holds/s on one event p99 18.05 ms (3.59 before), 0 failed.
 - [ ] f3. notifier public channel per event (ticketmesh)
 - [ ] f4. The map follows the room live (TicketStudio)
 - [ ] Checkpoint (f): live S3 on mock and real, hold → other screen p95, budgets, review; docs improved in both repos
