@@ -1,0 +1,22 @@
+sequenceDiagram
+    autonumber
+    actor B as Browser app
+    participant S as BFF
+    participant G as ticketmesh gateway
+
+    B->>S: POST /checkout/{holdId}?/pay (form action)
+    S->>G: POST /v1/orders {holdId, paymentToken},<br/>Idempotency-Key from buyer, hold, card, attempt
+    G->>S: 201 awaiting_payment
+    S->>B: 303 to /orders/{id}
+    B->>S: GET /orders/{id}
+    S->>G: GET /v1/orders/{id}
+    G->>S: 200 awaiting_payment
+    S->>B: the order page, private, no-store
+    B->>S: POST /orders/ws-ticket (fetch)
+    S->>G: POST /v1/notifications/ws-ticket
+    G->>S: single-use ticket, 30 s
+    S->>B: the socket URL, no-store
+    B->>G: GET /v1/notifications/ws?ticket=…, WebSocket
+    G-->>B: {type: paid}
+    B->>B: "Paid", without a reload
+    Note over B,S: No ticket, or the socket fails: the page reads the order every 3 s instead.

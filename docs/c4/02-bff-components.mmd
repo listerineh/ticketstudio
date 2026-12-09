@@ -1,0 +1,36 @@
+flowchart LR
+    client["<b>Browser app</b><br/><sub>[Container]</sub>"]
+
+    subgraph bff["SvelteKit server, the BFF [Container: Node 24]"]
+        hooks["<b>hooks</b><br/><sub>[Component]<br/>security headers and CSP, session,<br/>theme, language, guard</sub>"]
+
+        subgraph routes["routes [Components]"]
+            home["<b>/</b><br/><sub>events on sale</sub>"]
+            authr["<b>/auth</b><br/><sub>login, register, logout</sub>"]
+            event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar;<br/>/{section}: hold, release</sub>"]
+            avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
+            checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
+            orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
+            ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
+            studio["<b>/studio</b><br/><sub>organizers only (phase F3)</sub>"]
+            theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
+        end
+
+        gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
+        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookie, claims for the UI</sub>"]
+        guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
+        holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
+        notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C7</sub>"]
+    end
+
+    tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
+
+    client -->|HTTPS| hooks
+    hooks --> session & guards & notifier
+    hooks --> routes
+    home & authr & event & avail & checkout & orders & ticket --> gateway
+    event --> holdkey
+    event & ticket --> notifier
+    gateway --> schemas
+    gateway -->|HTTPS, JSON| tm

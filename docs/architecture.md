@@ -1,0 +1,163 @@
+# TicketStudio — architecture
+
+TicketStudio is the web product on [ticketmesh](https://github.com/listerineh/ticketmesh)'s API. This file draws TicketStudio's side in the [C4 model](https://c4model.com/): its containers (level 2), the components of its server, which is the BFF (level 3), and two dynamic views. The system context and ticketmesh's own containers are drawn once, in [ticketmesh's architecture](https://github.com/listerineh/ticketmesh/blob/main/docs/architecture.md#architecture-in-c4), and are not copied here.
+
+In every view, a solid arrow is a call the caller waits for, and a dotted arrow is asynchronous or optional. Each arrow names its protocol.
+
+Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Mermaid source (`.mmd`), for slides and documents:
+
+| View                       | Source                          | SVG                             | PNG                             |
+| -------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
+| Level 2: containers        | [mmd](c4/01-containers.mmd)     | [svg](c4/01-containers.svg)     | [png](c4/01-containers.png)     |
+| Level 3: the BFF           | [mmd](c4/02-bff-components.mmd) | [svg](c4/02-bff-components.svg) | [png](c4/02-bff-components.png) |
+| Dynamic: checkout          | [mmd](c4/03-checkout.mmd)       | [svg](c4/03-checkout.svg)       | [png](c4/03-checkout.png)       |
+| Dynamic: the live seat map | [mmd](c4/04-live-seat-map.mmd)  | [svg](c4/04-live-seat-map.svg)  | [png](c4/04-live-seat-map.png)  |
+
+The exports were rendered with Mermaid 11 on 2026-12-09. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`).
+
+## Level 2: containers
+
+```mermaid
+flowchart TB
+    buyer(["<b>Buyer</b><br/><sub>[Person]</sub>"])
+
+    subgraph ts["TicketStudio [Software system]"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>seat map, pick, hold bar, countdown,<br/>live map and order status</sub>"]
+        edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
+        bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway</sub>"]
+        subgraph mock["mock, MOCK_GATEWAY=1 only"]
+            msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data</sub>"]
+            mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
+        end
+    end
+
+    tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
+
+    buyer -->|uses| client
+    client -->|HTTPS: pages, form actions, fetch| edge
+    edge -->|HTTPS, on a miss or never cached| bff
+    bff -->|HTTPS, JSON, bearer token from the cookie| tm
+    client -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| tm
+    bff -.->|in process, instead of HTTPS| msw
+    client -.->|WebSocket, instead of the gateway's| mockws
+```
+
+The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`.
+
+**The edge-cache boundary:**
+
+| Response                                                                                      | Cache-Control                                                | Why                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| An event page and its section pages, anonymous (`/events/{slug}`, `/events/{slug}/{section}`) | `public, max-age=0, s-maxage=60, stale-while-revalidate=300` | The same for everyone. Seat states are never in it: the page shows "checking" until the browser reads availability. |
+| The same pages with a session                                                                 | `private, no-store`                                          | The hold bar and the pick belong to one buyer.                                                                      |
+| Availability (`/events/{slug}/availability`)                                                  | `no-store`                                                   | Live data, read by the browser after the page shows.                                                                |
+| Checkout, an order, My tickets (`/checkout/…`, `/orders/…`)                                   | `private, no-store`                                          | One buyer's hold, order and payment state.                                                                          |
+| The socket ticket (`/orders/ws-ticket`)                                                       | `no-store`                                                   | A single-use credential, minted on demand by the page's script.                                                     |
+| Everything else, sign-in included                                                             | no cache header (not cached)                                 |                                                                                                                     |
+| Built assets (`/_app/immutable/…`)                                                            | immutable, from the build                                    | Their file names change with their content.                                                                         |
+
+## Level 3: the BFF
+
+```mermaid
+flowchart LR
+    client["<b>Browser app</b><br/><sub>[Container]</sub>"]
+
+    subgraph bff["SvelteKit server, the BFF [Container: Node 24]"]
+        hooks["<b>hooks</b><br/><sub>[Component]<br/>security headers and CSP, session,<br/>theme, language, guard</sub>"]
+
+        subgraph routes["routes [Components]"]
+            home["<b>/</b><br/><sub>events on sale</sub>"]
+            authr["<b>/auth</b><br/><sub>login, register, logout</sub>"]
+            event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar;<br/>/{section}: hold, release</sub>"]
+            avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
+            checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
+            orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
+            ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
+            studio["<b>/studio</b><br/><sub>organizers only (phase F3)</sub>"]
+            theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
+        end
+
+        gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
+        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookie, claims for the UI</sub>"]
+        guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
+        holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
+        notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C7</sub>"]
+    end
+
+    tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
+
+    client -->|HTTPS| hooks
+    hooks --> session & guards & notifier
+    hooks --> routes
+    home & authr & event & avail & checkout & orders & ticket --> gateway
+    event --> holdkey
+    event & ticket --> notifier
+    gateway --> schemas
+    gateway -->|HTTPS, JSON| tm
+```
+
+`gateway-instance.ts` and `notifier-instance.ts` pick the real gateway or the mock for the current request. Browser-side, `LiveAvailability` with `followAvailability` (the live map) and `followOrder` (an order's status) open the sockets the BFF names.
+
+## Dynamic view: checkout
+
+A signed-in buyer with a hold pays with the approved sample card and sees "Paid" without a reload (S5, S6).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as Browser app
+    participant S as BFF
+    participant G as ticketmesh gateway
+
+    B->>S: POST /checkout/{holdId}?/pay (form action)
+    S->>G: POST /v1/orders {holdId, paymentToken},<br/>Idempotency-Key from buyer, hold, card, attempt
+    G->>S: 201 awaiting_payment
+    S->>B: 303 to /orders/{id}
+    B->>S: GET /orders/{id}
+    S->>G: GET /v1/orders/{id}
+    G->>S: 200 awaiting_payment
+    S->>B: the order page, private, no-store
+    B->>S: POST /orders/ws-ticket (fetch)
+    S->>G: POST /v1/notifications/ws-ticket
+    G->>S: single-use ticket, 30 s
+    S->>B: the socket URL, no-store
+    B->>G: GET /v1/notifications/ws?ticket=…, WebSocket
+    G-->>B: {type: paid}
+    B->>B: "Paid", without a reload
+    Note over B,S: No ticket, or the socket fails: the page reads the order every 3 s instead.
+```
+
+The same form sent twice carries the same Idempotency-Key, so ticketmesh answers with the order it already has, and a buyer is never charged twice.
+
+## Dynamic view: the live seat map
+
+Two buyers on one section: buyer A's hold shows on buyer B's map as it happens (C2 and C3, slice f).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as Buyer B's browser
+    participant E as Edge cache
+    participant S as BFF
+    participant G as ticketmesh gateway
+    actor A as Buyer A
+
+    B->>E: GET /events/{slug}/{section}
+    E->>B: the page, from the cache, with seats "checking"<br/>and the channel URL in its data
+    B->>S: GET /events/{slug}/availability (fetch)
+    S->>G: GET /v1/inventory/events/{id}/availability
+    G->>S: states and seq
+    S->>B: states and seq, no-store
+    B->>G: GET /v1/notifications/events/{id}/ws, WebSocket, anonymous
+    G-->>B: ready
+    B->>S: availability again (now that the channel listens)
+    S->>B: states and seq n
+    A->>S: hold a seat (form action)
+    S->>G: POST /v1/inventory/holds
+    G-->>B: {type: availability, seq n+1, the seat held}
+    B->>B: the seat shows held
+    Note over B,G: A later seq waits up to 500 ms for the missing one, then availability is read again.<br/>The channel down: availability every 5 s while the page is visible, and a new socket after 1, 2, 5, 10, then every 30 s.
+```
+
+Measured on ticketmesh: from A's hold to B's map, p95 18 ms over 20 holds ([verified facts](verified-facts.md)).

@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor B as Buyer B's browser
+    participant E as Edge cache
+    participant S as BFF
+    participant G as ticketmesh gateway
+    actor A as Buyer A
+
+    B->>E: GET /events/{slug}/{section}
+    E->>B: the page, from the cache, with seats "checking"<br/>and the channel URL in its data
+    B->>S: GET /events/{slug}/availability (fetch)
+    S->>G: GET /v1/inventory/events/{id}/availability
+    G->>S: states and seq
+    S->>B: states and seq, no-store
+    B->>G: GET /v1/notifications/events/{id}/ws, WebSocket, anonymous
+    G-->>B: ready
+    B->>S: availability again (now that the channel listens)
+    S->>B: states and seq n
+    A->>S: hold a seat (form action)
+    S->>G: POST /v1/inventory/holds
+    G-->>B: {type: availability, seq n+1, the seat held}
+    B->>B: the seat shows held
+    Note over B,G: A later seq waits up to 500 ms for the missing one, then availability is read again.<br/>The channel down: availability every 5 s while the page is visible, and a new socket after 1, 2, 5, 10, then every 30 s.

@@ -30,7 +30,7 @@ flowchart LR
     gw --> services[auth · catalog · inventory · orders · notifier]
 ```
 
-El navegador nunca tiene un token.
+El navegador nunca tiene un token. [docs/architecture.md](docs/architecture.md) dibuja TicketStudio en C4: sus contenedores y lo que el edge puede cachear, los componentes del BFF, y el checkout y el mapa de asientos en vivo paso a paso. Las vistas también están exportadas como SVG y PNG en [docs/c4](docs/c4).
 
 - **Sesión:** el servidor de SvelteKit cambia las credenciales con el auth de ticketmesh, guarda el JWT en una cookie httpOnly y llama al gateway en nombre del usuario. Por eso funciona como un backend del frontend (BFF).
 - **Notificaciones en vivo:** solo los WebSockets van directo del navegador al gateway. El estado de una orden se abre con un ticket de un solo uso, válido 30 segundos, que emite el servidor. El mapa de asientos de un evento abre el canal público del evento, sin ticket: cada retención, liberación o venta aparece al instante en todos los mapas abiertos. Mientras ese canal no está disponible, el mapa lee la disponibilidad cada 5 s.
@@ -88,6 +88,7 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 - [SPEC.md](SPEC.md): objetivo, stack, mapa de módulos, contrato con el backend y sus huecos, principios de diseño, estrategia de tests
 - [tasks/plan.md](tasks/plan.md): el plan de la fase 1, tarea por tarea, con criterios de aceptación
 - [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(g)
+- [docs/architecture.md](docs/architecture.md): vistas C4 (contenedores, el BFF, el checkout, el mapa en vivo) y las reglas de caché del edge
 - [docs/verified-facts.md](docs/verified-facts.md): cada número medido (tamaño del bundle, LCP, INP, latencia de la reserva) y los bugs que encontró cada checkpoint
 
 ## Licencia

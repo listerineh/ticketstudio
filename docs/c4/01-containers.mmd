@@ -1,0 +1,22 @@
+flowchart TB
+    buyer(["<b>Buyer</b><br/><sub>[Person]</sub>"])
+
+    subgraph ts["TicketStudio [Software system]"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>seat map, pick, hold bar, countdown,<br/>live map and order status</sub>"]
+        edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
+        bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway</sub>"]
+        subgraph mock["mock, MOCK_GATEWAY=1 only"]
+            msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data</sub>"]
+            mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
+        end
+    end
+
+    tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
+
+    buyer -->|uses| client
+    client -->|HTTPS: pages, form actions, fetch| edge
+    edge -->|HTTPS, on a miss or never cached| bff
+    bff -->|HTTPS, JSON, bearer token from the cookie| tm
+    client -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| tm
+    bff -.->|in process, instead of HTTPS| msw
+    client -.->|WebSocket, instead of the gateway's| mockws
