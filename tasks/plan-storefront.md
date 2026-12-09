@@ -263,9 +263,9 @@ Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone cha
 
 ### Checkpoint (f)
 
-- [ ] S3 live on the mock and ticketmesh; hold on one screen → seat held on another, p95 recorded; budgets.
-- [ ] Review; then Checkpoint F2.
-- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
+- [x] S3 live on the mock and ticketmesh; hold on one screen → seat held on another, p95 recorded; budgets. Mock p95 5 ms, ticketmesh p95 18 ms over 20 holds; 60.8 / 66.5 KB; INP 32 ms.
+- [x] Review; then Checkpoint F2 (after slice g).
+- [x] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
 
 ### Slice (g): architecture in C4, and contract tests between TicketStudio and ticketmesh
 
