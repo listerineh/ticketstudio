@@ -224,14 +224,47 @@ Planned 2026-12-08, after Checkpoint (d). Resume after a reload already works (b
 
 ### Checkpoint (e)
 
-- [ ] S7 passes e2e against the mock and ticketmesh; `/orders` within its budget; k6 number for the list recorded.
-- [ ] Review; then the task-level plan for slice (f).
+- [x] S7 passes e2e against the mock and ticketmesh; `/orders` within its budget; k6 number for the list recorded.
+  - 2026-12-08: e2e 11/11 mock (with budgets), 5/5 ticketmesh; `/orders` 55.3 KB (budget 60); `GET /v1/orders` first page p95 7.29 ms at 100/s. The picker's budget went to 66 KB (owner's decision, e3).
+- [x] Review; then the task-level plan for slice (f).
+  - Review, 2026-12-08: nothing blocking. Noted: `/orders` reads each distinct event from catalog per page (up to 20 parallel reads, each with its layout); a slim event read or a cache comes with B14 if it shows in the numbers.
 
 Owner approved the plan on 2026-12-08 with these defaults: (1) cancelled orders are listed, muted, not hidden; (2) 20 orders a page; (3) the real-stack e2e keeps using the seeded event for now, with `make down && make up && npm run seed:sample` before a checkpoint run; giving each run its own event is a separate task.
 
 ### Slice (f): the map follows the room live (C3)
 
-Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone changes; the notifier serves public, anonymous channels per event; the map listens instead of polling every 5 s, and polls again if the socket drops. Planned task by task after (e).
+Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone changes; the notifier serves public, anonymous channels per event; the map listens instead of polling every 5 s, and polls again if the socket drops.
+
+**What is there today:** availability (C2) is read every 5 s while the map is visible; its `version` is a checksum of the state, not a sequence. Lapsed holds come back when inventory's sweeper runs (every 15 s). The notifier pushes one buyer's order news on a ticketed, private socket (`/v1/notifications/ws`), fanned out from core NATS to every replica.
+
+**Proposed defaults (to approve):**
+
+1. **Deltas with a sequence.** inventory bumps a per-event `seq` in the same transaction as each hold, release, confirm and sweep, and publishes `{eventId, seq, seats: {id: state}, zones: {id: available}}` after commit. The map applies a delta whose `seq` is the next one; a gap (a lost message, a reconnect) reads C2 again. A "something changed, read it again" ping is simpler, but during an on-sale every viewer would read C2 on every change.
+2. **Lapsed holds show within 15 s,** when the sweeper frees them (as today with polling); no faster sweep in this slice.
+3. **Polling only as the fallback:** while the socket is open the map does not poll; if it drops, polling at 5 s resumes until it reconnects.
+4. **Public channel limits:** anonymous, read-only, per event; at most 4 sockets per IP per event and a cap per instance, so a page left open in many tabs or a script cannot exhaust a replica.
+
+- [ ] **Task f1: the contract C3 and the mock (TicketStudio).**
+  - `AvailabilityDelta` in `schemas.ts`; the mock notifier serves `/v1/notifications/events/{id}/ws` and pushes a delta on every mock hold, release, payment and lapse; `followAvailability` in the browser: apply consecutive deltas, read C2 on a gap, poll when closed.
+  - Acceptance: unit tests (fake socket): deltas applied in order; a gap reads C2 once; a closed socket polls every 5 s and stops on reconnect; a malformed message is ignored and logged.
+  - Files: `src/lib/api/schemas.ts`, `src/mocks/notifier.ts`, `src/lib/components/seat-map/follow-availability.ts` (+ spec). Size: M.
+- [ ] **Task f2: inventory publishes availability changes (ticketmesh).**
+  - Migration 0006: `events.availability_seq`; each hold, release, confirm and sweep bumps it and records the changed seats and zones in the same transaction; after commit, `inventory.availability.changed` v1 on NATS (Pub/Sub on GCP); a schema in `contracts/events` with producer contract tests. C2 answers `seq` too, so a page knows where it starts.
+  - Acceptance: Go tests on Postgres: 20 concurrent holds give 20 consecutive `seq` values and 20 deltas; a sweep publishes the seats it freed; a failed publish never fails the hold (the map resyncs on the gap).
+  - Files: `inventory/internal/store/*`, `inventory/internal/events/*`, `contracts/events/*`. Size: M.
+- [ ] **Task f3: the notifier's public channel per event (ticketmesh).**
+  - `GET /v1/notifications/events/{eventId}/ws`, anonymous (sidecar policy `public`), subscribed to the deltas and fanned out per event on each replica; per-IP and per-instance caps answered 429 before the upgrade; heartbeat as the private socket.
+  - Acceptance: vitest on the hub (fan-out by event, caps); Go e2e through the gateway: a hold by one buyer reaches an anonymous socket on that event, not on another; k6 with 500 sockets on one event: delta to socket p95 recorded.
+  - Files: `notifier/src/*`, `docker-compose.yml`, `e2e/*`, `load/*`. Size: M.
+- [ ] **Task f4: the map follows the room (TicketStudio).**
+  - The picker opens the event's channel while visible and uses `followAvailability`; the event page's map too; no poll while the socket is open.
+  - Acceptance: e2e on the mock and ticketmesh: two buyers on one section, one holds, the other's seat shows held in under a second (no 5 s wait); with the socket refused, polling still updates it; INP on 2,000 seats unchanged; picker ≤ 66 KB, event page ≤ 60 KB.
+  - Files: `src/routes/events/[slug]/*`, the seat map, CSP `connect-src`, e2e. Size: M.
+
+### Checkpoint (f)
+
+- [ ] S3 live on the mock and ticketmesh; hold on one screen → seat held on another, p95 recorded; budgets.
+- [ ] Review; then Checkpoint F2.
 
 ### Checkpoint F2
 

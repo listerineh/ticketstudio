@@ -46,7 +46,13 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
   - 2026-12-08: 155 orders tests on Postgres, Go e2e green; first page p95 7.29 ms at 100/s (k6).
 - [x] e3. My tickets page (TicketStudio)
   - 2026-12-08: /orders 55.3 KB (budget 60); picker budget raised to 66 KB by the owner; e2e 11/11 mock (with budgets), 5/5 ticketmesh.
-- [ ] Checkpoint (e): S7 e2e on mock and real, budget, k6, review, plan slice (f)
+- [x] Checkpoint (e): S7 e2e on mock and real, budget, k6, review, plan slice (f)
+  - 2026-12-08: e2e 11/11 mock, 5/5 ticketmesh; /orders 55.3 KB; list p95 7.29 ms; review clean; slice (f) planned, awaiting approval.
+- [ ] f1. Contract C3, mock public channel, followAvailability (TicketStudio)
+- [ ] f2. inventory publishes availability deltas with a sequence (ticketmesh)
+- [ ] f3. notifier public channel per event (ticketmesh)
+- [ ] f4. The map follows the room live (TicketStudio)
+- [ ] Checkpoint (f): live S3 on mock and real, hold → other screen p95, budgets, review
 - [ ] Follow-up: the real-stack e2e creates its own event per run instead of using up the seeded one
 
 ## Later slices
