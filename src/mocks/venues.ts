@@ -94,7 +94,8 @@ export function availabilityFor(event: CatalogEvent): Availability {
 		// the real stack. Per section, not across the room: a section's map then changes on every
 		// read, however the run has filled the room (a7 failed in CI when the room-wide pick
 		// landed in Balcón twice while it watched the Platea).
-		const back = free.slice(Math.floor(free.length / 2));
+		// Never the last two free seats: f4's tests watch those, one buyer holding as another looks.
+		const back = free.slice(Math.floor(free.length / 2), -2);
 		const key = `${event.id}/${block.id}`;
 		const last = movedLast.get(key);
 		const choices = back.length > 1 ? back.filter((id) => id !== last) : back;
