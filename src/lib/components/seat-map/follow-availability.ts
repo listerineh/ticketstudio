@@ -4,7 +4,9 @@
  * - `ready`: the channel listens now, so C2 is read once; changes that arrive during the read
  *   wait, and those after the read's `seq` are applied when it answers.
  * - a change numbered last + 1 is applied; an older one is ignored (already in the state); a
- *   later one means one was missed, so C2 is read again.
+ *   later one waits up to 500 ms for those before it, since changes committed one after the
+ *   other can be published out of order (ticketmesh publishes after each commit, from any
+ *   replica). Still missing then, one was lost, so C2 is read again.
  * - no channel, or it fails or closes: C2 every 5 s while the page is visible (`poll`), and a
  *   new socket after a pause (1, 2, 5, 10, then every 30 s); polling stops once it listens.
  * - a read that fails or carries no `seq` (ticketmesh before task f2) keeps polling.
@@ -26,10 +28,13 @@ export interface FollowAvailabilityOptions {
 	poll: (task: () => Promise<void>) => () => void;
 	/** Pauses before each new socket, in ms; the last repeats. */
 	reconnectMs?: readonly number[];
+	/** How long a later change waits for the ones before it. */
+	reorderMs?: number;
 	log?: (message: string) => void;
 }
 
 export const RECONNECT_MS = [1000, 2000, 5000, 10_000, 30_000] as const;
+export const REORDER_MS = 500;
 
 const STATES: readonly SeatState[] = ['available', 'held', 'sold'];
 
@@ -60,6 +65,7 @@ export function readMessage(data: unknown): AvailabilityDelta | 'ready' | null {
 
 export function followAvailability(options: FollowAvailabilityOptions): () => void {
 	const reconnectMs = options.reconnectMs ?? RECONNECT_MS;
+	const reorderMs = options.reorderMs ?? REORDER_MS;
 	const log = options.log ?? (() => {});
 	let stopped = false;
 	let socket: SocketLike | null = null;
@@ -72,7 +78,11 @@ export function followAvailability(options: FollowAvailabilityOptions): () => vo
 	let seq: number | null = null;
 	let reading: Promise<void> | null = null;
 	let readAgain = false;
+	/** Changes that arrived during a read: they wait for its `seq`. */
 	let waiting: AvailabilityDelta[] = [];
+	/** Changes after a gap, waiting for the ones before them. */
+	const pending = new Map<number, AvailabilityDelta>();
+	let gap: ReturnType<typeof setTimeout> | undefined;
 
 	const polling = (on: boolean) => {
 		if (on && !stopPolling && !stopped) stopPolling = options.poll(resync);
@@ -82,16 +92,31 @@ export function followAvailability(options: FollowAvailabilityOptions): () => vo
 		}
 	};
 
-	/** Applies a change if it is the next one; says whether it was, old, or after a gap. */
-	const step = (delta: AvailabilityDelta): 'applied' | 'old' | 'gap' => {
-		if (seq === null || delta.seq > seq + 1) return 'gap';
-		if (delta.seq <= seq) return 'old';
-		options.apply(delta);
-		seq = delta.seq;
-		return 'applied';
+	/**
+	 * Applies the waiting changes that follow on, in order, and drops those already shown.
+	 * One still after a gap starts the wait for the ones before it; once it ends, C2.
+	 */
+	const drain = () => {
+		if (seq === null) return pending.clear();
+		for (let next = pending.get(seq + 1); next; next = pending.get(seq + 1)) {
+			pending.delete(next.seq);
+			options.apply(next);
+			seq = next.seq;
+		}
+		for (const n of pending.keys()) if (n <= seq) pending.delete(n);
+		if (!pending.size) {
+			clearTimeout(gap);
+			gap = undefined;
+		} else if (!gap) {
+			gap = setTimeout(() => {
+				gap = undefined;
+				log(`availability: missed a change after ${seq}, reading again`);
+				void resync();
+			}, reorderMs);
+		}
 	};
 
-	/** Reads C2 and applies what came in meanwhile; one read at a time, one more if asked. */
+	/** Reads C2, then applies what came in meanwhile; one read at a time, one more if asked. */
 	function resync(): Promise<void> {
 		if (reading) {
 			readAgain = true;
@@ -100,22 +125,18 @@ export function followAvailability(options: FollowAvailabilityOptions): () => vo
 		reading = (async () => {
 			do {
 				readAgain = false;
-				waiting = [];
 				const read = await options.read().catch(() => null);
 				if (stopped) return;
 				seq = read;
-				const arrived = waiting.sort((a, b) => a.seq - b.seq);
-				waiting = [];
-				if (seq === null) break;
-				for (const delta of arrived)
-					if (step(delta) === 'gap') {
-						log(`availability: missed a change before ${delta.seq}, reading again`);
-						readAgain = true;
-						break;
-					}
 			} while (readAgain && !stopped);
 		})().finally(() => {
 			reading = null;
+			if (stopped) return;
+			clearTimeout(gap);
+			gap = undefined;
+			for (const delta of waiting) pending.set(delta.seq, delta);
+			waiting = [];
+			drain();
 			polling(!listening || seq === null);
 		});
 		return reading;
@@ -132,11 +153,9 @@ export function followAvailability(options: FollowAvailabilityOptions): () => vo
 		}
 		if (message.eventId !== options.eventId) return;
 		if (reading) return void waiting.push(message);
-		if (seq === null) return; // polling shows it
-		if (step(message) === 'gap') {
-			log(`availability: missed a change before ${message.seq}, reading again`);
-			void resync();
-		}
+		if (seq === null || message.seq <= seq) return; // polling shows it, or already shown
+		pending.set(message.seq, message);
+		drain();
 	};
 
 	const detach = (s: SocketLike) => {
@@ -176,6 +195,7 @@ export function followAvailability(options: FollowAvailabilityOptions): () => vo
 	return () => {
 		stopped = true;
 		clearTimeout(retry);
+		clearTimeout(gap);
 		polling(false);
 		if (socket) detach(socket);
 		socket = null;

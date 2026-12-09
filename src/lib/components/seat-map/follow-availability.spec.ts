@@ -98,19 +98,41 @@ describe('followAvailability', () => {
 		f.stop();
 	});
 
-	it('ignores a change it already has, and reads C2 once on a gap', async () => {
+	it('puts changes that arrive out of order back in order, without reading C2', async () => {
+		const f = setup(reads(2));
+		await vi.advanceTimersByTimeAsync(0);
+		f.sockets[0].send({ type: 'ready' });
+		await vi.advanceTimersByTimeAsync(0);
+		f.sockets[0].send(change(5));
+		f.sockets[0].send(change(3));
+		expect(f.apply.mock.calls.map(([d]) => d.seq)).toEqual([3]);
+		await vi.advanceTimersByTimeAsync(400);
+		f.sockets[0].send(change(4));
+		expect(f.apply.mock.calls.map(([d]) => d.seq)).toEqual([3, 4, 5]);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(f.read).toHaveBeenCalledTimes(2);
+		f.stop();
+	});
+
+	it('ignores a change it already has, and reads C2 once when a gap stays 500 ms', async () => {
 		const f = setup(reads(2, 2, 9));
 		await vi.advanceTimersByTimeAsync(0);
 		f.sockets[0].send({ type: 'ready' });
 		await vi.advanceTimersByTimeAsync(0);
 		f.sockets[0].send(change(2));
 		expect(f.apply).not.toHaveBeenCalled();
-		f.sockets[0].send(change(5)); // 3 and 4 missed
-		await vi.advanceTimersByTimeAsync(0);
+		f.sockets[0].send(change(5)); // 3 and 4 lost
+		f.sockets[0].send(change(6));
+		await vi.advanceTimersByTimeAsync(499);
+		expect(f.read).toHaveBeenCalledTimes(2);
+		await vi.advanceTimersByTimeAsync(1);
 		expect(f.read).toHaveBeenCalledTimes(3);
-		expect(f.log).toHaveBeenCalledWith(expect.stringContaining('missed a change before 5'));
+		expect(f.log).toHaveBeenCalledWith(expect.stringContaining('missed a change after 2'));
 		f.sockets[0].send(change(10));
 		expect(f.apply.mock.calls.map(([d]) => d.seq)).toEqual([10]);
+		// 5 and 6 are in the state read at 9: dropped, so no read after another.
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(f.read).toHaveBeenCalledTimes(3);
 		f.stop();
 	});
 
