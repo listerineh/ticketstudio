@@ -60,7 +60,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] g1. C4 for ticketmesh: L1, L2, L3 orders and notifier, hold → paid (ticketmesh)
 - [x] g2. C4 for TicketStudio: L2, L3 of the BFF, checkout and live map (TicketStudio)
 - [x] g3. Export HTTP and WebSocket contracts from zod; mock tested against them (TicketStudio)
-- [ ] g4. ticketmesh validates its responses against contracts/http in tests and e2e (ticketmesh)
+- [x] g4. ticketmesh validates its responses against contracts/http in tests and e2e (ticketmesh)
 - [ ] Checkpoint (g): C4 reviewed; same contracts pass on both sides; docs improved in both repos
 - [ ] Follow-up: the real-stack e2e creates its own event per run instead of using up the seeded one
 
