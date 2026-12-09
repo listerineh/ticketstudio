@@ -718,8 +718,10 @@ test.describe('b4: holding the pick', () => {
 			test('tap Pay → "Paid" on screen: the page adds at most 300 ms to the saga (p95)', async ({
 				page
 			}) => {
-				// Paid seats stay sold, and ticketmesh keeps them across runs: fewer pays there.
-				const pays = REAL ? 10 : 20;
+				// Paid seats stay sold: ticketmesh keeps them across runs, and the mock for the whole
+				// run. Platea has 63 seats outside b3 for every test that holds or pays one, and 20
+				// pays here left d5 3 seats in CI. 10 pays: the p95 is the slowest of them.
+				const pays = 10;
 				test.setTimeout(pays * 10_000);
 				// Each document notes when the notifier's messages arrive, before the page reads them.
 				await page.addInitScript(() => {
