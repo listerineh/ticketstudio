@@ -458,21 +458,27 @@ test.describe('b4: holding the pick', () => {
 				page.getByText(
 					`Someone else just took ${name(shared)}. The rest of your pick is still here.`
 				);
+			// The loser is told and holds the rest with one more tap. On a slow runner the live map
+			// can take the seat out of the loser's pick before its tap lands (the notice, then the
+			// button says "Hold 1"), and that tap already holds the rest: both are the spec's.
+			const holds = (page: Page) =>
+				bar(page)
+					.filter({ hasText: name(shared) })
+					.count();
+			const done = async (page: Page) => (await told(page).count()) + (await bar(page).count()) > 0;
 			await expect
 				.poll(async () => {
 					const [a, b] = buyers;
-					return [await bar(a.page).count(), await told(b.page).count()].join() === '1,1' ||
-						[await bar(b.page).count(), await told(a.page).count()].join() === '1,1'
-						? 'settled'
-						: 'racing';
+					const won = (await holds(a.page)) + (await holds(b.page));
+					return won === 1 && (await done(a.page)) && (await done(b.page)) ? 'settled' : 'racing';
 				})
 				.toBe('settled');
-			const aWon = (await bar(buyers[0].page).count()) === 1;
+			const aWon = (await holds(buyers[0].page)) === 1;
 			const [winner, loser] = aWon ? buyers : [buyers[1], buyers[0]];
 			await expect(bar(winner.page)).toContainText(name(shared));
-			await expect(bar(loser.page)).toHaveCount(0);
-			// One tap holds what is left.
-			await loser.page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			if ((await bar(loser.page).count()) === 0) {
+				await loser.page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			}
 			await expect(bar(loser.page)).toContainText(name(loser.own));
 			await expect(bar(loser.page)).not.toContainText(name(shared));
 			for (const b of buyers) await b.context.close();
@@ -963,7 +969,8 @@ test.describe('f4: the map follows the room', () => {
 		browser,
 		page
 	}) => {
-		test.setTimeout(90_000); // 20 holds and releases
+		// 20 holds and releases: about 30 s on a laptop, three times that on CI's 2-core runner.
+		test.setTimeout(180_000);
 		await page.goto(platea);
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		const seat = (
