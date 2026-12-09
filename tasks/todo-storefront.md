@@ -53,7 +53,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] f2. inventory publishes availability deltas with a sequence (ticketmesh)
   - 2026-12-08: Postgres tests green with -race; 200 holds/s on one event p99 18.05 ms (3.59 before), 0 failed.
 - [ ] f3. notifier public channel per event (ticketmesh)
-  - 2026-12-08: code and unit tests done; owner runs `make e2e`, `make load-live`, `make tf-check`.
+  - 2026-12-08: e2e green; 500 sockets, 0 gaps, delivery p99 23 ms. Pending: `make tf-check`.
 - [ ] f4. The map follows the room live (TicketStudio)
 - [ ] Checkpoint (f): live S3 on mock and real, hold → other screen p95, budgets, review; docs improved in both repos
 - [ ] g1. C4 for ticketmesh: L1, L2, L3 orders and notifier, hold → paid (ticketmesh)
