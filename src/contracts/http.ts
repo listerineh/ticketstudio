@@ -151,7 +151,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	{
 		name: 'notifications.ws-ticket',
 		contract: 'platform',
-		sentBy: ['POST /v1/notifications/ws-ticket → 200'],
+		sentBy: ['POST /v1/notifications/ws-ticket → 201'],
 		description: 'A single-use ticket that opens the order socket.',
 		schema: WsTicket,
 		example: sample.wsTicket
