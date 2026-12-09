@@ -27,7 +27,7 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
   - `session.ts`: keeps both cookies; refreshes when under 60 s are left; a refused refresh ends the session as today (login with `next`).
   - Acceptance: the contract files export and pass on this side; unit tests for "refresh before expiry", "refresh refused → logged out", "two requests at once → one refresh".
   - Verify: `npx vitest run --project server`. Files: `src/lib/api/schemas.ts`, `src/lib/server/{gateway,session}.ts`, `src/hooks.server.ts`, `src/mocks/*`, `contracts/http/*`, specs. Size: M.
-- [ ] **Task a2: ADR 0010, roles and businesses in identity (ticketmesh).**
+- [x] **Task a2: ADR 0010, roles and businesses in identity (ticketmesh).**
   - ADR 0010 (roles, businesses, one member in v1, refresh tokens, the grace window).
   - Migration: `businesses`, `business_members`; roles `business`, `admin`; the token carries `businessId` for members.
   - `POST /v1/admin/businesses` (role `admin`): creates the business and its first member account, 409 on a taken email; an admin seeded for local runs (Compose env, like the organizer today).
