@@ -24,7 +24,9 @@ const es = (path: string) => `/es${path === '/' ? '' : path}`;
 
 for (const colorScheme of ['light', 'dark'] as const) {
 	test.describe(`axe, ${colorScheme} theme`, () => {
-		test.use({ colorScheme });
+		// axe goes in as an inline script, which the app's CSP rightly refuses; guards.e2e.ts
+		// checks the CSP itself.
+		test.use({ colorScheme, bypassCSP: true });
 		test.describe.configure({ mode: 'serial' });
 
 		test('pages anyone can open', async ({ page }) => {
