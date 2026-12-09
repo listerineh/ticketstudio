@@ -3,27 +3,28 @@ import { registerBuyer } from './accounts.js';
 
 // e3, S7: My tickets. playwright.config.ts pages it by 2 (ORDERS_PAGE_SIZE), so three orders
 // make a second page. One buyer, one flow, tests in order.
-const platea = '/events/sample-band-live/platea';
-const B3 = new Set(['A-2', 'A-3', 'A-4', 'A-6', 'B-2', 'B-3', 'B-4'].map((s) => `platea-${s}`));
+// Balcón, not Platea: CI runs this file beside storefront.e2e.ts on another worker, and the mock's
+// seats are shared, so two files taking "the first free seats" of one section race each other.
+const balcon = '/events/sample-band-live/balcon';
 const ORDER = /\/orders\/[0-9a-f-]{36}$/;
-const name = (id: string) => id.replace(/^platea-/, 'Platea ');
+const name = (id: string) => id.replace(/^balcon-/, 'Balcón ');
 const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
 const list = (page: Page) => page.getByRole('region', { name: 'My tickets' }).getByRole('listitem');
 
 async function freeSeats(page: Page, count: number): Promise<string[]> {
-	await page.goto(platea);
+	await page.goto(balcon);
 	await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 	const ids = await page
 		.locator('[role="gridcell"][data-state="available"]')
 		.evaluateAll((cells) => cells.map((c) => c.getAttribute('data-seat') ?? ''));
-	const seats = ids.filter((id) => !B3.has(id)).slice(0, count);
+	const seats = ids.slice(0, count);
 	expect(seats).toHaveLength(count);
 	return seats;
 }
 
 /** Holds one seat and follows Pay to checkout; returns checkout's path. */
 async function holdToCheckout(page: Page, id: string): Promise<string> {
-	await page.goto(`${platea}?seats=${id}`);
+	await page.goto(`${balcon}?seats=${id}`);
 	await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
 	await bar(page).getByRole('link', { name: 'Pay' }).click();
 	await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
@@ -85,7 +86,7 @@ test.describe('e3: my tickets', () => {
 	});
 
 	test('a running hold heads the list with its time left and Pay', async () => {
-		await page.goto(`${platea}?seats=${seats[2]}`);
+		await page.goto(`${balcon}?seats=${seats[2]}`);
 		await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
 		await expect(bar(page)).toBeVisible();
 		await page.goto('/orders');
