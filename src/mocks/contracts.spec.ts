@@ -1,0 +1,194 @@
+import { readFileSync } from 'node:fs';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { HTTP_CONTRACTS } from '../contracts/http.js';
+import { subscribeAvailability, resetAvailabilityFeed } from './availability-feed.js';
+import { EVENT_ID, sample } from './fixtures.js';
+import { GATEWAY } from './handlers.js';
+import { resetHolds } from './holds.js';
+import { mockGateway } from './node.js';
+import { resetNotifier, subscribe } from './notifier.js';
+import { resetOrders, settleOrders } from './orders.js';
+import { MIXED_EVENT_ID, resetAvailability } from './venues.js';
+
+// The mock is TicketStudio's stand-in for ticketmesh, so it must keep the same contract: every
+// answer and socket message it gives is checked against the committed JSON Schema files, the
+// ones ticketmesh checks its own answers against (slice g, task g3).
+const contract = (name: string) =>
+	z.fromJSONSchema(JSON.parse(readFileSync(`contracts/http/${name}.v1.schema.json`, 'utf8')));
+const checked = new Set<string>();
+function expectContract(name: string, value: unknown) {
+	const error = contract(name).safeParse(value).error;
+	expect(error, `${name}: ${error?.message}`).toBeUndefined();
+	checked.add(name);
+}
+
+beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
+afterEach(() => {
+	resetHolds();
+	resetOrders({ settleMs: null });
+	resetNotifier();
+	resetAvailability();
+	resetAvailabilityFeed();
+});
+afterAll(() => mockGateway.close());
+
+const bearer = (buyer: string) => ({ authorization: `Bearer ${buyer}` });
+async function call(
+	method: string,
+	path: string,
+	options: { buyer?: string; body?: unknown; key?: string } = {}
+) {
+	const res = await fetch(`${GATEWAY}${path}`, {
+		method,
+		headers: {
+			'content-type': 'application/json',
+			...(options.buyer ? bearer(options.buyer) : {}),
+			...(options.key ? { 'idempotency-key': options.key } : {})
+		},
+		body: options.body === undefined ? undefined : JSON.stringify(options.body)
+	});
+	return { status: res.status, body: (await res.json()) as unknown };
+}
+
+describe('the mock keeps the contract', () => {
+	it('auth and catalog answers', async () => {
+		const email = `contract-${Date.now()}@sample.test`;
+		const registered = await call('POST', '/v1/auth/register', {
+			body: { email, password: 'a-long-password-1' }
+		});
+		expect(registered.status).toBe(201);
+		expectContract('auth.registered', registered.body);
+		expectContract(
+			'auth.token',
+			(await call('POST', '/v1/auth/token', { body: sample.credentials })).body
+		);
+		expectContract('catalog.event-page', (await call('GET', '/v1/events')).body);
+		expectContract('catalog.event', (await call('GET', `/v1/events/${MIXED_EVENT_ID}`)).body);
+		expectContract('catalog.event', (await call('GET', '/v1/events/slug/sample-band-live')).body);
+		expectContract('error', (await call('GET', '/v1/events/slug/no-such-event')).body);
+	});
+
+	it('inventory answers, the errors a hold can meet, and the event channel', async () => {
+		const deltas: unknown[] = [];
+		const stop = subscribeAvailability(MIXED_EVENT_ID, (availability) =>
+			deltas.push({ type: 'availability', availability })
+		);
+		expectContract(
+			'inventory.seats',
+			(await call('GET', `/v1/inventory/events/${EVENT_ID}/seats`)).body
+		);
+		const availability = `/v1/inventory/events/${MIXED_EVENT_ID}/availability`;
+		expectContract('inventory.availability', (await call('GET', availability)).body);
+
+		const hold = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-a',
+			key: 'contract-hold-1',
+			body: {
+				eventId: MIXED_EVENT_ID,
+				seatIds: ['platea-A-2'],
+				zones: [{ zoneId: 'pista', quantity: 2 }]
+			}
+		});
+		expect(hold.status).toBe(201);
+		expectContract('inventory.hold', hold.body);
+		const holdId = (hold.body as { holdId: string }).holdId;
+		expectContract(
+			'inventory.hold',
+			(await call('GET', `/v1/inventory/holds/${holdId}`, { buyer: 'buyer-a' })).body
+		);
+		expectContract(
+			'inventory.active-holds',
+			(await call('GET', '/v1/inventory/holds?status=held', { buyer: 'buyer-a' })).body
+		);
+
+		await call('GET', availability); // publishes the change the hold made
+		stop();
+		expect(deltas.length).toBeGreaterThan(0);
+		for (const message of [{ type: 'ready' }, ...deltas])
+			expectContract('notifications.event-channel-message', message);
+
+		const taken = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-b',
+			key: 'contract-hold-2',
+			body: { eventId: MIXED_EVENT_ID, seatIds: ['platea-A-2'] }
+		});
+		expect(taken.status).toBe(409);
+		expectContract('error', taken.body);
+		expectContract(
+			'error.seats-unavailable',
+			(taken.body as { error: { details: unknown } }).error.details
+		);
+
+		const over = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-b',
+			key: 'contract-hold-3',
+			body: { eventId: MIXED_EVENT_ID, zones: [{ zoneId: 'pista', quantity: 7 }] }
+		});
+		expect(over.status).toBe(422);
+		expectContract('error', over.body);
+		expectContract(
+			'error.limit-exceeded',
+			(over.body as { error: { details: unknown } }).error.details
+		);
+
+		let full: { status: number; body: unknown } | undefined;
+		for (let i = 0; i < 20 && full?.status !== 409; i++)
+			full = await call('POST', '/v1/inventory/holds', {
+				buyer: `buyer-fill-${i}`,
+				key: `contract-fill-${i}`,
+				body: { eventId: MIXED_EVENT_ID, zones: [{ zoneId: 'pista', quantity: 6 }] }
+			});
+		expect(full?.status).toBe(409);
+		expectContract('error', full?.body);
+		expectContract(
+			'error.zone-unavailable',
+			(full?.body as { error: { details: unknown } }).error.details
+		);
+	});
+
+	it('orders and notifier answers, and the order socket', async () => {
+		const hold = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-c',
+			key: 'contract-hold-4',
+			body: { eventId: MIXED_EVENT_ID, seatIds: ['platea-B-5'] }
+		});
+		const holdId = (hold.body as { holdId: string }).holdId;
+		const heard: unknown[] = [];
+		const stop = subscribe('buyer-c', (message) => heard.push(message));
+
+		const placed = await call('POST', '/v1/orders', {
+			buyer: 'buyer-c',
+			key: 'contract-order-1',
+			body: { holdId, paymentToken: 'tok_approved' }
+		});
+		expect(placed.status).toBe(201);
+		expectContract('orders.order', placed.body);
+		const orderId = (placed.body as { orderId: string }).orderId;
+		settleOrders();
+		expectContract(
+			'orders.order',
+			(await call('GET', `/v1/orders/${orderId}`, { buyer: 'buyer-c' })).body
+		);
+		expectContract(
+			'orders.order-page',
+			(await call('GET', '/v1/orders', { buyer: 'buyer-c' })).body
+		);
+		expectContract(
+			'notifications.list',
+			(await call('GET', '/v1/notifications?limit=20', { buyer: 'buyer-c' })).body
+		);
+		expectContract(
+			'notifications.ws-ticket',
+			(await call('POST', '/v1/notifications/ws-ticket', { buyer: 'buyer-c' })).body
+		);
+		stop();
+		expect(heard.length).toBeGreaterThan(0);
+		for (const message of [{ type: 'ready' }, ...heard])
+			expectContract('notifications.order-channel-message', message);
+	});
+
+	it('every contract was checked against a mock answer', () => {
+		expect([...checked].sort()).toEqual(HTTP_CONTRACTS.map((c) => c.name).sort());
+	});
+});
