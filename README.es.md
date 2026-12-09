@@ -25,7 +25,7 @@ flowchart LR
 El navegador nunca tiene un token.
 
 - **Sesión:** el servidor de SvelteKit cambia las credenciales con el auth de ticketmesh, guarda el JWT en una cookie httpOnly y llama al gateway en nombre del usuario. Por eso funciona como un backend del frontend (BFF).
-- **Notificaciones en vivo:** solo el WebSocket va directo del navegador al gateway. Se abre con un ticket de un solo uso, válido 30 segundos, que emite el servidor.
+- **Notificaciones en vivo:** solo los WebSockets van directo del navegador al gateway. El estado de una orden se abre con un ticket de un solo uso, válido 30 segundos, que emite el servidor. El mapa de asientos de un evento abre el canal público del evento, sin ticket: cada retención, liberación o venta aparece al instante en todos los mapas abiertos. Mientras ese canal no está disponible, el mapa lee la disponibilidad cada 5 s.
 
 ## Stack
 

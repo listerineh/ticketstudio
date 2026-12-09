@@ -25,7 +25,7 @@ flowchart LR
 The browser never holds a token.
 
 - **Session:** SvelteKit's server exchanges credentials with ticketmesh auth, keeps the JWT in an httpOnly cookie, and calls the gateway on the user's behalf. That makes it a backend-for-frontend (BFF).
-- **Live updates:** only the WebSocket for live notifications goes straight from the browser to the gateway. It opens with a single-use, 30-second ticket that the server mints.
+- **Live updates:** only WebSockets go straight from the browser to the gateway. An order's status opens with a single-use, 30-second ticket that the server mints. An event's seat map opens the event's public channel, with no ticket: each hold, release or sale shows on every open map at once. While that channel is down, the map reads availability every 5 s.
 
 ## Stack
 
