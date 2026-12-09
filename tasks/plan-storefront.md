@@ -265,6 +265,7 @@ Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone cha
 
 - [ ] S3 live on the mock and ticketmesh; hold on one screen → seat held on another, p95 recorded; budgets.
 - [ ] Review; then Checkpoint F2.
+- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
 
 ### Slice (g): architecture in C4, and contract tests between TicketStudio and ticketmesh
 
@@ -298,12 +299,16 @@ Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api
 
 - [ ] C4 views in both repos, reviewed by the owner on GitHub.
 - [ ] The same contract files pass on both sides; a broken field fails on each.
+- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
 
 ### Checkpoint F2
 
 - [ ] S1–S7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded; axe 0; both languages.
 - [ ] HTTP and WebSocket contract tests pass on both sides; C4 views current in both repos (slice g).
+- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
 - [ ] ticketmesh B12 (with C5 and C7) passes its concurrency, contract and k6 checks; its README and verified-facts updated.
+
+**Every checkpoint (owner, 2026-12-08):** besides its checks, improve the READMEs (en and es) and all the docs of both repos, not only the lines the slice touched; one `docs(...)` commit per repo.
 
 ## Risks and mitigations
 
