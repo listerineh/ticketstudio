@@ -1,0 +1,74 @@
+import { createRequire } from 'node:module';
+import { type Page, expect, test } from '@playwright/test';
+import { registerBuyer } from './accounts.js';
+
+// Checkpoint F2: axe at 0 on every box-office page, in both languages and both themes. The
+// component specs run axe without layout; here the pages are real, fonts and all, so colour
+// contrast is checked too. Places in Pista, not Platea seats: the mock keeps what is held for
+// the whole run, and Platea's seats are counted out by storefront.e2e.ts.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const event = '/events/sample-band-live';
+
+async function expectNoAxeViolations(page: Page, label: string) {
+	await page.addScriptTag({ path: axePath });
+	const found = await page.evaluate(async () => {
+		const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+		const results = await axe.run(document, { resultTypes: ['violations'] });
+		return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+	});
+	expect(found, label).toEqual([]);
+}
+
+/** The same page in Spanish: the locale is the path's first segment. */
+const es = (path: string) => `/es${path === '/' ? '' : path}`;
+
+for (const colorScheme of ['light', 'dark'] as const) {
+	test.describe(`axe, ${colorScheme} theme`, () => {
+		test.use({ colorScheme });
+		test.describe.configure({ mode: 'serial' });
+
+		test('pages anyone can open', async ({ page }) => {
+			for (const path of [
+				'/',
+				event,
+				`${event}/platea`,
+				`${event}/pista?zones=pista:2`,
+				'/auth/login',
+				'/auth/register',
+				'/no-such-page'
+			]) {
+				for (const url of [path, es(path)]) {
+					await page.goto(url);
+					await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+					await expectNoAxeViolations(page, url);
+				}
+			}
+		});
+
+		test('a buyer’s pages: the hold, checkout, the order, My tickets', async ({ page }) => {
+			await registerBuyer(page);
+			await page.goto(`${event}/pista?zones=pista:1`);
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			const bar = page.getByRole('complementary', { name: 'Held for you' });
+			await expect(bar).toBeVisible();
+			const held = `${event}/pista`;
+			await bar.getByRole('link', { name: 'Pay' }).click();
+			await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
+			const checkout = new URL(page.url()).pathname;
+			for (const url of [held, es(held), checkout, es(checkout)]) {
+				await page.goto(url);
+				await expectNoAxeViolations(page, url);
+			}
+			await page.goto(checkout);
+			await page.getByRole('radio', { name: 'Approved card' }).check();
+			await page.getByRole('button', { name: /^Pay / }).click();
+			await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid');
+			const order = new URL(page.url()).pathname;
+			for (const url of [order, es(order), '/orders', es('/orders')]) {
+				await page.goto(url);
+				await expectNoAxeViolations(page, url);
+			}
+		});
+	});
+}
