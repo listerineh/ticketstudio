@@ -57,7 +57,7 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] f4. The map follows the room live (TicketStudio)
   - 2026-12-08: budgets 61/67 KB (owner); e2e mock 56/56 (104 ms), ticketmesh 107 ms; INP 32 ms.
 - [x] Checkpoint (f): live S3 on mock and real, hold → other screen p95, budgets, review; docs improved in both repos
-- [ ] g1. C4 for ticketmesh: L1, L2, L3 orders and notifier, hold → paid (ticketmesh)
+- [x] g1. C4 for ticketmesh: L1, L2, L3 orders and notifier, hold → paid (ticketmesh)
 - [ ] g2. C4 for TicketStudio: L2, L3 of the BFF, checkout and live map (TicketStudio)
 - [ ] g3. Export HTTP and WebSocket contracts from zod; mock tested against them (TicketStudio)
 - [ ] g4. ticketmesh validates its responses against contracts/http in tests and e2e (ticketmesh)

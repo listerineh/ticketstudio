@@ -271,14 +271,14 @@ Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone cha
 
 Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api/schemas.ts` are the HTTP contract, checked only by the real-stack e2e; ticketmesh's `contracts/` covers its own events (JSON Schema) and gRPC (`buf breaking`), not the HTTP and WebSocket API TicketStudio calls. And neither repo has C4 diagrams: ticketmesh's `docs/architecture.md` has flowcharts, TicketStudio only the README's.
 
-**Proposed defaults (to approve):**
+**Defaults, approved by the owner 2026-12-08:**
 
 1. **C4 in Mermaid** (`C4Context`, `C4Container`, `C4Component`, `C4Dynamic`) inside the markdown, so GitHub renders them and no tool is added. Mermaid's C4 is marked experimental; if a view renders badly, that view becomes a flowchart in C4's notation (person, system, container, labelled arrows with protocol).
 2. **Each repo draws its own side and links to the other.** ticketmesh: L1 system context (buyer, organizer, admin, TicketStudio, ticketmesh, the payment provider), L2 containers (gateway, sidecars, the services, Postgres, Mongo, NATS / Pub/Sub, Redis if any), L3 for orders (the saga) and the notifier, and one dynamic view: hold → order → payment → paid on the socket. TicketStudio: L2 (browser, SvelteKit BFF, edge cache, the mocked gateway) and L3 of the BFF (routes, gateway client, session, notifier URL), plus dynamic views for checkout and the live map (C3).
 3. **HTTP and WebSocket contracts as JSON Schema in ticketmesh's `contracts/http/`**, one file per response and message (C1–C7, C3's channel messages, the error body), each with an example, exported from TicketStudio's zod schemas with zod 4's own `z.toJSONSchema` (no new dependency) by `npm run contracts:export`. Consumer-driven: TicketStudio says what it reads; ticketmesh proves it sends it.
 4. **Both sides test against the same files:** TicketStudio checks the export matches the committed files (drift fails CI) and that every mock response validates; ticketmesh validates each service's responses in its integration tests (ajv in Node, `jsonschema` in Python, `santhosh-tekuri/jsonschema` in Go, all already in the repo) and the Go e2e through the gateway. Versions follow ticketmesh's event rules: a new optional field edits v1; anything else is v2, served beside v1 until TicketStudio moves.
 
-- [ ] **Task g1: C4 for ticketmesh (ticketmesh).**
+- [x] **Task g1: C4 for ticketmesh (ticketmesh).** Done 2026-12-09: L1 in Mermaid C4; L2 split in two flowcharts in C4 notation (calls and data, events: one view was unreadable), L3 orders and notifier, the dynamic view as a sequence; all six rendered without errors on Mermaid 11 in the browser. GitHub not yet checked.
   - `docs/architecture.md`: L1, L2, L3 (orders, notifier) and the dynamic hold → paid view, replacing the overview flowchart; the GCP target as an L2 deployment note. README en/es link to it.
   - Acceptance: every container in `docker-compose.yml` and every Cloud Run service in Terraform appears once; every arrow names its protocol (HTTP, gRPC, NATS subject, WebSocket); the diagrams render on GitHub.
   - Files: `docs/architecture.md`, `README.md`, `README.es.md`. Size: S.
