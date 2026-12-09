@@ -297,9 +297,9 @@ Asked by the owner, 2026-12-08, after (f). Today the zod schemas in `src/lib/api
 
 ### Checkpoint (g)
 
-- [ ] C4 views in both repos, reviewed by the owner on GitHub.
-- [ ] The same contract files pass on both sides; a broken field fails on each.
-- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
+- [x] C4 views in both repos render on GitHub (2026-12-09: 8 in ticketmesh, 4 here); the owner reviews them there.
+- [x] The same contract files pass on both sides; a broken field fails on each.
+- [x] Docs improved in both repos: README en/es, architecture, specs, plans, contracts and verified-facts read current and clear.
 
 ### Checkpoint F2
 

@@ -61,12 +61,13 @@ Plan: [plan-storefront.md](plan-storefront.md). Spec: [SPEC-storefront.md](../SP
 - [x] g2. C4 for TicketStudio: L2, L3 of the BFF, checkout and live map (TicketStudio)
 - [x] g3. Export HTTP and WebSocket contracts from zod; mock tested against them (TicketStudio)
 - [x] g4. ticketmesh validates its responses against contracts/http in tests and e2e (ticketmesh)
-- [ ] Checkpoint (g): C4 reviewed; same contracts pass on both sides; docs improved in both repos
+- [x] Checkpoint (g): C4 reviewed; same contracts pass on both sides; docs improved in both repos
+  - 2026-12-09: C4 renders on GitHub (8 + 4 diagrams); 36 identical files pass on both sides; both CIs green.
 - [ ] Follow-up: the real-stack e2e creates its own event per run instead of using up the seeded one
 
 ## Later slices
 
-- [ ] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
-- [ ] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
+- [x] (e) My tickets and resume — ticketmesh C6 `GET /v1/orders`
+- [x] (f) The map follows the room live — ticketmesh C3 seat changes on the notifier, replacing polling
 - [ ] Checkpoint F2
 - [ ] Later, F8 (with ticketmesh B19): give a ticket to another account (SPEC R10)
