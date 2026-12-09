@@ -1,0 +1,253 @@
+/**
+ * The HTTP and WebSocket contract TicketStudio reads from ticketmesh, as JSON Schema (slice g).
+ *
+ * Consumer-driven: the zod schemas in `src/lib/api/schemas.ts` say what the BFF and the browser
+ * parse, and this list turns each one into a JSON Schema file with an example. The files are
+ * committed in `contracts/http/` here and copied to ticketmesh's `contracts/http/`, whose services
+ * prove they send them. `npm run contracts:export` writes them; `contracts.spec.ts` fails when
+ * the committed files differ from what the schemas say.
+ *
+ * Schemas are exported as zod's input: what the raw JSON must look like before parsing. Objects
+ * allow fields TicketStudio does not read, so ticketmesh may add optional fields to a v1 file;
+ * anything else is a v2 served beside v1 (ticketmesh's event rules).
+ */
+import { z } from 'zod';
+import {
+	AccessToken,
+	ActiveHolds,
+	Availability,
+	CatalogEvent,
+	ErrorEnvelope,
+	EventChannelMessage,
+	EventPage,
+	Hold,
+	LimitExceeded,
+	NotificationList,
+	Order,
+	OrderChannelMessage,
+	OrderPage,
+	Registered,
+	SeatSummary,
+	SeatsUnavailable,
+	WsTicket,
+	ZoneUnavailable
+} from '#lib/api/schemas.js';
+import { sample } from '../mocks/fixtures.js';
+import { availabilityFor, mixedEvent } from '../mocks/venues.js';
+
+export interface HttpContract {
+	/** File name stem: `<name>.v1.schema.json` and `examples/<name>.v1.json`. */
+	name: string;
+	/** The storefront contract it belongs to (SPEC-storefront.md), or `platform`. */
+	contract: string;
+	/** Where ticketmesh sends it: method and path, or the socket. */
+	sentBy: string[];
+	description: string;
+	schema: z.ZodType;
+	example: unknown;
+}
+
+const availability = { ...availabilityFor(mixedEvent), seq: 41 };
+const [firstSeat] = Object.keys(availability.seats);
+const [firstZone] = Object.keys(availability.zones);
+
+export const HTTP_CONTRACTS: HttpContract[] = [
+	{
+		name: 'auth.registered',
+		contract: 'platform',
+		sentBy: ['POST /v1/auth/register → 201'],
+		description: 'A new account.',
+		schema: Registered,
+		example: sample.registered
+	},
+	{
+		name: 'auth.token',
+		contract: 'platform',
+		sentBy: ['POST /v1/auth/token → 200'],
+		description: 'An access token for a user, RS256-signed by auth.',
+		schema: AccessToken,
+		example: sample.token
+	},
+	{
+		name: 'catalog.event',
+		contract: 'C1, C7',
+		sentBy: [
+			'GET /v1/events/{id} → 200',
+			'GET /v1/events/slug/{slug} → 200',
+			'POST /v1/events → 201',
+			'POST /v1/events/{id}/publish → 200'
+		],
+		description:
+			'One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document.',
+		schema: CatalogEvent,
+		example: mixedEvent
+	},
+	{
+		name: 'catalog.event-page',
+		contract: 'platform',
+		sentBy: ['GET /v1/events → 200'],
+		description: 'Published events, a page at a time, and the cursor of the next page or null.',
+		schema: EventPage,
+		example: { items: [sample.event], nextCursor: null }
+	},
+	{
+		name: 'inventory.seats',
+		contract: 'platform',
+		sentBy: ['GET /v1/inventory/events/{id}/seats → 200'],
+		description: "An event's seat counts.",
+		schema: SeatSummary,
+		example: sample.seats
+	},
+	{
+		name: 'inventory.availability',
+		contract: 'C2',
+		sentBy: ['GET /v1/inventory/events/{id}/availability → 200'],
+		description:
+			"Every seat's state and every standing zone's free places, with the seq of the last change this state includes (C3 applies the changes after it).",
+		schema: Availability,
+		example: availability
+	},
+	{
+		name: 'inventory.hold',
+		contract: 'C4',
+		sentBy: ['POST /v1/inventory/holds → 201', 'GET /v1/inventory/holds/{id} → 200'],
+		description: 'A hold on seats and standing places, with its prices and when it lapses.',
+		schema: Hold,
+		example: sample.hold
+	},
+	{
+		name: 'inventory.active-holds',
+		contract: 'C6',
+		sentBy: ['GET /v1/inventory/holds?status=held → 200'],
+		description: "The caller's active holds: what a reload or a new tab resumes.",
+		schema: ActiveHolds,
+		example: { items: [sample.hold] }
+	},
+	{
+		name: 'orders.order',
+		contract: 'C5',
+		sentBy: ['POST /v1/orders → 201 or 200', 'GET /v1/orders/{id} → 200'],
+		description:
+			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before.',
+		schema: Order,
+		example: sample.order
+	},
+	{
+		name: 'orders.order-page',
+		contract: 'C6',
+		sentBy: ['GET /v1/orders → 200'],
+		description: "The caller's orders, newest first, and the cursor of the next page or null.",
+		schema: OrderPage,
+		example: { items: [sample.order], nextCursor: null }
+	},
+	{
+		name: 'notifications.list',
+		contract: 'platform',
+		sentBy: ['GET /v1/notifications → 200'],
+		description: "The caller's notifications, newest first.",
+		schema: NotificationList,
+		example: { items: [sample.notification] }
+	},
+	{
+		name: 'notifications.ws-ticket',
+		contract: 'platform',
+		sentBy: ['POST /v1/notifications/ws-ticket → 200'],
+		description: 'A single-use ticket that opens the order socket.',
+		schema: WsTicket,
+		example: sample.wsTicket
+	},
+	{
+		name: 'notifications.order-channel-message',
+		contract: 'platform',
+		sentBy: ['WebSocket /v1/notifications/ws?ticket=…'],
+		description: "One message on an order's socket: ready once it listens, then each outcome.",
+		schema: OrderChannelMessage,
+		example: { type: 'notification', notification: sample.notification }
+	},
+	{
+		name: 'notifications.event-channel-message',
+		contract: 'C3',
+		sentBy: ['WebSocket /v1/notifications/events/{eventId}/ws'],
+		description:
+			"One message on an event's public channel: ready once it listens, then each numbered change to its seats and zones, as absolute states.",
+		schema: EventChannelMessage,
+		example: {
+			type: 'availability',
+			availability: {
+				eventId: mixedEvent.id,
+				seq: 42,
+				seats: { [firstSeat]: 'held' },
+				zones: { [firstZone]: { available: 199 } }
+			}
+		}
+	},
+	{
+		name: 'error',
+		contract: 'platform',
+		sentBy: ['every 4xx and 5xx'],
+		description:
+			'The error body. `details` depends on `code`: see error.seats-unavailable, error.zone-unavailable and error.limit-exceeded.',
+		schema: ErrorEnvelope,
+		example: {
+			error: {
+				code: 'seats_unavailable',
+				message: 'some seats are not available',
+				request_id: 'req-0001',
+				details: { unavailable: ['floor-A-1'] }
+			}
+		}
+	},
+	{
+		name: 'error.seats-unavailable',
+		contract: 'C4',
+		sentBy: ['POST /v1/inventory/holds → 409 seats_unavailable, as error.details'],
+		description: 'The seats someone else holds or bought.',
+		schema: SeatsUnavailable,
+		example: { unavailable: ['floor-A-1'] }
+	},
+	{
+		name: 'error.zone-unavailable',
+		contract: 'C4',
+		sentBy: ['POST /v1/inventory/holds → 409 zone_unavailable, as error.details'],
+		description: 'The standing zones short of places, and what each has left.',
+		schema: ZoneUnavailable,
+		example: { zones: [{ zoneId: firstZone, available: 1 }] }
+	},
+	{
+		name: 'error.limit-exceeded',
+		contract: 'C4',
+		sentBy: ['POST /v1/inventory/holds → 422 limit_exceeded, as error.details'],
+		description: "The event's purchase limit the hold went over.",
+		schema: LimitExceeded,
+		example: { limit: { maxPerOrder: 6 } }
+	}
+];
+
+const ID_BASE = 'https://github.com/listerineh/ticketmesh/contracts/http/';
+
+const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+
+/** Every file `contracts/http/` should hold, by its path there, with its exact text. */
+export function exportHttpContracts(): Map<string, string> {
+	const files = new Map<string, string>();
+	for (const c of HTTP_CONTRACTS) {
+		const file = `${c.name}.v1.schema.json`;
+		const { $schema, ...body } = z.toJSONSchema(c.schema, {
+			target: 'draft-2020-12',
+			io: 'input',
+			unrepresentable: 'any'
+		});
+		files.set(
+			file,
+			json({
+				$schema,
+				$id: `${ID_BASE}${file}`,
+				title: `${c.name} v1`,
+				description: `${c.description} Contract: ${c.contract}. Sent by ticketmesh: ${c.sentBy.join('; ')}. Read by TicketStudio; exported from its zod schemas (src/contracts/http.ts).`,
+				...body
+			})
+		);
+		files.set(`examples/${c.name}.v1.json`, json(c.example));
+	}
+	return files;
+}

@@ -331,6 +331,15 @@ export const Notification = z.object({
 export type Notification = z.infer<typeof Notification>;
 
 export const NotificationList = z.object({ items: z.array(Notification) });
+/**
+ * What an order's socket sends (`/v1/notifications/ws?ticket=…`): `ready` once it listens, then
+ * each of the buyer's order outcomes. The page reads only `type` and `notification.orderId`.
+ */
+export const OrderChannelMessage = z.discriminatedUnion('type', [
+	z.object({ type: z.literal('ready') }),
+	z.object({ type: z.literal('notification'), notification: Notification })
+]);
+export type OrderChannelMessage = z.infer<typeof OrderChannelMessage>;
 export const WsTicket = z.object({
 	ticket: z.string().min(1),
 	expiresInMs: z.number().int().positive()

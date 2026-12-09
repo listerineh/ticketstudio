@@ -5,10 +5,9 @@
  * `notifier-socket.ts` serves these over a real WebSocket for the browser.
  */
 import { randomBytes } from 'node:crypto';
-import type { Notification, WsTicket } from '#lib/api/schemas.js';
+import type { Notification, OrderChannelMessage, WsTicket } from '#lib/api/schemas.js';
 
-export type NotifierMessage =
-	{ type: 'ready' } | { type: 'notification'; notification: Notification };
+export type NotifierMessage = OrderChannelMessage;
 type Listener = (message: NotifierMessage) => void;
 
 const tickets = new Map<string, { buyerId: string; expiresAt: number }>();
