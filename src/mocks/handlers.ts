@@ -6,13 +6,20 @@
 import { http, HttpResponse } from 'msw';
 import { BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
 import { ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
-import { activeHolds, getHold, placeHold, releaseHold } from './holds.js';
+import { publishAvailability } from './availability-feed.js';
+import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
 import { getOrder, listOrders, placeOrderFromHold } from './orders.js';
 import { availabilityFor, background, largeEvent, mixedEvent } from './venues.js';
 
 /** Every event the mock knows, layout v1 and v2. */
 const events = [sample.event, mixedEvent, largeEvent];
+
+// A hold placed, released, paid or run out reaches the event's channel (C3) at once.
+onHoldsChange((eventId) => {
+	const event = events.find((e) => e.id === eventId);
+	if (event) publishAvailability(event, availabilityFor);
+});
 
 export const GATEWAY = 'http://gateway.mock';
 
@@ -119,7 +126,7 @@ export const handlers = [
 	http.get(`${GATEWAY}/v1/inventory/events/:id/availability`, ({ params }) => {
 		const event = events.find((e) => e.id === params.id && e.status === 'published');
 		return event
-			? HttpResponse.json(availabilityFor(event))
+			? HttpResponse.json(publishAvailability(event, availabilityFor))
 			: errorResponse(404, 'not_found', `no inventory for event ${params.id}`);
 	}),
 	http.post(`${GATEWAY}/v1/inventory/holds`, async ({ request }) => {

@@ -18,6 +18,10 @@ export function notifierOrigin(
 export const notifierSocketUrl = (origin: string, ticket: string) =>
 	`${origin}${NOTIFIER_PATH}?ticket=${encodeURIComponent(ticket)}`;
 
+/** An event's public channel (C3): anonymous, so no ticket; the page may compose it itself. */
+export const eventChannelUrl = (origin: string, eventId: string) =>
+	`${origin}/v1/notifications/events/${encodeURIComponent(eventId)}/ws`;
+
 /**
  * Lets pages reach the notifier: SvelteKit writes the CSP from static config (vite.config.ts),
  * while the gateway's address is known only at run time. Adds the origin to `connect-src` and

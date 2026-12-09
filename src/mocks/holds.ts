@@ -25,8 +25,25 @@ interface MockHold {
 const holds = new Map<string, MockHold>();
 let ttlMs = 10 * 60 * 1000;
 
+/**
+ * Who hears that an event's seats or places changed: a hold placed, released, paid or run
+ * out (the event channel, availability-feed.ts). A lapse is heard when it happens, where
+ * ticketmesh's sweeper hears it within 15 s.
+ */
+const changeListeners = new Set<(eventId: string) => void>();
+const lapses = new Set<ReturnType<typeof setTimeout>>();
+
+export function onHoldsChange(listener: (eventId: string) => void): () => void {
+	changeListeners.add(listener);
+	return () => changeListeners.delete(listener);
+}
+
+const changed = (eventId: string) => changeListeners.forEach((listener) => listener(eventId));
+
 export function resetHolds(options: { ttlMs?: number } = {}) {
 	holds.clear();
+	lapses.forEach(clearTimeout);
+	lapses.clear();
 	ttlMs = options.ttlMs ?? 10 * 60 * 1000;
 }
 
@@ -71,6 +88,7 @@ export function confirmHold(id: string, buyerId: string): boolean {
 	const h = holds.get(id);
 	if (!h || h.buyerId !== buyerId || !isActive(h)) return false;
 	h.hold = { ...h.hold, status: 'confirmed' };
+	changed(h.hold.eventId);
 	return true;
 }
 
@@ -174,6 +192,13 @@ export function placeHold(
 			places.reduce((sum, z) => sum + z.priceCents * z.quantity, 0)
 	};
 	holds.set(hold.holdId, { hold, buyerId, key, request, released: false });
+	const lapse = setTimeout(() => {
+		lapses.delete(lapse);
+		if (holds.get(hold.holdId)?.hold.status === 'held') changed(hold.eventId);
+	}, ttlMs + 1);
+	lapse.unref?.();
+	lapses.add(lapse);
+	changed(hold.eventId);
 	return { kind: 'created', hold };
 }
 
@@ -188,6 +213,7 @@ export function releaseHold(id: string, buyerId: string): 'released' | 'not_foun
 	if (!h || h.buyerId !== buyerId) return 'not_found';
 	if (!isActive(h)) return 'not_active';
 	h.released = true;
+	changed(h.hold.eventId);
 	return 'released';
 }
 

@@ -244,7 +244,7 @@ Moved out of (c) by the owner, 2026-12-04. inventory publishes seat and zone cha
 3. **Polling only as the fallback:** while the socket is open the map does not poll; if it drops, polling at 5 s resumes until it reconnects.
 4. **Public channel limits:** anonymous, read-only, per event; at most 4 sockets per IP per event and a cap per instance, so a page left open in many tabs or a script cannot exhaust a replica.
 
-- [ ] **Task f1: the contract C3 and the mock (TicketStudio).**
+- [x] **Task f1: the contract C3 and the mock (TicketStudio).** Done 2026-12-08: 215 server tests (15 new); not used by a page until f4.
   - `AvailabilityDelta` in `schemas.ts`; the mock notifier serves `/v1/notifications/events/{id}/ws` and pushes a delta on every mock hold, release, payment and lapse; `followAvailability` in the browser: apply consecutive deltas, read C2 on a gap, poll when closed.
   - Acceptance: unit tests (fake socket): deltas applied in order; a gap reads C2 once; a closed socket polls every 5 s and stops on reconnect; a malformed message is ignored and logged.
   - Files: `src/lib/api/schemas.ts`, `src/mocks/notifier.ts`, `src/lib/components/seat-map/follow-availability.ts` (+ spec). Size: M.

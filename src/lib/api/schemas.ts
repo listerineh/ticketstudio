@@ -158,10 +158,37 @@ export type SeatState = z.infer<typeof SeatState>;
 export const Availability = z.object({
 	eventId: uuid,
 	version: z.number().int().min(0),
+	/**
+	 * The last change this state includes (C3): the event's channel numbers each change, so a
+	 * page reads this once and applies the deltas after it. Optional until inventory sends it
+	 * (slice f, task f2); without it a page keeps polling.
+	 */
+	seq: z.number().int().min(0).optional(),
 	seats: z.record(seatId, SeatState),
 	zones: z.record(blockId, z.object({ available: z.number().int().min(0) }))
 });
 export type Availability = z.infer<typeof Availability>;
+
+/**
+ * One change to an event's seats and standing zones, on the notifier's public channel for
+ * that event (C3, `/v1/notifications/events/{eventId}/ws`): only what changed, numbered one
+ * after another per event. A page applies `seq` = its last + 1; a gap means it missed one,
+ * so it reads C2 again.
+ */
+export const AvailabilityDelta = z.object({
+	eventId: uuid,
+	seq: z.number().int().min(1),
+	seats: z.record(seatId, SeatState),
+	zones: z.record(blockId, z.object({ available: z.number().int().min(0) }))
+});
+export type AvailabilityDelta = z.infer<typeof AvailabilityDelta>;
+
+/** What the event channel sends: `ready` once it listens, then each change. */
+export const EventChannelMessage = z.discriminatedUnion('type', [
+	z.object({ type: z.literal('ready') }),
+	z.object({ type: z.literal('availability'), availability: AvailabilityDelta })
+]);
+export type EventChannelMessage = z.infer<typeof EventChannelMessage>;
 
 /** The most tickets one hold takes, seats and standing places together (inventory's cap). */
 export const MAX_TICKETS_PER_HOLD = 10;
