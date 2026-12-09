@@ -126,10 +126,13 @@
 		zones = parseZones(query.get('zones'));
 	});
 
-	// A picked seat someone else took meanwhile leaves the pick, and the buyer is told.
+	// A picked seat someone else took meanwhile leaves the pick, and the buyer is told. Not while
+	// our own hold is on its way: the channel can show our seats held before its answer arrives,
+	// and the answer says what happened (a seat someone else took comes back as a 409).
 	$effect(() => {
 		if (live.changes === 0) return;
 		untrack(() => {
+			if (holding) return;
 			const pruned = pruneTaken(picked, live.states);
 			if (!pruned.taken.length) return;
 			setPicked(pruned.seats, zones);

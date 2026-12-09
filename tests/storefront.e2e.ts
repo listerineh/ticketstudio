@@ -408,6 +408,38 @@ test.describe('b4: holding the pick', () => {
 			await context.close();
 		});
 
+		// ticketmesh publishes the hold on the event's channel as it commits, so the map can show
+		// the seat held before the hold's own answer arrives. Found on the real stack 2026-12-09:
+		// the page took that for someone else's hold, emptied the pick and lost the answer.
+		test('our own hold seen first on the live map is not someone else’s', async ({ browser }) => {
+			const scout = await browser.newPage();
+			const [id] = await freeSeats(scout, 1);
+			await scout.close();
+			const context = await browser.newContext();
+			const page = await context.newPage();
+			await registerBuyer(page);
+			await page.goto(withSeats([id]));
+			await expect(page.locator(`[data-seat="${id}"]`)).toHaveAttribute('data-state', 'available');
+			// The answer waits until the map shows the seat held.
+			await page.route(
+				(url) => url.search.startsWith('?/hold'),
+				async (route) => {
+					const response = await route.fetch();
+					await expect(page.locator(`[data-seat="${id}"]`)).not.toHaveAttribute(
+						'data-state',
+						'available'
+					);
+					await route.fulfill({ response });
+				}
+			);
+			await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+			await expect(bar(page)).toContainText(name(id));
+			await expect(page.getByText('Someone else just took', { exact: false })).toHaveCount(0);
+			await bar(page).getByRole('button', { name: 'Release' }).click();
+			await expect(bar(page)).toHaveCount(0);
+			await context.close();
+		});
+
 		test('one hold per event: a second tab is told, shows the first hold and holds nothing', async ({
 			page
 		}) => {
