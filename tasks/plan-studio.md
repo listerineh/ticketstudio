@@ -129,7 +129,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 What catalog does today (read 2026-12-10): `POST /v1/events` already creates a **draft** owned by the caller's business, but it takes the whole event at once (slug, currency, a seat map with every price; `limits` optional), there is no `PATCH`, an event has no description, and `POST /v1/events/{id}/publish` does not ask for a purchase limit. `Limits` is `{ maxPerOrder: 1–50 }` or `{ onePerAccount: true }`.
 
-Decisions for this slice (proposed; **to confirm by the owner** before d1):
+Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 - **A draft may be partial.** The wizard saves at every step, so a draft holds only what is filled in: the details first, then a layout (copied from a venue or new), then prices, then the limit. catalog accepts a draft without `seatMap`, prices or `limits`, and **publish refuses** (422 `event_incomplete`, naming the missing fields) until all are there. A published event is unchanged.
 - **`PATCH /v1/events/{id}` edits a draft**, a JSON merge patch of the top-level fields (`name`, `description`, `startsAt`, `venue`, `seatMap`, `limits`), with the `version` it was read at, as venues do: stale is 409 `version_conflict`; once published it is 409 `event_not_draft`. Only the business's own drafts (another business's is 404).
