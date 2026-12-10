@@ -26,8 +26,8 @@ Out of v1 (later phases, as SPEC.md orders them): referral links and discounts (
 
 New contracts continue the numbering of [SPEC-storefront.md](SPEC-storefront.md) (C1–C7), each as JSON Schema in `contracts/http/` first, mocked, then built:
 
-- **C8, roles and business accounts (B11):** the token carries `buyer`, `business` or `admin` and, for business members, a `businessId`; an admin endpoint creates a business with its first member; sidecar policies move from `organizer` to `business` and `admin`. A business member acts only on its business's events and venues (403 otherwise).
-- **C9, refresh tokens (B11, SPEC gap 5):** `POST /v1/auth/token` also returns a refresh token; `POST /v1/auth/refresh` rotates it; a reused refresh token revokes the family. The BFF keeps both in httpOnly cookies and refreshes before expiry.
+- **C8, roles and business accounts (B11), ✅ built (ticketmesh phase 11, F3 slice a):** the token carries `buyer`, `business` or `admin` and, for business members, a `businessId`; an admin endpoint creates a business with its first member; sidecar policies move from `organizer` to `business` and `admin`. A business member acts only on its business's events and venues (403 otherwise).
+- **C9, refresh tokens (B11, SPEC gap 5), ✅ built (ticketmesh phase 11, F3 slice a):** `POST /v1/auth/token` also returns a refresh token; `POST /v1/auth/refresh` rotates it; a reused refresh token revokes the family. The BFF keeps both in httpOnly cookies and refreshes before expiry.
 - **C10, venue library (B12):** `GET/POST /v1/venues`, `GET/PATCH /v1/venues/{id}` and saved layouts (`layout v2` blocks, the same schema events use), scoped to the business.
 - **C11, drafts and my events (catalog):** `POST /v1/events` creates a **draft** owned by the business; `PATCH /v1/events/{id}` edits a draft (409 once published); `GET /v1/events?mine=true` (or a business route) lists the business's events in every status; `POST /v1/events/{id}/publish` as today, refused while required fields (limit, prices) are missing.
 

@@ -130,3 +130,14 @@ Only numbers that were measured, each with how it was measured and under what co
   - **Tap Pay → "Paid" on screen** (SPEC: the saga's time + at most 300 ms), timed in the page from Pay's submit to "Paid" in the DOM, across the redirect: mock, 20 pays, p50 313 ms, p95 315 ms (the mock settles after 300 ms); ticketmesh, 10 pays, p50 **734 ms**, p95 **806 ms**. The page's own share, from the notifier's message to "Paid" painted: mock p95 11 ms, ticketmesh p95 **29 ms** (p50 17 ms), every pay heard on the socket first.
   - **JavaScript, gzip:** order page 53.5 KB, checkout 56.4 KB (budgets 60 KB each); event page 59.0 KB, picker 63.7 KB, unchanged.
   - **Bug found in review:** a hold the buyer had released said "Your hold ran out" at checkout; only an expired hold does now, and a released one says it isn't here (e2e on both stacks).
+
+## Phase 3 (studio, F3)
+
+- 2026-12-09, **Checkpoint (a)** (business accounts, refresh tokens, the Studio door), production build:
+  - **E2E against the mock:** 100 of 100 (55.9 s) with the bundle budgets, and the lapse suite 3 of 3. That suite gives mock access tokens 4 seconds (`MOCK_ACCESS_TTL_SECONDS`): a business member is still signed in on the Studio after the token and its cookie ran out, and the two hold-lapse tests pass while every request renews the session.
+  - **E2E against ticketmesh** on Compose (`E2E_GATEWAY=real`, after `make down && make e2e`): 98 passed, 2 skipped (the polling tests, mock only). Each run creates a business through the admin endpoint (`tests/global-setup.ts`); its member logs in, lands on `/studio`, and keeps the session after the access cookie is cleared, with a new refresh token.
+  - **axe** on `/studio` and `/es/studio`, light and dark: 0 violations, on both stacks.
+  - **Unit:** 256 server tests pass, among them `resumeSession` (one trade per refresh token, shared by concurrent requests; a refused token ends the session, a gateway outage keeps the access token).
+  - **Contracts:** C8 (`admin.business`) and C9 (`auth.token`) are byte-identical in both repos (`diff -r contracts/http` prints nothing).
+  - **JavaScript, gzip, unchanged by the slice:** event page 60.8 KB, picker 66.5 KB, checkout 56.6 KB, order page 53.7 KB, My tickets 55.3 KB.
+  - **ticketmesh B11:** identity and catalog unit and integration tests and the full `make e2e` pass (its verified-facts, 2026-12-09).

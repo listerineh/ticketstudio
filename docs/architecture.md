@@ -78,11 +78,11 @@ flowchart LR
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
-        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookies, claims for the UI,<br/>refresh before the token runs out</sub>"]
+        session["<b>session</b><br/><sub>[Component: session.ts, refresh.ts]<br/>httpOnly cookies, claims for the UI,<br/>one refresh per token, shared</sub>"]
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
-        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C7</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
@@ -98,6 +98,29 @@ flowchart LR
 ```
 
 `gateway-instance.ts` and `notifier-instance.ts` pick the real gateway or the mock for the current request. Browser-side, `LiveAvailability` with `followAvailability` (the live map) and `followOrder` (an order's status) open the sockets the BFF names.
+
+## Dynamic view: a session that renews (C9)
+
+The access token lasts 15 minutes; the refresh token, 30 days. Before each request the hook looks at the access token: gone, or under a minute left, it trades the refresh token once. Requests that arrive together share that one trade, because ticketmesh answers a token spent twice within 5 s with the same pair and revokes the family after that.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant H as hooks + session
+    participant A as ticketmesh auth
+    B->>H: GET /studio (ts_refresh, ts_session gone or about to expire)
+    H->>A: POST /v1/auth/refresh (one trade per token, shared)
+    alt refresh token valid
+        A-->>H: new access + refresh token
+        H-->>B: page, with both cookies set again
+    else refused (spent late, revoked, expired)
+        A-->>H: 401 invalid_refresh
+        H-->>B: both cookies deleted, then the guard sends the visitor to log in
+    else gateway down
+        H-->>B: the access token is kept while it lasts
+    end
+```
 
 ## Dynamic view: checkout
 

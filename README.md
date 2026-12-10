@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2 (the box office) is done: slices (a) to (g) are built and checked against ticketmesh, and both repos test the same HTTP contract. Checkpoint F2 closed it on 2026-12-09: every story passes against the mock and against ticketmesh, within its budgets (event page LCP 0.8 s), with axe at 0 in both languages. Next is F3, the studio. A buyer can:
+> **Status:** phase F2 (the box office) is done: slices (a) to (g) are built and checked against ticketmesh, and both repos test the same HTTP contract. Checkpoint F2 closed it on 2026-12-09: every story passes against the mock and against ticketmesh, within its budgets (event page LCP 0.8 s), with axe at 0 in both languages. F3, the studio, is under way: its slice (a) closed on 2026-12-09, so a business member logs in to the Studio and stays signed in while working, because the session renews itself with ticketmesh's refresh tokens. A buyer can:
 >
 > - browse events and open a section;
 > - pick seats and standing places across sections, while other buyers' holds show on the map as they happen;
@@ -72,22 +72,23 @@ The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves
 
 Each frontend phase lands with the ticketmesh phase it needs, and the whole system runs locally while both grow ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-| Phase | What it delivers                                                                                       | ticketmesh phase               | Status                                                                  |
-| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------- |
-| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done                                                                 |
-| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | ✅ done                                                                 |
-| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🚧 in progress: business accounts, sessions that renew, the Studio door |
-| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned                                                               |
-| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned                                                               |
-| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned                                                               |
-| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned                                                               |
-| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned                                                               |
+| Phase | What it delivers                                                                                       | ticketmesh phase               | Status                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------- |
+| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done                                                                                  |
+| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | ✅ done                                                                                  |
+| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🚧 in progress: slice (a) done (business accounts, sessions that renew, the Studio door) |
+| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned                                                                                |
+| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned                                                                                |
+| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned                                                                                |
+| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned                                                                                |
+| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned                                                                                |
 
 ## Documentation
 
 - [SPEC.md](SPEC.md): objective, stack, capability map, backend contract and gaps, design principles, testing strategy
 - [tasks/plan.md](tasks/plan.md): the phase 1 plan, task by task, with acceptance criteria
 - [SPEC-storefront.md](SPEC-storefront.md) and [tasks/plan-storefront.md](tasks/plan-storefront.md): phase F2, its screens, the backend contract (C1–C7) and the slices (a)–(g)
+- [SPEC-studio.md](SPEC-studio.md) and [tasks/plan-studio.md](tasks/plan-studio.md): phase F3, the Studio, its contract with ticketmesh B11 and B12 (C8–C11) and the slices (a)–(e)
 - [contracts/http](contracts/http): the HTTP and WebSocket contract TicketStudio reads from ticketmesh, as JSON Schema with an example each. They are exported from the zod schemas by `npm run contracts:export`; a test fails when they drift, and the mock is checked against them.
 - [docs/architecture.md](docs/architecture.md): C4 views (containers, the BFF, checkout, the live seat map) and the edge-cache rules
 - [ticketmesh's docs/observability.md](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): follow a request from this app through the backend: the gateway's `X-Trace-Id`, the trace in Jaeger, the Grafana dashboards

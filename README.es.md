@@ -10,7 +10,7 @@ TicketStudio es el producto web sobre ticketmesh, un backend de venta de entrada
 
 Es un proyecto de portafolio y de aprendizaje, construido fase por fase. Solo se afirman cifras medidas: ver [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Estado:** fase F2 (la boletería) terminada: los slices (a) a (g) están hechos y verificados contra ticketmesh, y los dos repos prueban el mismo contrato HTTP. El checkpoint F2 la cerró el 2026-12-09: cada historia pasa contra el mock y contra ticketmesh, dentro de sus presupuestos (LCP de la página del evento 0.8 s), con axe en 0 en los dos idiomas. Sigue F3, el estudio. Un comprador ya puede:
+> **Estado:** fase F2 (la boletería) terminada: los slices (a) a (g) están hechos y verificados contra ticketmesh, y los dos repos prueban el mismo contrato HTTP. El checkpoint F2 la cerró el 2026-12-09: cada historia pasa contra el mock y contra ticketmesh, dentro de sus presupuestos (LCP de la página del evento 0.8 s), con axe en 0 en los dos idiomas. F3, el estudio, está en marcha: su slice (a) se cerró el 2026-12-09, así que un miembro de un negocio entra al Estudio y sigue con la sesión abierta mientras trabaja, porque la sesión se renueva sola con los refresh tokens de ticketmesh. Un comprador ya puede:
 >
 > - ver eventos y abrir una sección;
 > - elegir asientos y lugares de pie en varias secciones, y ver en el mapa las reservas de otros compradores en el momento en que ocurren;
@@ -72,22 +72,23 @@ La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo
 
 Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y todo el sistema corre en local mientras ambos crecen ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-| Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado                                                                           |
-| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------- |
-| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | ✅ hecha                                                                         |
-| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | ✅ hecha                                                                         |
-| F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🚧 en curso: cuentas de negocio, sesiones que se renuevan, la puerta del Estudio |
-| F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada                                                                    |
-| F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada                                                                    |
-| F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada                                                                    |
-| F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada                                                                    |
-| F8   | Entregar una entrada: un comprador pasa una entrada pagada a otra cuenta                                    | B19 entradas y transferencia       | 🗓 planificada                                                                    |
+| Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado                                                                                             |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | ✅ hecha                                                                                           |
+| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | ✅ hecha                                                                                           |
+| F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🚧 en curso: slice (a) lista (cuentas de negocio, sesiones que se renuevan, la puerta del Estudio) |
+| F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada                                                                                      |
+| F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada                                                                                      |
+| F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada                                                                                      |
+| F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada                                                                                      |
+| F8   | Entregar una entrada: un comprador pasa una entrada pagada a otra cuenta                                    | B19 entradas y transferencia       | 🗓 planificada                                                                                      |
 
 ## Documentación
 
 - [SPEC.md](SPEC.md): objetivo, stack, mapa de módulos, contrato con el backend y sus huecos, principios de diseño, estrategia de tests
 - [tasks/plan.md](tasks/plan.md): el plan de la fase 1, tarea por tarea, con criterios de aceptación
 - [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(g)
+- [SPEC-studio.md](SPEC-studio.md) y [tasks/plan-studio.md](tasks/plan-studio.md): la fase F3, el Estudio, su contrato con ticketmesh B11 y B12 (C8–C11) y los slices (a)–(e)
 - [contracts/http](contracts/http): el contrato HTTP y WebSocket que TicketStudio lee de ticketmesh, en JSON Schema con un ejemplo cada uno. Se exportan desde los esquemas zod con `npm run contracts:export`; un test falla si se desincronizan, y el mock se valida contra ellos.
 - [docs/architecture.md](docs/architecture.md): vistas C4 (contenedores, el BFF, el checkout, el mapa en vivo) y las reglas de caché del edge
 - [docs/observability.md de ticketmesh](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): seguir una petición de esta app por el backend: el `X-Trace-Id` del gateway, la traza en Jaeger, los dashboards de Grafana

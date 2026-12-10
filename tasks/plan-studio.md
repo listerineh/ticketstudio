@@ -4,7 +4,7 @@ Spec: [SPEC-studio.md](../SPEC-studio.md) (approved 2026-12-09). Task list: [tod
 
 ## Overview
 
-Five vertical slices (a–e), each landing in both repositories in the same order, as in F2: the contract as JSON Schema and zod with a stateful mock and tests in TicketStudio; the UI against the mock; the endpoint in ticketmesh with its own tests; the same e2e on the real stack. Slice (a) is planned task by task below; the later slices list their tasks and are detailed at the checkpoint before each, as F2 did.
+Five vertical slices (a–e), each landing in both repositories in the same order, as in F2: the contract as JSON Schema and zod with a stateful mock and tests in TicketStudio; the UI against the mock; the endpoint in ticketmesh with its own tests; the same e2e on the real stack. Slices (a) and (b) are planned task by task below; the later slices list their tasks and are detailed at the checkpoint before each, as F2 did.
 
 ## Architecture decisions
 
@@ -50,15 +50,40 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
 
 ### Checkpoint (a)
 
-- [ ] T1 passes e2e against the mock in CI and against ticketmesh locally; ticketmesh B11's unit, integration and e2e pass; C8–C9 identical in both repos.
-- [ ] Docs in both repos (README en/es, ADR 0010, architecture, contracts, verified-facts); then plan slice (b) in detail.
+- [x] T1 passes e2e against the mock in CI and against ticketmesh locally; ticketmesh B11's unit, integration and e2e pass; C8–C9 identical in both repos. (2026-12-09: mock 100/100 and lapse 3/3; ticketmesh 98 passed, 2 skipped; `diff -r contracts/http` empty; see verified-facts in both repos.)
+- [x] Docs in both repos (README en/es, ADR 0010, architecture, contracts, verified-facts); then plan slice (b) in detail.
 
 ### Slice (b): my events (T2)
 
-- [ ] b1. Contract C11's list (my business's events in every status) and the mock.
-- [ ] b2. catalog: the business's events, every status, newest first, paginated (ticketmesh).
-- [ ] b3. `/studio`: the list with date, venue, status and tickets left; empty, loading and error states; budget ≤ 60 KB.
-- [ ] Checkpoint (b).
+Decisions for this slice (to confirm with the owner before b1):
+
+- **The route is the business's own, `GET /v1/business/events?limit&cursor`**, not `GET /v1/events?mine=true`: `GET /v1/events` is public, so the sidecar does not check a token there and catalog would not know the caller. A new gateway prefix `/v1/business` goes to catalog's sidecar, with the policy `GET /v1/business=role:business`.
+- **Every status, newest first:** ordered by `createdAt` then `id`, both descending, with an opaque keyset cursor like C6; a member sees only events whose `businessId` is theirs (events from before businesses are not listed). Mongo index `{ businessId: 1, createdAt: -1, _id: -1 }`.
+- **The page reuses C1's event item** (`catalog.event`), so the Studio reads the same shape as the box office; a new page schema, `catalog.business-event-page.v1`, says what the list is.
+- **Tickets left come from C2**, which the BFF already reads: for the published events on the page (at most 20), in parallel, each under the gateway client's deadline; a draft shows "Not on sale yet", and an answer that fails shows "—" without failing the page. No backend change; a summary endpoint waits until a page of 20 is measured too slow.
+- **Open, to decide before b2 (changes C1, so it needs the owner's word):** catalog's public reads show drafts today. `GET /v1/events` without `status` lists them, `?status=draft` lists only them, and `GET /v1/events/{id}` and `/slug/{slug}` return them. From slice (d), businesses keep unfinished events there. Proposal: public reads see published events only (a draft is 404 to them, the public list ignores `status=draft`), and drafts are read through the business route. TicketStudio's box office reads published events only, so it does not change.
+
+- [ ] **Task b1: contract for C11's list, the mock and the gateway client (TicketStudio).**
+  - Schema: `BusinessEventPage` (`items`: C1 events, `nextCursor`), exported as `catalog.business-event-page.v1` with an example; `gateway.businessEvents(token, { limit, cursor })` returns a typed `Result`.
+  - Mock: events carry the creating member's business (the sample events belong to the sample business); `GET /v1/business/events` answers the caller's business's events in every status, newest first, by an opaque cursor; 403 for a token without `business`, 400 for a tampered cursor.
+  - Acceptance: the contract exports and the mock passes it; unit tests for "only my business's events, drafts included", "newest first across two pages", "another business sees none", "a buyer gets 403".
+  - Verify: `npx vitest run --project server`, `npm run contracts:export` leaves no diff. Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, `contracts/http/*`, specs. Size: M.
+- [ ] **Task b2: the business's events in catalog (ticketmesh).**
+  - `repo.listByBusiness(businessId, { limit, cursor })` in the Mongo and memory repos, newest first, keyset cursor; the index above; `GET /v1/business/events` needs `X-Business-Id` (403 without it).
+  - Gateway route `/v1/business` → catalog, sidecar policy `GET /v1/business=role:business`, in Compose and Terraform; the contract copied from TicketStudio and tested in catalog.
+  - If the owner agrees: public reads stop showing drafts (above), with catalog tests and the e2e that create drafts updated.
+  - Acceptance: e2e "two businesses each see only their events, a draft included, newest first, across two pages; a buyer gets 403"; the existing e2e and TicketStudio's real-stack e2e still pass.
+  - Verify: catalog unit and integration tests (`make test-catalog-it`, owner), `make e2e` (owner), `make tf-check`. Files: `catalog/src/{app,repo,domain}.ts`, `catalog/test/*`, `docker-compose.yml`, `infra/terraform/prod/services.tf`, `e2e/*`, `contracts/*`. Size: M.
+- [ ] **Task b3: `/studio` lists my events (TicketStudio).**
+  - Each row: date, name, venue, a status badge in text and shape (not colour alone), tickets left; a draft says "Not on sale yet". Newest first; "Show more" follows the cursor as a link, so it works without JavaScript.
+  - States: empty (a lede and "Create an event", which leads to `/studio/events/new`; until slice (d) that page says the wizard is coming), error (the gateway did not answer: a designed message and "Try again", the header still usable), and the pending state of "Show more" with JavaScript.
+  - Acceptance: e2e on the mock and on ticketmesh: a new business sees the empty state; after its event is created through the gateway, the list shows it as a draft, then published with its tickets left; another business does not see it; axe 0 in both languages and themes; `/studio` JS ≤ 60 KB gzip in `bundle.e2e.ts`.
+  - Verify: `npm run check`, unit tests, `npm run test:e2e`, `E2E_GATEWAY=real npx playwright test` (owner). Files: `src/routes/studio/+page.{server.ts,svelte}`, `src/routes/studio/events/new/+page.svelte`, `messages/*.json`, `tests/studio.e2e.ts`, `tests/bundle.e2e.ts`. Size: M.
+
+### Checkpoint (b)
+
+- [ ] T2 passes e2e against the mock and against ticketmesh; C11's list identical in both repos; budgets and axe recorded in verified-facts.
+- [ ] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (c) in detail.
 
 ### Slice (c): the block editor and the venue library (T3, T4)
 
