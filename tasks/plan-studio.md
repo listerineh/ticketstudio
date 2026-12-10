@@ -141,7 +141,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [x] **Task d1: contract C11's drafts and the mock (TicketStudio).** Done 2026-12-10. The list's items are `EventDraft` (with `version`), so the Studio's list against ticketmesh needs d2 before the next real run.
   - Schemas: `EventDraftCreate` (name, startsAt, description?), `EventDraftPatch` (+ `version`), `EventDraft` (every field optional but the id, slug, status, version), the `event_incomplete` and `event_not_draft` errors; `description` optional in C1's event. Gateway client: `createDraft`, `getDraft`, `patchDraft`, `publish`. Mock: drafts per business, stale and published 409s, publish refused while incomplete. Contract files exported.
   - Acceptance: unit tests for ownership, the version conflict, patching after publish, publish preconditions naming each missing field. Verify: server tests, `contracts:export`. Size: M.
-- [ ] **Task d2: drafts in catalog (ticketmesh).**
+- [x] **Task d2: drafts in catalog (ticketmesh).** Done 2026-12-10 (ticketmesh `dae0cca`). Publishing now asks for a limit, so ticketmesh's e2e and k6 events carry `maxPerOrder: 10`.
   - `POST /v1/events` takes a partial draft; `GET /v1/business/events/{id}` reads one draft of mine; `PATCH /v1/events/{id}` with version; publish checks completeness; `description` stored and returned. Sidecar policy adds `PATCH /v1=role:business` where needed (Compose and Terraform). Contracts copied.
   - Acceptance: unit and integration tests (ten concurrent `PATCH`es of one version → one wins; patch after publish 409; publish incomplete 422); e2e `TestBusinessDraftsAnEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: M.
 - [ ] **Task d3: the wizard's steps (TicketStudio).**
