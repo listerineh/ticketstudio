@@ -10,7 +10,10 @@ import {
 	removeBlock,
 	renameBlock,
 	rowLabel,
+	numbersIn,
+	setAisles,
 	setCapacity,
+	setRemoved,
 	setRowCount,
 	setRowLabel,
 	setSeats,
@@ -184,6 +187,20 @@ describe('rows, aisles and removed seats', () => {
 		expect(seatedRows(setSeats(layout, 'platea', 0, 6))[0]).toEqual({ label: 'A', seats: 6 });
 	});
 
+	it('typed lists of aisles and removed seats keep only what the row can have', () => {
+		expect(numbersIn(' 6, 12;3  x 9')).toEqual([6, 12, 3, 9]);
+		const aisles = setAisles(hall(), 'platea', 0, [6, 3, 6, 10, 0, 40]);
+		expect(seatedRows(aisles)[0]).toEqual({ label: 'A', seats: 10, gaps: [3, 6] });
+		expect(setAisles(aisles, 'platea', 0, [6, 3])).toBe(aisles);
+		expect(seatedRows(setAisles(aisles, 'platea', 0, []))[0]).toEqual({ label: 'A', seats: 10 });
+		const two = setSeats(hall(), 'platea', 0, 2);
+		expect(seatedRows(setRemoved(two, 'platea', 0, [2, 1, 3]))[0]).toEqual({
+			label: 'A',
+			seats: 2,
+			removed: [1]
+		});
+	});
+
 	it('a row label another row has is refused', () => {
 		const layout = hall();
 		expect(setRowLabel(layout, 'platea', 1, 'A')).toBe(layout);
@@ -255,7 +272,9 @@ describe('validateLayout', () => {
 				() => toggleAisle(layout, block.id, row, random(40)),
 				() => toggleRemoved(layout, block.id, row, random(40) + 1),
 				() => setCapacity(layout, block.id, random(1_000)),
-				() => setRowLabel(layout, block.id, row, rowLabel(random(30)))
+				() => setRowLabel(layout, block.id, row, rowLabel(random(30))),
+				() => setAisles(layout, block.id, row, [random(40), random(40)]),
+				() => setRemoved(layout, block.id, row, [random(40), random(40), random(40)])
 			];
 			layout = ops[random(ops.length)]();
 			if (!block) layout = addStanding(layout, 'Pista');

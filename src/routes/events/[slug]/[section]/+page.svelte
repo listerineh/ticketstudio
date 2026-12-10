@@ -196,7 +196,9 @@
 >
 	<h2 id="section-title" class="text-2xl font-bold">
 		{block.name}
-		<span class="font-normal text-muted">· {money(block.priceCents, event.currency, locale)}</span>
+		<span class="font-normal text-muted"
+			>· {money(block.priceCents ?? 0, event.currency, locale)}</span
+		>
 	</h2>
 	{#if block.kind === 'seated'}
 		<div class="mt-3 flex flex-col gap-2">

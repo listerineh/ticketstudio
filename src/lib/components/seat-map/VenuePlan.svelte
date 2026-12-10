@@ -14,7 +14,8 @@
 		currency,
 		locale,
 		openId,
-		hrefFor
+		hrefFor,
+		onselect
 	}: {
 		layout: BlockLayout[];
 		states: SeatStates | null;
@@ -24,7 +25,9 @@
 		/** The section shown below the plan, if any. */
 		openId: string | null;
 		/** The section's link, resolved by the caller. */
-		hrefFor: (id: string) => string;
+		hrefFor?: (id: string) => string;
+		/** Instead of links: buttons that pick a section here (the Studio's block editor). */
+		onselect?: (id: string) => void;
 	} = $props();
 
 	const widest = $derived(Math.max(...layout.map((b) => (b.kind === 'seated' ? b.width : 0)), 1));
@@ -53,21 +56,13 @@
 			{@const width =
 				block.kind === 'standing' ? 100 : Math.max(55, Math.round((block.width / widest) * 100))}
 			<li class="flex justify-center" style:width="{width}%">
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a
-					href={hrefFor(block.id)}
-					data-sveltekit-reset="false"
-					aria-current={open ? 'true' : undefined}
-					class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
-						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
-						{open
-						? 'border-text bg-text text-ground'
-						: 'border-line-strong bg-ground-raised hover:border-text'}"
-				>
+				{#snippet section()}
 					<span class="font-semibold">{block.name}</span>
 					<span class="text-sm {open ? '' : 'text-muted'}">
-						{block.kind === 'standing' ? m.plan_standing() : m.plan_seated()} ·
-						{money(block.priceCents, currency, locale)}
+						{block.kind === 'standing'
+							? m.plan_standing()
+							: m.plan_seated()}{#if block.priceCents !== undefined}
+							· {money(block.priceCents, currency, locale)}{/if}
 					</span>
 					{#if count !== null}
 						<span class="text-sm {open ? '' : 'text-muted'}">
@@ -76,8 +71,33 @@
 								: m.plan_seats_left({ count })}
 						</span>
 					{/if}
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/snippet}
+				{#if onselect}
+					<button
+						type="button"
+						aria-pressed={open}
+						onclick={() => onselect(block.id)}
+						class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
+						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
+						{open
+							? 'border-text bg-text text-ground'
+							: 'border-line-strong bg-ground-raised hover:border-text'}"
+						>{@render section()}</button
+					>
+				{:else}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -->
+					<a
+						href={hrefFor?.(block.id)}
+						data-sveltekit-reset="false"
+						aria-current={open ? 'true' : undefined}
+						class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
+						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
+						{open
+							? 'border-text bg-text text-ground'
+							: 'border-line-strong bg-ground-raised hover:border-text'}">{@render section()}</a
+					>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{/if}
 			</li>
 		{/each}
 	</ol>

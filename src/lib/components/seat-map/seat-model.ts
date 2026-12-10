@@ -3,7 +3,7 @@
  * and where the keyboard goes next. Pure functions, unit-tested; the component only paints.
  */
 import { seatsOf } from '#lib/api/layout.js';
-import type { Block, SeatState } from '#lib/api/schemas.js';
+import type { Block, SeatState, VenueBlock } from '#lib/api/schemas.js';
 
 /** Drawing units: one unit is one CSS pixel at natural size. */
 export const SEAT = 16;
@@ -33,7 +33,8 @@ export interface SeatedLayout {
 	kind: 'seated';
 	id: string;
 	name: string;
-	priceCents: number;
+	/** Absent in the Studio's preview of a venue's saved layout: prices belong to an event. */
+	priceCents?: number;
 	width: number;
 	height: number;
 	rows: MapRow[];
@@ -43,7 +44,7 @@ export interface ZoneLayout {
 	kind: 'standing';
 	id: string;
 	name: string;
-	priceCents: number;
+	priceCents?: number;
 	capacity: number;
 }
 
@@ -53,13 +54,13 @@ export type BlockLayout = SeatedLayout | ZoneLayout;
  * Places every seat. A seat's x comes from its number, so a removed seat leaves its hole and an
  * aisle widens the gap after it: the map looks like the room.
  */
-export function layoutBlocks(blocks: Block[]): BlockLayout[] {
+export function layoutBlocks(blocks: ReadonlyArray<Block | VenueBlock>): BlockLayout[] {
 	return blocks.map((block) => {
 		if (block.kind === 'standing') {
-			const { id, name, priceCents, capacity } = block;
-			return { kind: 'standing', id, name, priceCents, capacity };
+			const { id, name, capacity } = block;
+			return { kind: 'standing', id, name, capacity, ...price(block) };
 		}
-		const seats = seatsOf(block);
+		const seats = seatsOf({ ...block, priceCents: 'priceCents' in block ? block.priceCents : 0 });
 		let width = 0;
 		const rows: MapRow[] = block.rows.map((row, i) => {
 			const gaps = [...(row.gaps ?? [])].sort((a, b) => a - b);
@@ -79,12 +80,16 @@ export function layoutBlocks(blocks: Block[]): BlockLayout[] {
 			kind: 'seated',
 			id: block.id,
 			name: block.name,
-			priceCents: block.priceCents,
+			...price(block),
 			width,
 			height: rows.length * (SEAT + ROW_GAP) - ROW_GAP,
 			rows
 		};
 	});
+}
+
+function price(block: Block | VenueBlock): { priceCents?: number } {
+	return 'priceCents' in block ? { priceCents: block.priceCents } : {};
 }
 
 /** Seat states keyed by seat id; a reactive map in the page, so only changed seats repaint. */

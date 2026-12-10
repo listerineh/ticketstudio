@@ -230,6 +230,50 @@ export function toggleRemoved(layout: VenueLayout, id: string, row: number, seat
 	});
 }
 
+/**
+ * A row's aisles from a typed list ("6, 12"): numbers after a seat before the last, each once.
+ * Anything else in the list is left out, so the field can be read back as the row now is.
+ */
+export function setAisles(layout: VenueLayout, id: string, row: number, after: number[]) {
+	return seated(layout, id, (b) => {
+		const r = b.rows[row];
+		if (!r) return b;
+		const gaps = [...new Set(after.filter((n) => Number.isInteger(n) && n >= 1 && n < r.seats))]
+			.sort((x, y) => x - y)
+			.slice(0, LIMITS.gaps);
+		if (same(gaps, r.gaps)) return b;
+		const { gaps: _, ...rest } = r;
+		const next: SeatedRow = gaps.length ? { ...rest, gaps } : rest;
+		return { ...b, rows: b.rows.map((x, i) => (i === row ? next : x)) };
+	});
+}
+
+/** A row's removed seats from a typed list ("1, 12"): seats of the row, one of them left. */
+export function setRemoved(layout: VenueLayout, id: string, row: number, seats: number[]) {
+	return seated(layout, id, (b) => {
+		const r = b.rows[row];
+		if (!r) return b;
+		let removed = [...new Set(seats.filter((n) => Number.isInteger(n) && n >= 1 && n <= r.seats))]
+			.sort((x, y) => x - y)
+			.slice(0, LIMITS.removed);
+		if (removed.length >= r.seats) removed = removed.slice(0, r.seats - 1);
+		if (same(removed, r.removed)) return b;
+		const { removed: _, ...rest } = r;
+		const next: SeatedRow = removed.length ? { ...rest, removed } : rest;
+		return { ...b, rows: b.rows.map((x, i) => (i === row ? next : x)) };
+	});
+}
+
+const same = (a: number[], b: number[] | undefined) =>
+	a.length === (b?.length ?? 0) && a.every((n, i) => n === b?.[i]);
+
+/** Seat numbers from what a person types: "6, 12", "6 12" or "6;12". */
+export const numbersIn = (text: string): number[] =>
+	text
+		.split(/[^0-9]+/)
+		.filter(Boolean)
+		.map(Number);
+
 /** One place up or down the list (the order the plan and the buyer's list show). */
 export function moveBlock(layout: VenueLayout, id: string, direction: 'up' | 'down'): VenueLayout {
 	const from = layout.blocks.findIndex((b) => b.id === id);

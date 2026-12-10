@@ -41,7 +41,9 @@
 	let svg: SVGSVGElement | undefined = $state();
 	let focused = $state<string | null>(null);
 	const current = $derived(focused ?? firstSeat(layout, states));
-	const price = $derived(money(layout.priceCents, currency, locale));
+	const price = $derived(
+		layout.priceCents === undefined ? null : money(layout.priceCents, currency, locale)
+	);
 	const stateText = {
 		available: m.map_state_available,
 		held: m.map_state_held,
@@ -108,13 +110,20 @@
 						data-state={state}
 						tabindex={seat.id === current ? 0 : -1}
 						aria-selected={ontoggle ? picked : undefined}
-						aria-label={m.map_seat({
-							block: layout.name,
-							row: seat.row,
-							number: seat.number,
-							price,
-							state: picked ? m.map_state_selected() : stateText[state]()
-						})}
+						aria-label={price === null
+							? m.map_seat_unpriced({
+									block: layout.name,
+									row: seat.row,
+									number: seat.number,
+									state: picked ? m.map_state_selected() : stateText[state]()
+								})
+							: m.map_seat({
+									block: layout.name,
+									row: seat.row,
+									number: seat.number,
+									price,
+									state: picked ? m.map_state_selected() : stateText[state]()
+								})}
 						class="seat outline-none"
 						onfocus={() => (focused = seat.id)}
 						onclick={ontoggle
