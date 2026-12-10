@@ -32,6 +32,11 @@
 
 	const widest = $derived(Math.max(...layout.map((b) => (b.kind === 'seated' ? b.width : 0)), 1));
 
+	/** "Seated · $35"; without a price (a venue's saved layout), just the kind. */
+	const kindText = (block: BlockLayout) =>
+		(block.kind === 'standing' ? m.plan_standing() : m.plan_seated()) +
+		(block.priceCents === undefined ? '' : ` · ${money(block.priceCents, currency, locale)}`);
+
 	function left(block: BlockLayout): number | null {
 		if (block.kind === 'standing') return zones?.[block.id]?.available ?? null;
 		if (!states) return null;
@@ -56,14 +61,26 @@
 			{@const width =
 				block.kind === 'standing' ? 100 : Math.max(55, Math.round((block.width / widest) * 100))}
 			<li class="flex justify-center" style:width="{width}%">
-				{#snippet section()}
+				<!-- A link to the section's picker; with `onselect`, a button that picks it here. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<!-- A real <a> or <button>, so it has its role and keys. -->
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<svelte:element
+					this={onselect ? 'button' : 'a'}
+					type={onselect && 'button'}
+					href={onselect ? undefined : hrefFor?.(block.id)}
+					data-sveltekit-reset={onselect ? undefined : 'false'}
+					aria-current={!onselect && open ? 'true' : undefined}
+					aria-pressed={onselect ? open : undefined}
+					onclick={onselect && (() => onselect(block.id))}
+					class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
+						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
+						{open
+						? 'border-text bg-text text-ground'
+						: 'border-line-strong bg-ground-raised hover:border-text'}"
+				>
 					<span class="font-semibold">{block.name}</span>
-					<span class="text-sm {open ? '' : 'text-muted'}">
-						{block.kind === 'standing'
-							? m.plan_standing()
-							: m.plan_seated()}{#if block.priceCents !== undefined}
-							· {money(block.priceCents, currency, locale)}{/if}
-					</span>
+					<span class="text-sm {open ? '' : 'text-muted'}">{kindText(block)}</span>
 					{#if count !== null}
 						<span class="text-sm {open ? '' : 'text-muted'}">
 							{block.kind === 'standing'
@@ -71,33 +88,8 @@
 								: m.plan_seats_left({ count })}
 						</span>
 					{/if}
-				{/snippet}
-				{#if onselect}
-					<button
-						type="button"
-						aria-pressed={open}
-						onclick={() => onselect(block.id)}
-						class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
-						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
-						{open
-							? 'border-text bg-text text-ground'
-							: 'border-line-strong bg-ground-raised hover:border-text'}"
-						>{@render section()}</button
-					>
-				{:else}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a
-						href={hrefFor?.(block.id)}
-						data-sveltekit-reset="false"
-						aria-current={open ? 'true' : undefined}
-						class="flex w-full flex-col items-center gap-0.5 px-3 py-3 text-center transition-colors duration-[var(--duration-fast)]
-						{block.kind === 'standing' ? 'border-2 border-dashed' : 'border-2'}
-						{open
-							? 'border-text bg-text text-ground'
-							: 'border-line-strong bg-ground-raised hover:border-text'}">{@render section()}</a
-					>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-				{/if}
+				</svelte:element>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</li>
 		{/each}
 	</ol>
