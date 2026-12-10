@@ -53,6 +53,8 @@ export async function putSampleEvent(
 ): Promise<string> {
 	const call = gatewayClient(gateway);
 	const { slug, name, venue, startsAt, currency, seatMap, limits } = sample;
+	// Public reads show published events only (C1, since ticketmesh F3 b2): a slug found here is
+	// already on sale; a draft is not found, so it is created (or refused as taken) below.
 	const existing = await call(`/v1/events/slug/${slug}`);
 	let id: string;
 	if (existing.status === 200) {
@@ -64,13 +66,14 @@ export async function putSampleEvent(
 			headers: auth,
 			body: JSON.stringify({ slug, name, venue, startsAt, currency, seatMap, limits })
 		});
+		if (created.status === 409)
+			throw new Error(
+				`${slug}: a draft with this slug exists and is not public; publish it from its business or pick another slug`
+			);
 		if (created.status !== 201)
 			throw new Error(`${slug}: create ${created.status} ${JSON.stringify(created.body)}`);
 		id = created.body.id;
 		log(`${slug}: created`);
-	}
-	const current = await call(`/v1/events/${id}`);
-	if (current.body.status === 'draft') {
 		const published = await call(`/v1/events/${id}/publish`, { method: 'POST', headers: auth });
 		if (published.status !== 200)
 			throw new Error(`${slug}: publish ${published.status} ${JSON.stringify(published.body)}`);
