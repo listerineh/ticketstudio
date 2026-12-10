@@ -95,6 +95,7 @@
 									<!-- A draft opens where it was left: its first unfinished step (d4). -->
 									<a
 										href={link(`/studio/events/${e.id}`)}
+										data-sveltekit-preload-data="off"
 										class="underline-offset-4 hover:underline">{e.name}</a
 									>
 								{:else}{e.name}{/if}

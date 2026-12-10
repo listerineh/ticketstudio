@@ -54,7 +54,7 @@
 		// `to.url` is where the router was already going, base path and all: resolving it again
 		// would add the base twice.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		void saver.flush().then(() => goto(to.url));
+		void saver.flush().then(() => goto(to.url, { refreshAll: true }));
 	});
 	$effect(() => {
 		// Closing the tab or the phone putting it away: send what waits, even as the page goes.
@@ -80,7 +80,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6">
+<!-- No data preloading here: each step must read the draft at the version it has when it opens,
+     not the one it had when a link was hovered or pressed (an autosave may save in between). -->
+<div class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6" data-sveltekit-preload-data="off">
 	<Button href={resolve(localizeHref('/studio') as Path)} variant="ghost">{m.studio_back()}</Button>
 	<h1
 		class="mt-4 mb-8 font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"
