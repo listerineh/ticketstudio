@@ -6,7 +6,17 @@
 import { http, HttpResponse } from 'msw';
 import { sample } from './fixtures.js';
 import { addUser, createBusiness, findUser, issueTokens, refresh } from './accounts.js';
-import { EVENT_PAGE, EventInput, ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
+import type { z } from 'zod';
+import {
+	EVENT_PAGE,
+	EventInput,
+	ORDER_PAGE,
+	OrderFromHold,
+	VENUE_PAGE,
+	VenueInput,
+	VenueUpdate
+} from '#lib/api/schemas.js';
+import { createVenue, listVenues, putVenue, venueOf } from './venue-library.js';
 import { publishAvailability } from './availability-feed.js';
 import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
@@ -74,6 +84,24 @@ function callerOf(request: Request): Caller | null {
 	if (!claims?.sub) return null;
 	return { userId: claims.sub, businessId: claims.business_id };
 }
+
+/**
+ * A business member's business, as the sidecar's `role:business` policy and catalog check it:
+ * 401 without a token, 403 for anyone else. Otherwise the business id.
+ */
+function businessMember(request: Request): string | Response {
+	const claims = claimsOf(request);
+	if (!claims?.sub) return errorResponse(401, 'unauthorized', 'missing bearer token');
+	if (!claims.roles?.includes('business') || !claims.business_id)
+		return errorResponse(403, 'insufficient_role', 'business members only');
+	return claims.business_id;
+}
+
+/** 400 as catalog answers a body it refuses: each wrong field's path and message as details. */
+const invalid = (error: z.ZodError) =>
+	errorResponse(400, 'validation_failed', 'request is invalid', {
+		details: error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }))
+	});
 
 const signedIn = (request: Request) =>
 	request.headers.get('authorization')?.startsWith('Bearer ')
@@ -176,6 +204,56 @@ export const handlers = [
 		return page
 			? HttpResponse.json(page)
 			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+	}),
+
+	// C10: the caller's business's venues and their saved layouts.
+	http.get(`${GATEWAY}/v1/business/venues`, ({ request }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const query = new URL(request.url).searchParams;
+		const limit = Number(query.get('limit') ?? VENUE_PAGE.default);
+		if (!Number.isInteger(limit) || limit < VENUE_PAGE.min || limit > VENUE_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${VENUE_PAGE.min} to ${VENUE_PAGE.max}`
+			);
+		const page = listVenues(member, limit, query.get('cursor'));
+		return page
+			? HttpResponse.json(page)
+			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+	}),
+	http.post(`${GATEWAY}/v1/business/venues`, async ({ request }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const input = VenueInput.safeParse(await request.json().catch(() => null));
+		if (!input.success) return invalid(input.error);
+		const venue = createVenue(input.data, member);
+		return HttpResponse.json(venue, {
+			status: 201,
+			headers: { location: `/v1/business/venues/${venue.id}` }
+		});
+	}),
+	http.get(`${GATEWAY}/v1/business/venues/:id`, ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const venue = venueOf(String(params.id), member);
+		return venue
+			? HttpResponse.json(venue)
+			: errorResponse(404, 'not_found', `venue ${params.id} not found`);
+	}),
+	http.put(`${GATEWAY}/v1/business/venues/:id`, async ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const update = VenueUpdate.safeParse(await request.json().catch(() => null));
+		if (!update.success) return invalid(update.error);
+		const result = putVenue(String(params.id), update.data, member);
+		if (result.ok) return HttpResponse.json(result.venue);
+		return errorResponse(
+			result.status,
+			result.status === 404 ? 'not_found' : 'conflict',
+			result.message
+		);
 	}),
 
 	http.get(`${GATEWAY}/v1/inventory/events/:id/seats`, () => HttpResponse.json(sample.seats)),

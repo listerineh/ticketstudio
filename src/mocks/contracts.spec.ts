@@ -5,6 +5,7 @@ import { HTTP_CONTRACTS } from '../contracts/http.js';
 import { subscribeAvailability, resetAvailabilityFeed } from './availability-feed.js';
 import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
 import { resetCatalog } from './catalog.js';
+import { SAMPLE_VENUE_ID, resetVenues, sampleVenue } from './venue-library.js';
 import { GATEWAY } from './handlers.js';
 import { resetHolds } from './holds.js';
 import { admin, resetAccounts } from './accounts.js';
@@ -34,6 +35,7 @@ afterEach(() => {
 	resetAvailabilityFeed();
 	resetAccounts();
 	resetCatalog();
+	resetVenues();
 });
 afterAll(() => mockGateway.close());
 
@@ -89,6 +91,42 @@ describe('the mock keeps the contract', () => {
 		const mine = await call('GET', '/v1/business/events?limit=2', { buyer: member });
 		expect(mine.status).toBe(200);
 		expectContract('catalog.business-event-page', mine.body);
+	});
+
+	it('the venue library: list, create, read, save, and the errors a save can meet', async () => {
+		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+		const list = await call('GET', '/v1/business/venues', { buyer: member });
+		expect(list.status).toBe(200);
+		expectContract('catalog.venue-page', list.body);
+		const { id: _id, version: _v, createdAt: _c, updatedAt: _u, ...input } = sampleVenue;
+		const created = await call('POST', '/v1/business/venues', {
+			buyer: member,
+			body: { ...input, name: 'Contract hall' }
+		});
+		expect(created.status).toBe(201);
+		expectContract('catalog.venue', created.body);
+		expectContract(
+			'catalog.venue',
+			(await call('GET', `/v1/business/venues/${SAMPLE_VENUE_ID}`, { buyer: member })).body
+		);
+		const saved = await call('PUT', `/v1/business/venues/${SAMPLE_VENUE_ID}`, {
+			buyer: member,
+			body: { ...input, version: 1 }
+		});
+		expect(saved.status).toBe(200);
+		expectContract('catalog.venue', saved.body);
+		const stale = await call('PUT', `/v1/business/venues/${SAMPLE_VENUE_ID}`, {
+			buyer: member,
+			body: { ...input, version: 1 }
+		});
+		expect(stale.status).toBe(409);
+		expectContract('error', stale.body);
+		const invalid = await call('POST', '/v1/business/venues', {
+			buyer: member,
+			body: { name: '' }
+		});
+		expect(invalid.status).toBe(400);
+		expectContract('error', invalid.body);
 	});
 
 	it('inventory answers, the errors a hold can meet, and the event channel', async () => {

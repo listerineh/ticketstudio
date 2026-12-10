@@ -87,7 +87,7 @@ Decisions for this slice:
 
 ### Slice (c): the block editor and the venue library (T3, T4)
 
-Decisions for this slice (recommended; the owner confirms at the start of c1):
+Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 - **The routes are the business's own, under `/v1/business/venues`**, as slice (b) did for events: the gateway prefix `/v1/business` already reaches catalog's sidecar, and its policy grows from `GET` to `GET`, `POST` and `PUT` (`role:business`). A venue of another business is **404**, not 403, so one business cannot learn that another's venue exists.
 - **A venue holds its details and its saved layouts:** name, address, city, optional coordinates (lat, lng), and up to 10 layouts, each with a name and layout v2 blocks. **A saved layout has no prices:** prices belong to an event (T5's "a price per block"), so a venue's block is layout v2's block without `priceCents`, the same zod schema with that field omitted. The wizard (slice d) copies a layout into the event and asks for the prices, so editing the event never changes the venue (R9).
@@ -96,7 +96,7 @@ Decisions for this slice (recommended; the owner confirms at the start of c1):
 - **No numbering direction in v1.** T3 lists it, but layout v2 has no such field and the box office numbers seats left to right. Adding it changes C1 in both repos and the seat map, so it waits for a venue that needs it (an open question for the owner).
 - **No new dependency.** Coordinates are typed or taken from the browser's location (SPEC decision 4).
 
-- [ ] **Task c1: contract C10, the mock and the gateway client (TicketStudio).**
+- [x] **Task c1: contract C10, the mock and the gateway client (TicketStudio).**
   - Schemas: `VenueBlock` (a layout v2 block without `priceCents`), `VenueLayout` (id, name, blocks), `VenueInput` (name, address, city, coordinates?, layouts), `Venue` (adds id, version, createdAt, updatedAt) and `VenuePage` (items, nextCursor; newest change first). Exported to `contracts/http` as `catalog.venue` and `catalog.venue-page`, with examples.
   - Gateway client: `venues(token, {limit, cursor})`, `venue(token, id)`, `createVenue(token, input)`, `putVenue(token, id, input, version)`.
   - Mock: venues owned by a business; the sample business has one venue with one layout (the sample theatre's); another business's venue is 404; a stale version is 409; an invalid layout is 400 with the field.
@@ -162,5 +162,4 @@ Decisions for this slice (recommended; the owner confirms at the start of c1):
 ## Open questions
 
 - None blocking slice (a). The spec's six decisions are recorded in [SPEC-studio.md](../SPEC-studio.md#decisions-owner-2026-12-09).
-- Slice (c), for the owner before c1: confirm the decisions above (business routes under `/v1/business/venues` with 404 for another business's venue, saved layouts without prices, whole-venue `PUT` with a version and 409); and whether v1 needs a seat numbering direction (right to left), which would change C1 in both repos.
 - What an admin, who has no business, sees on `/studio`: today the gateway answers 403 and the page shows its error state.

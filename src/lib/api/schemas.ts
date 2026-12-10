@@ -181,6 +181,120 @@ export type BusinessEventPage = z.infer<typeof BusinessEventPage>;
 /** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
 export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
 
+// ── catalog: /v1/business/venues (C10, F3 slice c) ────────────────────────────────────────
+
+/**
+ * A venue's saved layout uses layout v2's blocks without prices: prices belong to an event, so
+ * the wizard copies a layout into the event and asks for them there (R9). Bounds are catalog's,
+ * so a layout saved here is one an event accepts.
+ */
+const blockName = z.string().trim().min(1).max(80);
+export const VenueSeatedRow = z.object({
+	label: z.string().trim().min(1).max(8),
+	seats: z.number().int().min(1).max(200),
+	gaps: z.array(seatNumber).max(50).optional(),
+	removed: z.array(seatNumber).max(200).optional()
+});
+export const VenueSeatedBlock = z.object({
+	kind: z.literal('seated'),
+	id: blockId,
+	name: blockName,
+	rows: z.array(VenueSeatedRow).min(1).max(100)
+});
+export const VenueStandingBlock = z.object({
+	kind: z.literal('standing'),
+	id: blockId,
+	name: blockName,
+	capacity: z.number().int().min(1).max(100_000)
+});
+export const VenueBlock = z.discriminatedUnion('kind', [VenueSeatedBlock, VenueStandingBlock]);
+export type VenueBlock = z.infer<typeof VenueBlock>;
+
+export const VenueLayout = z.object({
+	id: blockId,
+	name: blockName,
+	blocks: z.array(VenueBlock).min(1).max(50)
+});
+export type VenueLayout = z.infer<typeof VenueLayout>;
+
+/** How many layouts one venue keeps. */
+export const VENUE_LAYOUTS_MAX = 10;
+
+const venueFields = z.object({
+	name: z.string().trim().min(1).max(200),
+	address: z.string().trim().min(1).max(200),
+	city: z.string().trim().min(1).max(100),
+	coordinates: z
+		.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
+		.optional(),
+	layouts: z.array(VenueLayout).max(VENUE_LAYOUTS_MAX)
+});
+
+/**
+ * The rules a bound cannot say, as catalog checks them for an event's layout: ids unique (layouts
+ * in the venue, blocks in a layout), row labels unique in a block, an aisle before the last seat,
+ * removed seats inside the row and at least one seat left.
+ */
+function layoutRules(venue: { layouts: VenueLayout[] }, ctx: z.RefinementCtx) {
+	const issue = (path: (string | number)[], message: string) =>
+		ctx.addIssue({ code: 'custom', path, message });
+	const layoutIds = new Set<string>();
+	venue.layouts.forEach((layout, i) => {
+		if (layoutIds.has(layout.id)) issue(['layouts', i, 'id'], 'duplicate layout id');
+		layoutIds.add(layout.id);
+		const blockIds = new Set<string>();
+		layout.blocks.forEach((block, j) => {
+			const at = ['layouts', i, 'blocks', j];
+			if (blockIds.has(block.id)) issue([...at, 'id'], 'duplicate block id');
+			blockIds.add(block.id);
+			if (block.kind !== 'seated') return;
+			const labels = new Set<string>();
+			block.rows.forEach((row, k) => {
+				const rowAt = [...at, 'rows', k];
+				if (labels.has(row.label)) issue([...rowAt, 'label'], 'duplicate row label');
+				labels.add(row.label);
+				if ((row.gaps ?? []).some((n) => n >= row.seats))
+					issue([...rowAt, 'gaps'], 'an aisle must follow a seat before the last one');
+				const removed = new Set(row.removed ?? []);
+				if ([...removed].some((n) => n > row.seats))
+					issue([...rowAt, 'removed'], 'removed seat beyond the row');
+				if (removed.size >= row.seats)
+					issue([...rowAt, 'removed'], 'a row needs at least one seat');
+			});
+		});
+	});
+}
+
+/** `POST /v1/business/venues`: a venue for the caller's business. */
+export const VenueInput = venueFields.superRefine(layoutRules);
+export type VenueInput = z.infer<typeof VenueInput>;
+
+/**
+ * `PUT /v1/business/venues/{id}`: the whole venue again, with the version it was read at. A
+ * version that is no longer the venue's is 409: someone saved it in between.
+ */
+export const VenueUpdate = venueFields
+	.extend({ version: z.number().int().min(1) })
+	.superRefine(layoutRules);
+export type VenueUpdate = z.infer<typeof VenueUpdate>;
+
+export const Venue = venueFields.extend({
+	id: uuid,
+	version: z.number().int().min(1),
+	createdAt: timestamp,
+	updatedAt: timestamp
+});
+export type Venue = z.infer<typeof Venue>;
+
+/** The caller's business's venues, the last changed first, by an opaque cursor. */
+export const VenuePage = z.object({
+	items: z.array(Venue),
+	nextCursor: z.string().min(1).nullable()
+});
+export type VenuePage = z.infer<typeof VenuePage>;
+/** How many venues a page of `GET /v1/business/venues` holds: `limit` is 1 to 100, 20 by default. */
+export const VENUE_PAGE = { min: 1, max: 100, default: 20 } as const;
+
 // ── inventory: /v1/inventory ──────────────────────────────────────────────────────────────
 
 const Counts = {

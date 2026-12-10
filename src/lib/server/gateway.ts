@@ -22,6 +22,10 @@ import {
 	type EventStatus,
 	Hold,
 	type HoldInput,
+	Venue,
+	type VenueInput,
+	VenuePage,
+	type VenueUpdate,
 	NotificationList,
 	Order,
 	OrderPage,
@@ -65,7 +69,7 @@ export class ContractError extends Error {
 }
 
 interface Call<S extends z.ZodType> {
-	method: 'GET' | 'POST' | 'DELETE';
+	method: 'GET' | 'POST' | 'PUT' | 'DELETE';
 	path: string;
 	schema: S | null; // null: no body expected (204)
 	token?: string;
@@ -219,6 +223,24 @@ export function createGateway(options: GatewayOptions) {
 				token
 			});
 		},
+
+		// the venue library (C10)
+		/** The caller's business's venues, the last changed first: one page and the next cursor. */
+		venues: (token: string, q: { limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({ method: 'GET', path: `/v1/business/venues${qs}`, schema: VenuePage, token });
+		},
+		/** One of the caller's business's venues; another business's is `not_found` (404). */
+		venue: (token: string, id: string) =>
+			call({ method: 'GET', path: `/v1/business/venues/${seg(id)}`, schema: Venue, token }),
+		createVenue: (token: string, body: VenueInput) =>
+			call({ method: 'POST', path: '/v1/business/venues', schema: Venue, token, body }),
+		/** The whole venue, with the version it was read at; `conflict` (409) when it moved on. */
+		putVenue: (token: string, id: string, body: VenueUpdate) =>
+			call({ method: 'PUT', path: `/v1/business/venues/${seg(id)}`, schema: Venue, token, body }),
 
 		// inventory
 		seats: (eventId: string) =>

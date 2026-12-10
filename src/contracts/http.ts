@@ -31,12 +31,15 @@ import {
 	Registered,
 	SeatSummary,
 	SeatsUnavailable,
+	Venue,
+	VenuePage,
 	WsTicket,
 	ZoneUnavailable
 } from '#lib/api/schemas.js';
 import { sample } from '../mocks/fixtures.js';
 import { availabilityFor, mixedEvent } from '../mocks/venues.js';
 import { sampleDraft } from '../mocks/catalog.js';
+import { sampleVenue } from '../mocks/venue-library.js';
 
 export interface HttpContract {
 	/** File name stem: `<name>.v1.schema.json` and `examples/<name>.v1.json`. */
@@ -115,6 +118,28 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			nextCursor:
 				'WyIyMDI2LTEyLTAxVDEyOjAwOjAwWiIsImUwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNCJd'
 		}
+	},
+	{
+		name: 'catalog.venue',
+		contract: 'C10',
+		sentBy: [
+			'POST /v1/business/venues → 201',
+			'GET /v1/business/venues/{id} → 200',
+			'PUT /v1/business/venues/{id} → 200'
+		],
+		description:
+			"A venue of the caller's business and its saved layouts: layout v2 blocks without prices (prices belong to an event). `version` goes up by one on every save; a PUT that carries an older one is 409. Another business's venue is 404. Business members only.",
+		schema: Venue,
+		example: sampleVenue
+	},
+	{
+		name: 'catalog.venue-page',
+		contract: 'C10',
+		sentBy: ['GET /v1/business/venues → 200'],
+		description:
+			"The caller's business's venues, the last changed first: a page of C10 venues and the opaque cursor of the next page or null. Business members only.",
+		schema: VenuePage,
+		example: { items: [sampleVenue], nextCursor: null }
 	},
 	{
 		name: 'inventory.seats',

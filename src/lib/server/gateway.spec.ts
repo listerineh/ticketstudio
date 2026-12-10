@@ -9,6 +9,7 @@ import { redeemTicket, resetNotifier, subscribe } from '../../mocks/notifier.js'
 import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
 import { DRAFT_EVENT_ID, resetCatalog } from '../../mocks/catalog.js';
+import { resetVenues } from '../../mocks/venue-library.js';
 import { BUSINESS_ID, mockJwt } from '../../mocks/fixtures.js';
 import { HoldInput, OrderInput } from '#lib/api/schemas.js';
 import { ContractError, createGateway } from './gateway.js';
@@ -21,6 +22,7 @@ afterEach(() => {
 	resetNotifier();
 	resetAccounts();
 	resetCatalog();
+	resetVenues();
 });
 afterAll(() => mockGateway.close());
 
@@ -948,5 +950,72 @@ describe('gateway client: my business’s events (C11)', () => {
 		expect((await gateway().getEvent(DRAFT_EVENT_ID)).ok).toBe(false);
 		const list = await gateway().listEvents();
 		expect(list.ok && list.value.items.map((e) => e.status)).not.toContain('draft');
+	});
+});
+
+describe('gateway client: the venue library (C10)', () => {
+	const memberOf = (business: string) =>
+		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: business });
+	const QUIET = 'c0000000-0000-4000-8000-000000000002';
+	const input = {
+		name: 'Spec hall',
+		address: 'Spec avenue 4',
+		city: 'Quito',
+		coordinates: { lat: -0.18, lng: -78.47 },
+		layouts: [
+			{
+				id: 'standard',
+				name: 'Standard',
+				blocks: [
+					{
+						kind: 'seated' as const,
+						id: 'platea',
+						name: 'Platea',
+						rows: [{ label: 'A', seats: 10 }]
+					},
+					{ kind: 'standing' as const, id: 'pista', name: 'Pista', capacity: 50 }
+				]
+			}
+		]
+	};
+
+	it('creates a venue, reads it back, saves it once, and refuses the stale second save', async () => {
+		const gw = gateway();
+		const token = memberOf(QUIET);
+		const created = await gw.createVenue(token, input);
+		if (!created.ok) throw new Error('create');
+		expect([created.status, created.value.version]).toEqual([201, 1]);
+		const read = await gw.venue(token, created.value.id);
+		expect(read.ok && read.value).toEqual(created.value);
+		const saved = await gw.putVenue(token, created.value.id, {
+			...input,
+			name: 'Renamed',
+			version: 1
+		});
+		expect(saved.ok && [saved.value.version, saved.value.name]).toEqual([2, 'Renamed']);
+		const stale = await gw.putVenue(token, created.value.id, { ...input, version: 1 });
+		expect(!stale.ok && [stale.error.kind, stale.error.status]).toEqual(['conflict', 409]);
+		const list = await gw.venues(token);
+		expect(list.ok && list.value.items.map((v) => v.name)).toEqual(['Renamed']);
+	});
+
+	it('another business gets 404 for a venue; a buyer 403; a wrong layout names the field', async () => {
+		const gw = gateway();
+		const mine = await gw.createVenue(memberOf(QUIET), input);
+		if (!mine.ok) throw new Error('create');
+		const theirs = await gw.venue(memberOf(BUSINESS_ID), mine.value.id);
+		expect(!theirs.ok && theirs.error.kind).toBe('not_found');
+		const buyer = await gw.venues(mockJwt('buyer-1', ['buyer']));
+		expect(!buyer.ok && [buyer.error.status, buyer.error.code]).toEqual([403, 'insufficient_role']);
+		const wrong = await gw.createVenue(memberOf(QUIET), {
+			...input,
+			layouts: [
+				{ ...input.layouts[0], blocks: [input.layouts[0].blocks[0], input.layouts[0].blocks[0]] }
+			]
+		});
+		expect(!wrong.ok && [wrong.error.status, wrong.error.code]).toEqual([400, 'validation_failed']);
+		expect(!wrong.ok && wrong.error.details).toEqual([
+			{ path: 'layouts.0.blocks.1.id', message: 'duplicate block id' }
+		]);
 	});
 });
