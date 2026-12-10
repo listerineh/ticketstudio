@@ -953,6 +953,89 @@ describe('gateway client: my business’s events (C11)', () => {
 	});
 });
 
+describe('gateway client: drafts (C11, slice d)', () => {
+	const memberOf = (business: string) =>
+		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: business });
+	const token = memberOf(BUSINESS_ID);
+	const details = { name: 'Noche de Cumbia', startsAt: '2027-02-14T01:00:00Z' };
+
+	it('creates a draft from its details, with the BFF’s slug and USD', async () => {
+		const created = await gateway().createDraft(token, { ...details, description: 'Two bands.' });
+		if (!created.ok) throw new Error(created.error.code);
+		expect(created.status).toBe(201);
+		expect(created.value).toMatchObject({ status: 'draft', version: 1, currency: 'USD' });
+		expect(created.value.slug).toMatch(/^noche-de-cumbia-[a-z2-9]{4}$/);
+		const read = await gateway().getDraft(token, created.value.id);
+		expect(read.ok && read.value).toEqual(created.value);
+	});
+
+	it('a taken slug is tried again with a new suffix', async () => {
+		let posts = 0;
+		mockGateway.use(
+			http.post(`${GATEWAY}/v1/events`, () => {
+				posts += 1;
+				return posts < 3 ? errorResponse(409, 'conflict', 'slug taken') : undefined;
+			})
+		);
+		const created = await gateway().createDraft(token, details);
+		expect([posts, created.ok]).toEqual([3, true]);
+	});
+
+	it('patches at a version; the stale one and the published one are conflicts with their codes', async () => {
+		const gw = gateway();
+		const created = await gw.createDraft(token, details);
+		if (!created.ok) throw new Error('create');
+		const id = created.value.id;
+		const patched = await gw.patchDraft(token, id, { version: 1, name: 'Noche de salsa' });
+		expect(patched.ok && [patched.value.version, patched.value.name, patched.value.slug]).toEqual([
+			2,
+			'Noche de salsa',
+			created.value.slug
+		]);
+		const stale = await gw.patchDraft(token, id, { version: 1, name: 'Late' });
+		expect(!stale.ok && [stale.error.kind, stale.error.status, stale.error.code]).toEqual([
+			'conflict',
+			409,
+			'version_conflict'
+		]);
+		const published = await gw.patchDraft(token, MIXED_EVENT_ID, { version: 1, name: 'x' });
+		expect(!published.ok && published.error.code).toBe('event_not_draft');
+	});
+
+	it('publishing an incomplete draft is refused, naming what is missing', async () => {
+		const gw = gateway();
+		const created = await gw.createDraft(token, details);
+		if (!created.ok) throw new Error('create');
+		const refused = await gw.publishEvent(token, created.value.id);
+		expect(
+			!refused.ok && [refused.error.status, refused.error.code, refused.error.details]
+		).toEqual([422, 'event_incomplete', { missing: ['venue', 'seatMap', 'limits'] }]);
+	});
+
+	it('another business gets 404 for my draft, reading or patching; a buyer 403', async () => {
+		const gw = gateway();
+		const created = await gw.createDraft(token, details);
+		if (!created.ok) throw new Error('create');
+		const theirs = memberOf('c0000000-0000-4000-8000-0000000000ff');
+		const read = await gw.getDraft(theirs, created.value.id);
+		const patch = await gw.patchDraft(theirs, created.value.id, { version: 1, name: 'x' });
+		expect([!read.ok && read.error.status, !patch.ok && patch.error.status]).toEqual([404, 404]);
+		const buyer = await gw.getDraft(mockJwt('buyer-1', ['buyer']), created.value.id);
+		expect(!buyer.ok && buyer.error.status).toBe(403);
+	});
+
+	it('a description over 2,000 characters is refused before it is stored', async () => {
+		const gw = gateway();
+		const created = await gw.createDraft(token, details);
+		if (!created.ok) throw new Error('create');
+		const long = await gw.patchDraft(token, created.value.id, {
+			version: 1,
+			description: 'x'.repeat(2001)
+		});
+		expect(!long.ok && long.error.status).toBe(400);
+	});
+});
+
 describe('gateway client: the venue library (C10)', () => {
 	const memberOf = (business: string) =>
 		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: business });

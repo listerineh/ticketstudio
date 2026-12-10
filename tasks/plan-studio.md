@@ -138,7 +138,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - **The layout is a copy (R9):** picking a venue's layout copies its blocks into the draft's seat map, with a venue reference `{ venueId, layoutId }` kept for the record; editing the draft's layout never touches the venue. A new layout can be saved to the library from the wizard (a C10 `PUT`).
 - **The purchase limit in the Studio is 1–10 per order or one per account** (SPEC T5), no default; catalog keeps its 1–50.
 
-- [ ] **Task d1: contract C11's drafts and the mock (TicketStudio).**
+- [x] **Task d1: contract C11's drafts and the mock (TicketStudio).** Done 2026-12-10. The list's items are `EventDraft` (with `version`), so the Studio's list against ticketmesh needs d2 before the next real run.
   - Schemas: `EventDraftCreate` (name, startsAt, description?), `EventDraftPatch` (+ `version`), `EventDraft` (every field optional but the id, slug, status, version), the `event_incomplete` and `event_not_draft` errors; `description` optional in C1's event. Gateway client: `createDraft`, `getDraft`, `patchDraft`, `publish`. Mock: drafts per business, stale and published 409s, publish refused while incomplete. Contract files exported.
   - Acceptance: unit tests for ownership, the version conflict, patching after publish, publish preconditions naming each missing field. Verify: server tests, `contracts:export`. Size: M.
 - [ ] **Task d2: drafts in catalog (ticketmesh).**

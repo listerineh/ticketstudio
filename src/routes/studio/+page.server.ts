@@ -12,8 +12,9 @@ export type StudioEventRow = {
 	id: string;
 	slug: string;
 	name: string;
-	venue: string;
-	city: string;
+	/** Null while a draft has no venue yet. */
+	venue: string | null;
+	city: string | null;
 	startsAt: string;
 	status: EventStatus;
 	capacity: number;
@@ -64,8 +65,9 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 				id: e.id,
 				slug: e.slug,
 				name: e.name,
-				venue: e.venue.name,
-				city: e.venue.city,
+				// A draft may not have its venue yet (slice d).
+				venue: e.venue?.name ?? null,
+				city: e.venue?.city ?? null,
 				startsAt: e.startsAt,
 				status: e.status,
 				capacity: e.capacity,

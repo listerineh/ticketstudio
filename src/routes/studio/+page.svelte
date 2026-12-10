@@ -93,7 +93,7 @@
 									>
 								{:else}{e.name}{/if}
 							</h3>
-							<p class="text-sm text-muted">{e.venue}, {e.city}</p>
+							{#if e.venue}<p class="text-sm text-muted">{e.venue}, {e.city}</p>{/if}
 						</div>
 						<div class="flex flex-col items-end gap-2 text-right">
 							<Badge tone={s.tone}>{s.label()}</Badge>

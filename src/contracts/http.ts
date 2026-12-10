@@ -19,6 +19,8 @@ import {
 	BusinessEventPage,
 	Availability,
 	CatalogEvent,
+	EventDraft,
+	EventIncomplete,
 	ErrorEnvelope,
 	EventChannelMessage,
 	EventPage,
@@ -90,11 +92,10 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		sentBy: [
 			'GET /v1/events/{id} → 200',
 			'GET /v1/events/slug/{slug} → 200',
-			'POST /v1/events → 201',
 			'POST /v1/events/{id}/publish → 200'
 		],
 		description:
-			'One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document.',
+			'One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document. `description` is optional plain text (slice d).',
 		schema: CatalogEvent,
 		example: mixedEvent
 	},
@@ -107,11 +108,37 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		example: { items: [sample.event], nextCursor: null }
 	},
 	{
+		name: 'catalog.event-draft',
+		contract: 'C11',
+		sentBy: [
+			'POST /v1/events → 201',
+			'GET /v1/business/events/{id} → 200',
+			'PATCH /v1/events/{id} → 200'
+		],
+		description:
+			"One of the caller's business's events as the Studio reads it, in any status. A draft may lack its venue, layout (`seatMap`, whose blocks may lack `priceCents`), `venueRef` (the venue layout it was copied from) and `limits`; only the details, slug and currency are always there. `version` goes up by one on every change. PATCH is a JSON merge patch of the top-level fields with the `version` it was read at: stale is 409 `version_conflict`, a published event 409 `event_not_draft`; `description: null` removes it. Another business's event is 404. Business members only.",
+		schema: EventDraft,
+		example: {
+			id: 'e0000000-0000-4000-8000-000000000005',
+			slug: 'noche-de-cumbia-4k2p',
+			name: 'Noche de cumbia',
+			startsAt: '2027-02-14T01:00:00Z',
+			currency: 'USD',
+			description: 'Two bands, one long night.',
+			status: 'draft',
+			version: 2,
+			capacity: 0,
+			createdBy: 'member-1',
+			createdAt: '2026-12-10T15:00:00Z',
+			updatedAt: '2026-12-10T15:02:00Z'
+		}
+	},
+	{
 		name: 'catalog.business-event-page',
 		contract: 'C11',
 		sentBy: ['GET /v1/business/events → 200'],
 		description:
-			"The caller's business's events in every status, drafts included, newest first: a page of C1 events and the opaque cursor of the next page or null. Business members only.",
+			"The caller's business's events in every status, drafts included, newest first: a page of catalog.event-draft documents (a draft may be partial) and the opaque cursor of the next page or null. Business members only.",
 		schema: BusinessEventPage,
 		example: {
 			items: [sampleDraft],
@@ -237,7 +264,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'platform',
 		sentBy: ['every 4xx and 5xx'],
 		description:
-			'The error body. `details` depends on `code`: see error.seats-unavailable, error.zone-unavailable and error.limit-exceeded.',
+			'The error body. `details` depends on `code`: see error.seats-unavailable, error.zone-unavailable, error.limit-exceeded and error.event-incomplete.',
 		schema: ErrorEnvelope,
 		example: {
 			error: {
@@ -271,6 +298,15 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		description: "The event's purchase limit the hold went over.",
 		schema: LimitExceeded,
 		example: { limit: { maxPerOrder: 6 } }
+	},
+	{
+		name: 'error.event-incomplete',
+		contract: 'C11',
+		sentBy: ['POST /v1/events/{id}/publish → 422 event_incomplete, as error.details'],
+		description:
+			'What a draft still needs before it is published: its venue, a layout (`seatMap`), a price for every block (`prices`) or the purchase limit (`limits`).',
+		schema: EventIncomplete,
+		example: { missing: ['prices', 'limits'] }
 	}
 ];
 

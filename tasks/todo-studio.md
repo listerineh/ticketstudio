@@ -31,7 +31,7 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 
 Decisions in the plan, confirmed by the owner on 2026-12-10.
 
-- [ ] d1. Contract C11's drafts (partial drafts, `PATCH` with version, publish preconditions, description) and the mock (TicketStudio)
+- [x] d1. Contract C11's drafts (partial drafts, `PATCH` with version, publish preconditions, description) and the mock (TicketStudio)
 - [ ] d2. Drafts in catalog: partial drafts, `PATCH`, completeness on publish (ticketmesh)
 - [ ] d3. The wizard's steps: details, layout (copy from a venue or new), prices, limit, review (TicketStudio)
 - [ ] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)

@@ -129,6 +129,47 @@ describe('the mock keeps the contract', () => {
 		expectContract('error', invalid.body);
 	});
 
+	it('drafts: create, read, patch, the conflicts and an incomplete publish', async () => {
+		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+		const created = await call('POST', '/v1/events', {
+			buyer: member,
+			body: {
+				slug: 'contract-draft-a1b2',
+				name: 'Contract draft',
+				startsAt: '2027-02-14T01:00:00Z',
+				currency: 'USD'
+			}
+		});
+		expect(created.status).toBe(201);
+		expectContract('catalog.event-draft', created.body);
+		const id = (created.body as { id: string }).id;
+		expectContract(
+			'catalog.event-draft',
+			(await call('GET', `/v1/business/events/${id}`, { buyer: member })).body
+		);
+		const patched = await call('PATCH', `/v1/events/${id}`, {
+			buyer: member,
+			body: {
+				version: 1,
+				description: 'Two bands.',
+				venue: { name: 'Hall', city: 'Quito' },
+				seatMap: { blocks: [{ kind: 'standing', id: 'pit', name: 'Pit', capacity: 50 }] }
+			}
+		});
+		expect(patched.status).toBe(200);
+		expectContract('catalog.event-draft', patched.body);
+		const stale = await call('PATCH', `/v1/events/${id}`, { buyer: member, body: { version: 1 } });
+		expect(stale.status).toBe(409);
+		expectContract('error', stale.body);
+		const incomplete = await call('POST', `/v1/events/${id}/publish`, { buyer: member });
+		expect(incomplete.status).toBe(422);
+		expectContract('error', incomplete.body);
+		expectContract(
+			'error.event-incomplete',
+			(incomplete.body as { error: { details: unknown } }).error.details
+		);
+	});
+
 	it('inventory answers, the errors a hold can meet, and the event channel', async () => {
 		const deltas: unknown[] = [];
 		const stop = subscribeAvailability(MIXED_EVENT_ID, (availability) =>

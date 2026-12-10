@@ -15,10 +15,12 @@ import {
 	type BusinessInput,
 	Availability,
 	CatalogEvent,
+	EventDraft,
+	type EventDraftCreate,
+	type EventDraftPatch,
 	type Credentials,
 	ErrorEnvelope,
 	EventPage,
-	type EventInput,
 	type EventStatus,
 	Hold,
 	type HoldInput,
@@ -35,6 +37,10 @@ import {
 	WsTicket
 } from '#lib/api/schemas.js';
 import { type ApiError, type Result, fail, kindFor, ok } from '#lib/api/result.js';
+import { eventSlug } from './event-slug.js';
+
+/** The currency of every new event in v1 (Ecuador): the field stays, so another is a later choice. */
+export const DRAFT_CURRENCY = 'USD';
 
 export interface GatewayOptions {
 	/** e.g. http://localhost:8080 (ticketmesh `make up`). */
@@ -69,7 +75,7 @@ export class ContractError extends Error {
 }
 
 interface Call<S extends z.ZodType> {
-	method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+	method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 	path: string;
 	schema: S | null; // null: no body expected (204)
 	token?: string;
@@ -206,8 +212,40 @@ export function createGateway(options: GatewayOptions) {
 			call({ method: 'GET', path: `/v1/events/slug/${seg(slug)}`, schema: CatalogEvent }),
 		getEvent: (id: string) =>
 			call({ method: 'GET', path: `/v1/events/${seg(id)}`, schema: CatalogEvent }),
-		createEvent: (token: string, body: EventInput) =>
-			call({ method: 'POST', path: '/v1/events', schema: CatalogEvent, token, body }),
+		/** A draft, partial or whole, of the caller's business (C11); see `createDraft`. */
+		createEvent: (token: string, body: EventDraftCreate) =>
+			call({ method: 'POST', path: '/v1/events', schema: EventDraft, token, body }),
+		/**
+		 * The wizard's first save: a draft from its details, with the BFF's slug and USD (v1). A
+		 * slug someone took in between (409) is tried again with a new suffix, twice at most.
+		 */
+		createDraft: async (
+			token: string,
+			details: { name: string; startsAt: string; description?: string }
+		) => {
+			let result: Result<EventDraft> | undefined;
+			for (let attempt = 0; attempt < 3; attempt++) {
+				result = await call({
+					method: 'POST',
+					path: '/v1/events',
+					schema: EventDraft,
+					token,
+					body: { ...details, slug: eventSlug(details.name), currency: DRAFT_CURRENCY }
+				});
+				if (result.ok || result.error.status !== 409) break;
+			}
+			return result!;
+		},
+		/** One of the caller's business's events in any status; another business's is `not_found`. */
+		getDraft: (token: string, id: string) =>
+			call({ method: 'GET', path: `/v1/business/events/${seg(id)}`, schema: EventDraft, token }),
+		/**
+		 * A merge patch of a draft at the version it was read at: `conflict` with code
+		 * `version_conflict` when it moved on, `event_not_draft` once published.
+		 */
+		patchDraft: (token: string, id: string, body: EventDraftPatch) =>
+			call({ method: 'PATCH', path: `/v1/events/${seg(id)}`, schema: EventDraft, token, body }),
+		/** `conflict` with code `event_incomplete` (422) names what is missing in `details`. */
 		publishEvent: (token: string, id: string) =>
 			call({ method: 'POST', path: `/v1/events/${seg(id)}/publish`, schema: CatalogEvent, token }),
 		/** The caller's business's events, every status, newest first (C11): one page and the next cursor. */

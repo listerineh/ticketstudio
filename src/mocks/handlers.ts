@@ -9,7 +9,8 @@ import { addUser, createBusiness, findUser, issueTokens, refresh } from './accou
 import type { z } from 'zod';
 import {
 	EVENT_PAGE,
-	EventInput,
+	EventDraftCreate,
+	EventDraftPatch,
 	ORDER_PAGE,
 	OrderFromHold,
 	VENUE_PAGE,
@@ -26,10 +27,12 @@ import {
 	type Caller,
 	businessEvents,
 	createEvent,
+	draftOf,
 	eventById,
 	publicEvent,
 	publicEventBySlug,
 	publicEvents,
+	patchDraft,
 	publishEvent
 } from './catalog.js';
 
@@ -164,7 +167,7 @@ export const handlers = [
 	http.post(`${GATEWAY}/v1/events`, async ({ request }) => {
 		const caller = callerOf(request);
 		if (!caller) return errorResponse(401, 'unauthorized', 'missing bearer token');
-		const input = EventInput.safeParse(await request.json());
+		const input = EventDraftCreate.safeParse(await request.json().catch(() => null));
 		if (!input.success) return errorResponse(400, 'validation_failed', input.error.message);
 		const result = createEvent(input.data, caller);
 		if (!result.ok)
@@ -183,8 +186,24 @@ export const handlers = [
 		if (!caller) return errorResponse(401, 'unauthorized', 'missing bearer token');
 		const result = publishEvent(String(params.id), caller);
 		if (result.ok) return HttpResponse.json(result.event);
+		if (result.status === 422)
+			return errorResponse(422, 'event_incomplete', result.message, {
+				details: { missing: result.missing }
+			});
 		const code = { 403: 'forbidden', 404: 'not_found', 409: 'conflict' }[result.status];
 		return errorResponse(result.status, code, result.message);
+	}),
+	// C11, slice d: a draft of the caller's business changes at the version it was read at.
+	http.patch(`${GATEWAY}/v1/events/:id`, async ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const patch = EventDraftPatch.safeParse(await request.json().catch(() => null));
+		if (!patch.success) return invalid(patch.error);
+		const result = patchDraft(String(params.id), patch.data, member);
+		if (result.ok) return HttpResponse.json(result.event);
+		return result.status === 404
+			? errorResponse(404, 'not_found', result.message)
+			: errorResponse(409, result.code, result.message);
 	}),
 	// C11: the caller's business's events, every status, newest first.
 	http.get(`${GATEWAY}/v1/business/events`, ({ request }) => {
@@ -204,6 +223,15 @@ export const handlers = [
 		return page
 			? HttpResponse.json(page)
 			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+	}),
+
+	http.get(`${GATEWAY}/v1/business/events/:id`, ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const event = draftOf(String(params.id), member);
+		return event
+			? HttpResponse.json(event)
+			: errorResponse(404, 'not_found', `event ${params.id} not found`);
 	}),
 
 	// C10: the caller's business's venues and their saved layouts.

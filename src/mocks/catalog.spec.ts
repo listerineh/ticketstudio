@@ -5,6 +5,8 @@ import {
 	DRAFT_EVENT_ID,
 	businessEvents,
 	createEvent,
+	draftOf,
+	patchDraft,
 	publicEvent,
 	publicEventBySlug,
 	publicEvents,
@@ -114,5 +116,95 @@ describe('the business list (C11)', () => {
 		]);
 		expect(businessEvents(BIZ, 20, null)?.items.map((e) => e.slug)).not.toContain('rival-show');
 		expect(businessEvents(BIZ, 20, 'not-a-cursor')).toBeNull();
+	});
+});
+
+describe('drafts (C11, slice d)', () => {
+	const details = (slug: string) => ({
+		slug,
+		name: 'Half-made show',
+		startsAt: '2027-05-01T20:00:00-05:00',
+		currency: 'USD'
+	});
+	const draft = () => {
+		const created = createEvent(details(`draft-${crypto.randomUUID().slice(0, 8)}`), member);
+		if (!created.ok) throw new Error('draft');
+		return created.event;
+	};
+	const full = input('whole');
+
+	it('a draft holds only its details, at version 1, with no capacity yet', () => {
+		const event = draft();
+		expect(event).toMatchObject({ status: 'draft', version: 1, capacity: 0 });
+		expect(event.seatMap).toBeUndefined();
+		expect(publicEvent(event.id)).toBeUndefined();
+		expect(draftOf(event.id, BIZ)).toEqual(event);
+	});
+
+	it('another business never reads or changes it: 404, as if it were not there', () => {
+		const event = draft();
+		expect(draftOf(event.id, 'biz-rival')).toBeUndefined();
+		expect(patchDraft(event.id, { version: 1, name: 'Mine now' }, 'biz-rival')).toMatchObject({
+			ok: false,
+			status: 404
+		});
+		expect(draftOf(event.id, BIZ)?.name).toBe('Half-made show');
+	});
+
+	it('a patch changes only what it names, bumps the version, and null removes the description', () => {
+		const event = draft();
+		const one = patchDraft(event.id, { version: 1, description: 'Bring a coat.' }, BIZ);
+		expect(one).toMatchObject({ ok: true, event: { version: 2, description: 'Bring a coat.' } });
+		const two = patchDraft(event.id, { version: 2, seatMap: full.seatMap, venue: full.venue }, BIZ);
+		if (!two.ok) throw new Error('patch');
+		expect(two.event).toMatchObject({ version: 3, capacity: 14, name: 'Half-made show' });
+		expect(two.event.description).toBe('Bring a coat.');
+		const three = patchDraft(event.id, { version: 3, description: null }, BIZ);
+		expect(three.ok && 'description' in three.event).toBe(false);
+	});
+
+	it('a stale version is a version conflict, and changes nothing', () => {
+		const event = draft();
+		patchDraft(event.id, { version: 1, name: 'First' }, BIZ);
+		expect(patchDraft(event.id, { version: 1, name: 'Second' }, BIZ)).toMatchObject({
+			ok: false,
+			status: 409,
+			code: 'version_conflict'
+		});
+		expect(draftOf(event.id, BIZ)).toMatchObject({ name: 'First', version: 2 });
+	});
+
+	it('publish names each missing part, then goes through once nothing is missing', () => {
+		const event = draft();
+		const missing = (id: string) => {
+			const r = publishEvent(id, member);
+			return !r.ok && r.status === 422 ? r.missing : r;
+		};
+		expect(missing(event.id)).toEqual(['venue', 'seatMap', 'limits']);
+		const unpriced = {
+			blocks: [{ kind: 'standing' as const, id: 'pit', name: 'Pit', capacity: 50 }]
+		};
+		patchDraft(event.id, { version: 1, venue: full.venue, seatMap: unpriced }, BIZ);
+		expect(missing(event.id)).toEqual(['prices', 'limits']);
+		patchDraft(event.id, { version: 2, seatMap: full.seatMap }, BIZ);
+		expect(missing(event.id)).toEqual(['limits']);
+		patchDraft(event.id, { version: 3, limits: { onePerAccount: true } }, BIZ);
+		expect(publishEvent(event.id, member)).toMatchObject({
+			ok: true,
+			event: { status: 'published' }
+		});
+		expect(publicEvent(event.id)).toMatchObject({ capacity: 14 });
+		expect(publicEvent(event.id)).not.toHaveProperty('version');
+	});
+
+	it('once published, a patch is refused as not a draft, whatever the version', () => {
+		const created = createEvent(input('published-then-patched'), member);
+		if (!created.ok) throw new Error('create');
+		publishEvent(created.event.id, member);
+		expect(patchDraft(created.event.id, { version: 2, name: 'Renamed' }, BIZ)).toMatchObject({
+			ok: false,
+			status: 409,
+			code: 'event_not_draft'
+		});
 	});
 });

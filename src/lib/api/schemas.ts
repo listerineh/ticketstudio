@@ -153,7 +153,12 @@ export const EventInput = z.object({
 });
 export type EventInput = z.infer<typeof EventInput>;
 
+/** An event's description: plain text, optional (C1, C11; F3 slice d). */
+export const EVENT_DESCRIPTION_MAX = 2000;
+const description = z.string().trim().max(EVENT_DESCRIPTION_MAX);
+
 export const CatalogEvent = EventInput.extend({
+	description: description.optional(),
 	id: uuid,
 	status: EventStatus,
 	capacity: z.number().int().min(0),
@@ -169,17 +174,96 @@ export const EventPage = z.object({
 });
 export type EventPage = z.infer<typeof EventPage>;
 
+/** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
+export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
+
+// ── catalog: drafts (C11, F3 slice d) ─────────────────────────────────────────────────────
+
+/**
+ * A draft's layout: layout v2's blocks, each priced at the wizard's prices step, so a price may
+ * still be missing. Publishing asks for every one (`event_incomplete`).
+ */
+export const DraftSeatedBlock = SeatedBlock.extend({ priceCents: cents.optional() });
+export const DraftStandingBlock = StandingBlock.extend({ priceCents: cents.optional() });
+export const DraftBlock = z.discriminatedUnion('kind', [DraftSeatedBlock, DraftStandingBlock]);
+export type DraftBlock = z.infer<typeof DraftBlock>;
+export const DraftSeatMap = z.union([z.object({ blocks: z.array(DraftBlock).min(1) }), SeatMapV1]);
+export type DraftSeatMap = z.infer<typeof DraftSeatMap>;
+
+/** Which of the business's venue layouts a draft's layout was copied from (R9), for the record. */
+export const VenueRef = z.object({ venueId: uuid, layoutId: blockId });
+export type VenueRef = z.infer<typeof VenueRef>;
+
+/** The fields a draft fills in step by step; the details come first and are always there. */
+const draftSteps = {
+	description: description.optional(),
+	venue: EventInput.shape.venue.optional(),
+	venueRef: VenueRef.optional(),
+	seatMap: DraftSeatMap.optional(),
+	limits: Limits.optional()
+};
+
+/**
+ * `POST /v1/events`: a draft of the caller's business. Only the details are required; the slug
+ * (name plus a random suffix) and the currency (USD in v1) are the BFF's. A whole event, as
+ * C1's `EventInput`, is a draft too.
+ */
+export const EventDraftCreate = z.object({
+	slug: EventInput.shape.slug,
+	name: EventInput.shape.name,
+	startsAt: timestamp,
+	currency,
+	...draftSteps
+});
+export type EventDraftCreate = z.infer<typeof EventDraftCreate>;
+
+/**
+ * `PATCH /v1/events/{id}`: a JSON merge patch of a draft's top-level fields, with the version it
+ * was read at. A stale version is 409 `version_conflict`; a published event is 409
+ * `event_not_draft`; another business's event is 404. `description: null` removes it.
+ */
+export const EventDraftPatch = z.object({
+	version: z.number().int().min(1),
+	name: EventInput.shape.name.optional(),
+	startsAt: timestamp.optional(),
+	description: description.nullable().optional(),
+	venue: draftSteps.venue,
+	venueRef: draftSteps.venueRef,
+	seatMap: draftSteps.seatMap,
+	limits: draftSteps.limits
+});
+export type EventDraftPatch = z.infer<typeof EventDraftPatch>;
+
+/**
+ * One of the caller's business's events as the Studio reads it (C11), in any status: a draft
+ * may lack its venue, layout, prices or limit; `version` goes up by one on every change.
+ */
+export const EventDraft = EventDraftCreate.extend({
+	id: uuid,
+	status: EventStatus,
+	version: z.number().int().min(1),
+	capacity: z.number().int().min(0),
+	createdBy: id,
+	createdAt: timestamp,
+	updatedAt: timestamp
+});
+export type EventDraft = z.infer<typeof EventDraft>;
+
+/** What publishing still needs, as 422 `event_incomplete` names it in `error.details.missing`. */
+export const DraftPart = z.enum(['venue', 'seatMap', 'prices', 'limits']);
+export type DraftPart = z.infer<typeof DraftPart>;
+export const EventIncomplete = z.object({ missing: z.array(DraftPart).min(1) });
+export type EventIncomplete = z.infer<typeof EventIncomplete>;
+
 /**
  * The caller's business's events in every status, newest first (C11, T2): a page, and the
- * cursor of the next one or null. Each item is C1's event, the box office's shape.
+ * cursor of the next one or null. Each item is the Studio's view of an event (`EventDraft`): a draft may be partial.
  */
 export const BusinessEventPage = z.object({
-	items: z.array(CatalogEvent),
+	items: z.array(EventDraft),
 	nextCursor: z.string().min(1).nullable()
 });
 export type BusinessEventPage = z.infer<typeof BusinessEventPage>;
-/** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
-export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
 
 // ── catalog: /v1/business/venues (C10, F3 slice c) ────────────────────────────────────────
 
