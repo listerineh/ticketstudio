@@ -264,6 +264,14 @@ export const BusinessEventPage = z.object({
 	nextCursor: z.string().min(1).nullable()
 });
 export type BusinessEventPage = z.infer<typeof BusinessEventPage>;
+/**
+ * The list as it was before slice (d): every item a whole C1 event. Kept only to export
+ * `catalog.business-event-page.v1`, which a v1 file never loses; ticketmesh answers v2 now.
+ */
+export const BusinessEventPageV1 = z.object({
+	items: z.array(CatalogEvent),
+	nextCursor: z.string().min(1).nullable()
+});
 
 // ── catalog: /v1/business/venues (C10, F3 slice c) ────────────────────────────────────────
 

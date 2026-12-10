@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { HTTP_CONTRACTS } from '../contracts/http.js';
+import { contractKey, currentContracts } from '../contracts/http.js';
 import { subscribeAvailability, resetAvailabilityFeed } from './availability-feed.js';
 import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
 import { resetCatalog } from './catalog.js';
@@ -18,7 +18,14 @@ import { MIXED_EVENT_ID, resetAvailability } from './venues.js';
 // answer and socket message it gives is checked against the committed JSON Schema files, the
 // ones ticketmesh checks its own answers against (slice g, task g3).
 const contract = (name: string) =>
-	z.fromJSONSchema(JSON.parse(readFileSync(`contracts/http/${name}.v1.schema.json`, 'utf8')));
+	z.fromJSONSchema(
+		JSON.parse(
+			readFileSync(
+				`contracts/http/${/\.v\d+$/.test(name) ? name : `${name}.v1`}.schema.json`,
+				'utf8'
+			)
+		)
+	);
 const checked = new Set<string>();
 function expectContract(name: string, value: unknown) {
 	const error = contract(name).safeParse(value).error;
@@ -90,7 +97,7 @@ describe('the mock keeps the contract', () => {
 		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
 		const mine = await call('GET', '/v1/business/events?limit=2', { buyer: member });
 		expect(mine.status).toBe(200);
-		expectContract('catalog.business-event-page', mine.body);
+		expectContract('catalog.business-event-page.v2', mine.body);
 	});
 
 	it('the venue library: list, create, read, save, and the errors a save can meet', async () => {
@@ -290,6 +297,6 @@ describe('the mock keeps the contract', () => {
 	});
 
 	it('every contract was checked against a mock answer', () => {
-		expect([...checked].sort()).toEqual(HTTP_CONTRACTS.map((c) => c.name).sort());
+		expect([...checked].sort()).toEqual(currentContracts().map(contractKey).sort());
 	});
 });

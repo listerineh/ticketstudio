@@ -17,6 +17,7 @@ import {
 	ActiveHolds,
 	Business,
 	BusinessEventPage,
+	BusinessEventPageV1,
 	Availability,
 	CatalogEvent,
 	EventDraft,
@@ -44,8 +45,10 @@ import { sampleDraft } from '../mocks/catalog.js';
 import { sampleVenue } from '../mocks/venue-library.js';
 
 export interface HttpContract {
-	/** File name stem: `<name>.v1.schema.json` and `examples/<name>.v1.json`. */
+	/** File name stem: `<name>.v<version>.schema.json` and `examples/<name>.v<version>.json`. */
 	name: string;
+	/** 1 unless a change a v1 file may not take made a v2 beside it. */
+	version?: number;
 	/** The storefront contract it belongs to (SPEC-storefront.md), or `platform`. */
 	contract: string;
 	/** Where ticketmesh sends it: method and path, or the socket. */
@@ -135,6 +138,18 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'catalog.business-event-page',
+		contract: 'C11',
+		sentBy: [
+			'no longer sent: GET /v1/business/events answers catalog.business-event-page v2 since F3 slice (d)'
+		],
+		description:
+			"Superseded by v2. The caller's business's events in every status, newest first: a page of whole catalog.event documents and the opaque cursor of the next page or null. Business members only.",
+		schema: BusinessEventPageV1,
+		example: { items: [mixedEvent], nextCursor: null }
+	},
+	{
+		name: 'catalog.business-event-page',
+		version: 2,
 		contract: 'C11',
 		sentBy: ['GET /v1/business/events → 200'],
 		description:
@@ -310,6 +325,17 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	}
 ];
 
+/**
+ * How a check names a contract: `name` for v1, `name.vN` for a later one. A version that a
+ * newer one supersedes is never sent, so no check has to meet it.
+ */
+export const contractKey = (c: HttpContract) =>
+	(c.version ?? 1) > 1 ? `${c.name}.v${c.version}` : c.name;
+export const currentContracts = () =>
+	HTTP_CONTRACTS.filter(
+		(c) => !HTTP_CONTRACTS.some((n) => n.name === c.name && (n.version ?? 1) > (c.version ?? 1))
+	);
+
 const ID_BASE = 'https://github.com/listerineh/ticketmesh/contracts/http/';
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -318,7 +344,8 @@ const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 export function exportHttpContracts(): Map<string, string> {
 	const files = new Map<string, string>();
 	for (const c of HTTP_CONTRACTS) {
-		const file = `${c.name}.v1.schema.json`;
+		const stem = `${c.name}.v${c.version ?? 1}`;
+		const file = `${stem}.schema.json`;
 		const { $schema, ...body } = z.toJSONSchema(c.schema, {
 			target: 'draft-2020-12',
 			io: 'input',
@@ -329,12 +356,12 @@ export function exportHttpContracts(): Map<string, string> {
 			json({
 				$schema,
 				$id: `${ID_BASE}${file}`,
-				title: `${c.name} v1`,
+				title: `${c.name} v${c.version ?? 1}`,
 				description: `${c.description} Contract: ${c.contract}. Sent by ticketmesh: ${c.sentBy.join('; ')}. Read by TicketStudio; exported from its zod schemas (src/contracts/http.ts).`,
 				...body
 			})
 		);
-		files.set(`examples/${c.name}.v1.json`, json(c.example));
+		files.set(`examples/${stem}.json`, json(c.example));
 	}
 	return files;
 }

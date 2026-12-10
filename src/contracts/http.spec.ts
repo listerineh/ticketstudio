@@ -19,12 +19,12 @@ describe('the HTTP contracts in contracts/http', () => {
 		for (const [path, text] of exported) expect(committed(path), path).toBe(text);
 	});
 
-	it.each(HTTP_CONTRACTS.map((c) => [c.name, c] as const))(
+	it.each(HTTP_CONTRACTS.map((c) => [`${c.name}.v${c.version ?? 1}`, c] as const))(
 		'%s: its example passes the zod schema and the committed JSON Schema',
-		(name, c) => {
-			const example: unknown = JSON.parse(committed(`examples/${name}.v1.json`));
+		(stem, c) => {
+			const example: unknown = JSON.parse(committed(`examples/${stem}.json`));
 			expect(c.schema.safeParse(example).error).toBeUndefined();
-			const fromFile = z.fromJSONSchema(JSON.parse(committed(`${name}.v1.schema.json`)));
+			const fromFile = z.fromJSONSchema(JSON.parse(committed(`${stem}.schema.json`)));
 			expect(fromFile.safeParse(example).error).toBeUndefined();
 		}
 	);
