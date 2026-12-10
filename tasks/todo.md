@@ -16,3 +16,7 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 - [x] 9. Guards and security headers (roles, expiry, CSP)
 - [x] Checkpoint C: end-to-end against the mock and ticketmesh; review; then SPEC-storefront.md
   - 2026-11-30: 29/29 e2e against both; Lighthouse home FCP 1.5 s, LCP 2.0 s; the LCP budget is met on the event page in phase 2 (owner's decision)
+
+## Follow-ups
+
+- [ ] Improve the app's top bar and footer (owner's request, 2026-12-10). Scope and design to agree first: what each area (storefront, Studio) shows in them, on phone and desktop, in both languages and themes.
