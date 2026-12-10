@@ -42,7 +42,7 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
   - catalog stores `businessId` on events from the caller's claim and checks it on publish (403 for another business); the seed's organizer becomes the sample business's member.
   - Acceptance: e2e "admin creates a business → member logs in → creates and publishes an event; a buyer cannot; another business cannot publish it"; the existing ticketmesh e2e and TicketStudio's real-stack e2e still pass.
   - Verify: catalog tests, `make e2e` (owner). Files: `docker-compose.yml`, `catalog/src/{app,repo,domain}.ts`, the seed, `e2e/*`. Size: M.
-- [ ] **Task a5: the Studio door (TicketStudio).**
+- [x] **Task a5: the Studio door (TicketStudio).**
   - `npm run seed:business` creates a business through the admin endpoint (mock and real); the e2e fixtures get a business account per run.
   - `/studio` guard on `business` (and `admin`); the header shows "Studio" for business members; a buyer still gets the designed 403.
   - Acceptance: e2e (mock and real): a business member logs in and lands on `/studio`; with the access token's TTL shortened, the session outlives it without a new login; a buyer gets 403.

@@ -34,7 +34,9 @@ export const Credentials = z.object({
 });
 export type Credentials = z.infer<typeof Credentials>;
 
-export const Role = z.enum(['buyer', 'organizer', 'business', 'admin']);
+// ticketmesh retired `organizer` in B11 (ADR 0010); a token that still carries an unknown role
+// keeps its other roles (session.ts drops the ones it does not know).
+export const Role = z.enum(['buyer', 'business', 'admin']);
 export type Role = z.infer<typeof Role>;
 
 export const Registered = z.object({ id, email: z.string(), roles: z.array(z.string()) });

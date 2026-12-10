@@ -98,6 +98,6 @@ export function sessionRejected(cookies: Cookies, loginPath: string, here: strin
 	redirect(303, loginRedirect(loginPath, here));
 }
 
-/** Areas a role opens. Until ticketmesh B11, the seeded organizer stands in for a business. */
+/** Areas a role opens: the Studio is for business members (C8) and admins. */
 export const canUseStudio = (roles: readonly Role[]) =>
-	roles.some((r) => r === 'organizer' || r === 'business' || r === 'admin');
+	roles.some((r) => r === 'business' || r === 'admin');

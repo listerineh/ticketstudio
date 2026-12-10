@@ -8,7 +8,7 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 - [x] a2. ADR 0010, roles and businesses in identity, the admin endpoint (ticketmesh)
 - [x] a3. Refresh tokens: rotation, reuse detection, grace window (ticketmesh)
 - [x] a4. Policies and ownership by business; the seed's organizer joins the sample business (ticketmesh)
-- [ ] a5. The Studio door: `seed:business`, guard on `business`, session outlives the access token (TicketStudio)
+- [x] a5. The Studio door: `seed:business`, guard on `business`, session outlives the access token (TicketStudio)
 - [ ] Checkpoint (a): mock and real e2e; B11 tests; docs in both repos; plan slice (b)
 
 ## Later slices

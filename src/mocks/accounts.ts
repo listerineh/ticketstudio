@@ -44,7 +44,10 @@ let graceMs = 5000;
 
 export const admin = { email: 'admin@sample.test', password: 'sample-password-1' };
 
-/** Seeded accounts: a buyer, the organizer (until B11 retires the role) and an admin. */
+/**
+ * Seeded accounts: a buyer, an admin, and the organizer, who is the member of the sample business
+ * (as ticketmesh's dev seed is since B11).
+ */
 export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
 	users.clear();
 	refreshTokens.clear();
@@ -60,8 +63,10 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 	users.set(sample.organizer.email, {
 		id: ORGANIZER_ID,
 		password: sample.organizer.password,
-		roles: ['organizer']
+		roles: ['business'],
+		businessId: sample.business.id
 	});
+	businesses.set(sample.business.id, { id: sample.business.id, name: sample.business.name });
 	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
 }
 resetAccounts();

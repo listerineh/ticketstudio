@@ -57,7 +57,7 @@ git config core.hooksPath .githooks   # rechaza mensajes de commit que no sean c
 npm run dev                           # http://localhost:5173
 ```
 
-La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo sirve en `http://localhost:8080`). Sin él, `MOCK_GATEWAY=1 npm run dev` sirve la misma API con mocks en el proceso (MSW), incluido un WebSocket de notificaciones simulado en el puerto 4175; `npm run seed:sample` crea los eventos de muestra en un gateway real. `E2E_GATEWAY=real npx playwright test` corre los e2e contra ticketmesh; no necesita seed ni volúmenes nuevos, porque cada corrida crea y publica su propia copia del evento de muestra (`tests/global-setup.ts`).
+La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo sirve en `http://localhost:8080`). Sin él, `MOCK_GATEWAY=1 npm run dev` sirve la misma API con mocks en el proceso (MSW), incluido un WebSocket de notificaciones simulado en el puerto 4175; `npm run seed:sample` crea los eventos de muestra en un gateway real, y `npm run seed:business` crea ahí un negocio y su primer miembro (con el endpoint de admin) e imprime el login del miembro, la entrada al Estudio; en el mock, `organizer@sample.test` ya es miembro del negocio de muestra. `E2E_GATEWAY=real npx playwright test` corre los e2e contra ticketmesh; no necesita seed ni volúmenes nuevos, porque cada corrida crea y publica su propia copia del evento de muestra, y un negocio propio (`tests/global-setup.ts`).
 
 | Comando                      | Qué hace                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
@@ -72,16 +72,16 @@ La app habla con el gateway de ticketmesh (`make up` en el repo de ticketmesh lo
 
 Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y todo el sistema corre en local mientras ambos crecen ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-| Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado        |
-| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------- |
-| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | ✅ hecha      |
-| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | ✅ hecha      |
-| F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🗓 planificada |
-| F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada |
-| F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada |
-| F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada |
-| F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada |
-| F8   | Entregar una entrada: un comprador pasa una entrada pagada a otra cuenta                                    | B19 entradas y transferencia       | 🗓 planificada |
+| Fase | Qué entrega                                                                                                 | Fase de ticketmesh                 | Estado                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------- |
+| F1   | Design system (✅ tokens, componentes, Storybook) y plataforma (shell, sesión, cliente del gateway, guards) | auth actual                        | ✅ hecha                                                                         |
+| F2   | Boletería: página del evento, asientos y zonas de pie, reserva, checkout, estado en vivo, mis órdenes       | B12 venues e inventario mixto      | ✅ hecha                                                                         |
+| F3   | Estudio: asistente de eventos, editor de venues por bloques, precios y límites de compra, publicación       | B11 roles · B12                    | 🚧 en curso: cuentas de negocio, sesiones que se renuevan, la puerta del Estudio |
+| F4   | Descubrimiento y compartir: por ciudad y cerca de mí, páginas públicas con previsualización en redes        | B14 descubrimiento                 | 🗓 planificada                                                                    |
+| F5   | Links de referidos con descuento                                                                            | B15 referidos                      | 🗓 planificada                                                                    |
+| F6   | Admin: cuentas de negocio, volver a borrador y cancelar, ingresos y reportes                                | B13 ciclo de vida · B16 reportería | 🗓 planificada                                                                    |
+| F7   | Pagos reales: paso de pago alojado                                                                          | B17 pasarela de pagos              | 🗓 planificada                                                                    |
+| F8   | Entregar una entrada: un comprador pasa una entrada pagada a otra cuenta                                    | B19 entradas y transferencia       | 🗓 planificada                                                                    |
 
 ## Documentación
 

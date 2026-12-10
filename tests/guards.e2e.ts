@@ -4,7 +4,7 @@ import { registerBuyer } from './accounts.js';
 /** An unsigned JWT like the mock's, with any expiry. */
 const jwt = (exp: number) => {
 	const part = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
-	return `${part({ alg: 'none' })}.${part({ sub: 'user-1', roles: ['organizer'], exp })}.x`;
+	return `${part({ alg: 'none' })}.${part({ sub: 'user-1', roles: ['business'], exp })}.x`;
 };
 
 test('an anonymous visitor is sent to log in, then back', async ({ page }) => {

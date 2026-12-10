@@ -1,5 +1,5 @@
 /**
- * Puts a sample event on a running ticketmesh through its gateway: log in as an organizer,
+ * Puts a sample event on a running ticketmesh through its gateway: log in as a business member,
  * create the event (an existing slug is left as it is), publish it, wait for inventory to
  * materialise its seats. Used by `npm run seed:sample` and by the e2e global setup
  * (tests/global-setup.ts), which creates a fresh copy per E2E_GATEWAY=real run.
@@ -30,14 +30,17 @@ export function gatewayClient(gateway: string) {
 	};
 }
 
+/** Logs an account in (the organizer, a business member, the admin) and returns its header. */
 export async function organizerAuth(
 	gateway: string,
-	organizer: { email: string; password: string }
+	account: { email: string; password: string }
 ): Promise<Auth> {
 	const call = gatewayClient(gateway);
-	const login = await call('/v1/auth/token', { method: 'POST', body: JSON.stringify(organizer) });
+	const login = await call('/v1/auth/token', { method: 'POST', body: JSON.stringify(account) });
 	if (login.status !== 200)
-		throw new Error(`organizer login failed: ${login.status} ${JSON.stringify(login.body)}`);
+		throw new Error(
+			`login as ${account.email} failed: ${login.status} ${JSON.stringify(login.body)}`
+		);
 	return { authorization: `Bearer ${login.body.access_token}` };
 }
 
@@ -86,4 +89,31 @@ export async function putSampleEvent(
 			throw new Error(`${slug}: inventory not ready after 15 s (${availability.status})`);
 		await new Promise((r) => setTimeout(r, 500));
 	}
+}
+
+export type Account = { email: string; password: string };
+
+/**
+ * Creates a business and its first member through the admin endpoint (C8), logged in as
+ * `admin`. Returns the member's credentials; the email is unique per call unless one is given.
+ */
+export async function createBusinessAccount(
+	gateway: string,
+	admin: Account,
+	name: string,
+	member: Account = {
+		email: `business-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}@ticketmesh.test`,
+		password: 'a-long-business-password'
+	}
+): Promise<Account & { businessId: string }> {
+	const call = gatewayClient(gateway);
+	const { authorization } = await organizerAuth(gateway, admin);
+	const created = await call('/v1/admin/businesses', {
+		method: 'POST',
+		headers: { authorization },
+		body: JSON.stringify({ name, member })
+	});
+	if (created.status !== 201)
+		throw new Error(`create business: ${created.status} ${JSON.stringify(created.body)}`);
+	return { ...member, businessId: created.body.id };
 }

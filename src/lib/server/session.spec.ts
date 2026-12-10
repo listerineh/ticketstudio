@@ -24,13 +24,18 @@ const fakeCookies = () =>
 
 describe('decodeSession', () => {
 	it('reads the subject, roles and expiry', () => {
-		const token = mockJwt('user-1', ['buyer', 'organizer'], 900, at(NOW));
+		const token = mockJwt('user-1', ['buyer', 'admin'], 900, at(NOW));
 		expect(decodeSession(token, NOW)).toEqual({
 			token,
 			userId: 'user-1',
-			roles: ['buyer', 'organizer'],
+			roles: ['buyer', 'admin'],
 			expiresAt: NOW + 900
 		});
+	});
+
+	it('drops roles it does not know, such as the retired organizer, and keeps the rest', () => {
+		const token = mockJwt('user-1', ['buyer', 'organizer'], 900, at(NOW));
+		expect(decodeSession(token, NOW)?.roles).toEqual(['buyer']);
 	});
 
 	it('reads the business of a business member', () => {
@@ -107,9 +112,8 @@ describe('startSession / endSession', () => {
 });
 
 describe('canUseStudio', () => {
-	it('opens the studio to organizers, businesses and admins, not buyers', () => {
+	it('opens the studio to business members and admins, not buyers', () => {
 		expect(canUseStudio(['buyer'])).toBe(false);
-		expect(canUseStudio(['buyer', 'organizer'])).toBe(true);
 		expect(canUseStudio(['business'])).toBe(true);
 		expect(canUseStudio(['admin'])).toBe(true);
 	});

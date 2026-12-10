@@ -3,16 +3,19 @@ import { returnPath } from '#lib/design/theme.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { authFailure } from '#lib/server/auth-errors.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
-import { startSession } from '#lib/server/session.js';
+import { type Session, canUseStudio, startSession } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** `next` is a path on this site, or the home page in the visitor's language. */
-const destination = (next: string | null | undefined) =>
-	next ? returnPath(next) : localizeHref('/');
+/**
+ * `next` is a path on this site. Without one, a business member goes to the Studio, where their
+ * work is, and everyone else to the home page, in the visitor's language.
+ */
+const destination = (next: string | null | undefined, session: Session | null) =>
+	next ? returnPath(next) : localizeHref(session && canUseStudio(session.roles) ? '/studio' : '/');
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const next = url.searchParams.get('next');
-	if (locals.session) redirect(303, destination(next));
+	if (locals.session) redirect(303, destination(next, locals.session));
 	return { next };
 };
 
@@ -29,7 +32,7 @@ export const actions: Actions = {
 			const { status, error } = authFailure(result.error, 'credentials');
 			return fail(status, { email, error });
 		}
-		startSession(cookies, result.value, Math.floor(Date.now() / 1000));
-		redirect(303, destination(next));
+		const session = startSession(cookies, result.value, Math.floor(Date.now() / 1000));
+		redirect(303, destination(next, session));
 	}
 };

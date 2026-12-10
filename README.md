@@ -57,7 +57,7 @@ git config core.hooksPath .githooks   # rejects non-conventional commit messages
 npm run dev                           # http://localhost:5173
 ```
 
-The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Without it, `MOCK_GATEWAY=1 npm run dev` serves the same API from in-process mocks (MSW), including a mock notifier WebSocket on port 4175; `npm run seed:sample` creates the sample events on a real gateway. `E2E_GATEWAY=real npx playwright test` runs the e2e against ticketmesh; it needs no seeding and no fresh volumes, because each run creates and publishes its own copy of the sample event (`tests/global-setup.ts`).
+The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves it on `http://localhost:8080`). Without it, `MOCK_GATEWAY=1 npm run dev` serves the same API from in-process mocks (MSW), including a mock notifier WebSocket on port 4175; `npm run seed:sample` creates the sample events on a real gateway, and `npm run seed:business` creates a business and its first member there (through the admin endpoint) and prints the member's login, the way into the Studio; on the mock, `organizer@sample.test` is already the sample business's member. `E2E_GATEWAY=real npx playwright test` runs the e2e against ticketmesh; it needs no seeding and no fresh volumes, because each run creates and publishes its own copy of the sample event, and a business of its own (`tests/global-setup.ts`).
 
 | Command                      | What it does                                                                     |
 | ---------------------------- | -------------------------------------------------------------------------------- |
@@ -72,16 +72,16 @@ The app talks to the ticketmesh gateway (`make up` in the ticketmesh repo serves
 
 Each frontend phase lands with the ticketmesh phase it needs, and the whole system runs locally while both grow ([SPEC.md](SPEC.md#build-order-frontend-and-backend-together)).
 
-| Phase | What it delivers                                                                                       | ticketmesh phase               | Status    |
-| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | --------- |
-| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done   |
-| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | ✅ done   |
-| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🗓 planned |
-| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned |
-| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned |
-| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned |
-| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned |
-| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned |
+| Phase | What it delivers                                                                                       | ticketmesh phase               | Status                                                                  |
+| ----- | ------------------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------- |
+| F1    | Design system (✅ tokens, components, Storybook) and platform (shell, session, gateway client, guards) | existing auth                  | ✅ done                                                                 |
+| F2    | Box office: event page, seats and standing zones, hold, checkout, live status, my orders               | B12 venues and mixed inventory | ✅ done                                                                 |
+| F3    | Studio: event wizard, venue block editor, prices and purchase limits, publish                          | B11 roles · B12                | 🚧 in progress: business accounts, sessions that renew, the Studio door |
+| F4    | Discovery and sharing: by city and near me, public pages with social previews                          | B14 discovery                  | 🗓 planned                                                               |
+| F5    | Referral links with discounts                                                                          | B15 referrals                  | 🗓 planned                                                               |
+| F6    | Admin: business accounts, unpublish and cancel, revenue and reports                                    | B13 lifecycle · B16 reporting  | 🗓 planned                                                               |
+| F7    | Real payments: hosted payment step                                                                     | B17 payment gateway            | 🗓 planned                                                               |
+| F8    | Give a ticket: a buyer hands a paid ticket to another account                                          | B19 tickets and transfer       | 🗓 planned                                                               |
 
 ## Documentation
 
