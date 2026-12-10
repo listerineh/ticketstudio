@@ -16,6 +16,7 @@ export default defineConfig({
 			MOCK_ACCESS_TTL_SECONDS: '4'
 		}
 	},
-	use: { baseURL: 'http://localhost:4177' },
+	// A lapse failure depends on timing: keep what the browser saw, for the CI report's artifact.
+	use: { baseURL: 'http://localhost:4177', trace: 'retain-on-failure' },
 	testMatch: '**/*.lapse.{ts,js}'
 });

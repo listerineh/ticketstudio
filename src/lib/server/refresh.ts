@@ -49,7 +49,17 @@ export async function resumeSession(
 		return session;
 	}
 	const result = await tradeOnce(refreshToken!, trade);
-	if (result.ok) return startSession(cookies, result.value, nowSeconds);
+	if (result.ok) {
+		const renewed = startSession(cookies, result.value, nowSeconds);
+		if (!renewed)
+			console.warn('session: the refresh answered an access token that is already expired');
+		return renewed;
+	}
+	// Why a session ended or could not be renewed, without the tokens: the request id finds it
+	// in the gateway's logs.
+	console.warn(
+		`session: refresh ${result.error.kind} (${result.error.code ?? result.error.status}), request ${result.error.requestId}`
+	);
 	if (result.error.kind === 'unauthorized' || result.error.kind === 'invalid') {
 		endSession(cookies);
 		return null;
