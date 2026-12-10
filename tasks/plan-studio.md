@@ -55,13 +55,13 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
 
 ### Slice (b): my events (T2)
 
-Decisions for this slice (to confirm with the owner before b1):
+Decisions for this slice:
 
 - **The route is the business's own, `GET /v1/business/events?limit&cursor`**, not `GET /v1/events?mine=true`: `GET /v1/events` is public, so the sidecar does not check a token there and catalog would not know the caller. A new gateway prefix `/v1/business` goes to catalog's sidecar, with the policy `GET /v1/business=role:business`.
 - **Every status, newest first:** ordered by `createdAt` then `id`, both descending, with an opaque keyset cursor like C6; a member sees only events whose `businessId` is theirs (events from before businesses are not listed). Mongo index `{ businessId: 1, createdAt: -1, _id: -1 }`.
 - **The page reuses C1's event item** (`catalog.event`), so the Studio reads the same shape as the box office; a new page schema, `catalog.business-event-page.v1`, says what the list is.
 - **Tickets left come from C2**, which the BFF already reads: for the published events on the page (at most 20), in parallel, each under the gateway client's deadline; a draft shows "Not on sale yet", and an answer that fails shows "—" without failing the page. No backend change; a summary endpoint waits until a page of 20 is measured too slow.
-- **Open, to decide before b2 (changes C1, so it needs the owner's word):** catalog's public reads show drafts today. `GET /v1/events` without `status` lists them, `?status=draft` lists only them, and `GET /v1/events/{id}` and `/slug/{slug}` return them. From slice (d), businesses keep unfinished events there. Proposal: public reads see published events only (a draft is 404 to them, the public list ignores `status=draft`), and drafts are read through the business route. TicketStudio's box office reads published events only, so it does not change.
+- **Decided (owner, 2026-12-09): public reads stop showing drafts, in b2.** catalog's public reads show drafts today. `GET /v1/events` without `status` lists them, `?status=draft` lists only them, and `GET /v1/events/{id}` and `/slug/{slug}` return them. From slice (d), businesses keep unfinished events there. So public reads see published events only (a draft is 404 to them, the public list ignores `status=draft`), and drafts are read through the business route. TicketStudio's box office reads published events only, so it does not change.
 
 - [ ] **Task b1: contract for C11's list, the mock and the gateway client (TicketStudio).**
   - Schema: `BusinessEventPage` (`items`: C1 events, `nextCursor`), exported as `catalog.business-event-page.v1` with an example; `gateway.businessEvents(token, { limit, cursor })` returns a typed `Result`.
@@ -71,7 +71,7 @@ Decisions for this slice (to confirm with the owner before b1):
 - [ ] **Task b2: the business's events in catalog (ticketmesh).**
   - `repo.listByBusiness(businessId, { limit, cursor })` in the Mongo and memory repos, newest first, keyset cursor; the index above; `GET /v1/business/events` needs `X-Business-Id` (403 without it).
   - Gateway route `/v1/business` → catalog, sidecar policy `GET /v1/business=role:business`, in Compose and Terraform; the contract copied from TicketStudio and tested in catalog.
-  - If the owner agrees: public reads stop showing drafts (above), with catalog tests and the e2e that create drafts updated.
+  - Public reads stop showing drafts (above): `GET /v1/events` lists published events only, a draft by id or slug is 404; catalog tests and the e2e that read drafts updated.
   - Acceptance: e2e "two businesses each see only their events, a draft included, newest first, across two pages; a buyer gets 403"; the existing e2e and TicketStudio's real-stack e2e still pass.
   - Verify: catalog unit and integration tests (`make test-catalog-it`, owner), `make e2e` (owner), `make tf-check`. Files: `catalog/src/{app,repo,domain}.ts`, `catalog/test/*`, `docker-compose.yml`, `infra/terraform/prod/services.tf`, `e2e/*`, `contracts/*`. Size: M.
 - [ ] **Task b3: `/studio` lists my events (TicketStudio).**
