@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { readDetails, readLimit, readVersion } from './event-form.js';
+import {
+	readBuild,
+	readCopy,
+	readDetails,
+	readLimit,
+	readPrices,
+	readVersion
+} from './event-form.js';
 
 const form = (fields: Record<string, string>) => {
 	const f = new FormData();
@@ -72,4 +79,63 @@ it('reads the version the page was read at', () => {
 	expect(readVersion(form({ version: '3' }))).toBe(3);
 	expect(readVersion(form({ version: 'x' }))).toBeNull();
 	expect(readVersion(form({}))).toBeNull();
+});
+
+describe('the layout and prices steps (d3b)', () => {
+	const form = (body: Record<string, string>) => {
+		const f = new FormData();
+		for (const [k, v] of Object.entries(body)) f.set(k, v);
+		return f;
+	};
+	const layout = {
+		id: 'event',
+		name: 'Event',
+		blocks: [{ kind: 'standing', id: 'floor', name: 'Floor', capacity: 50 }]
+	};
+
+	it('a copy names a venue and one of its layouts', () => {
+		const venueId = 'a0000000-0000-4000-8000-000000000001';
+		expect(readCopy(form({ layout: `${venueId}/main` }))).toEqual({ venueId, layoutId: 'main' });
+		for (const bad of [
+			'',
+			'main',
+			`${venueId}/`,
+			`nope/main`,
+			`${venueId}/main/x`,
+			`${venueId}/Main`
+		])
+			expect(readCopy(form({ layout: bad })), bad).toBeNull();
+	});
+
+	it('a built layout needs where it is and blocks catalog accepts', () => {
+		const ok = readBuild(
+			form({ venueName: ' Casa ', venueCity: 'Cuenca', layout: JSON.stringify(layout) })
+		);
+		expect(ok).toMatchObject({ ok: true, venue: { name: 'Casa', city: 'Cuenca' }, layout });
+		const twice = { ...layout, blocks: [...layout.blocks, { ...layout.blocks[0], id: 'floor-2' }] };
+		expect(
+			readBuild(form({ venueName: '', venueCity: 'Cuenca', layout: JSON.stringify(twice) }))
+		).toEqual({
+			ok: false,
+			issues: ['venueName', 'layout'],
+			values: { venueName: '', venueCity: 'Cuenca' }
+		});
+		expect(readBuild(form({ venueName: 'Casa', venueCity: '', layout: '{' }))).toMatchObject({
+			ok: false,
+			issues: ['venueCity', 'layout']
+		});
+	});
+
+	it('prices: blank is left missing, a bad one is named, the rest in cents', () => {
+		expect(readPrices(form({ 'price.a': '15.50', 'price.b': '' }), ['a', 'b'])).toEqual({
+			ok: true,
+			prices: { a: 1550 },
+			values: { a: '15.50', b: '' }
+		});
+		expect(readPrices(form({ 'price.a': 'ten', 'price.b': '0' }), ['a', 'b'])).toEqual({
+			ok: false,
+			issues: ['a'],
+			values: { a: 'ten', b: '0' }
+		});
+	});
 });

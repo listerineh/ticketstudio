@@ -4,18 +4,20 @@
 	// works without JavaScript; with it, a refusal stays on the page with what was typed.
 	import type { Path } from '$app/types';
 	import { page } from '$app/state';
-	import { enhance } from '$app/forms';
+	import { type SubmitFunction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 	import DetailsFields from '#lib/studio/DetailsFields.svelte';
+	import LayoutStep from '#lib/studio/LayoutStep.svelte';
 	import LimitStep from '#lib/studio/LimitStep.svelte';
+	import PricesStep from '#lib/studio/PricesStep.svelte';
 	import ReviewStep from '#lib/studio/ReviewStep.svelte';
 	import StepResult from '#lib/studio/StepResult.svelte';
 	import WizardSteps from '#lib/studio/WizardSteps.svelte';
 	import { stepName } from '#lib/studio/step-names.js';
-	import { WIZARD_STEPS, localParts, nextStep } from '#lib/studio/wizard.js';
+	import { WIZARD_STEPS, localParts } from '#lib/studio/wizard.js';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -29,18 +31,19 @@
 		description: draft.description ?? ''
 	});
 	const detailsValues = $derived(
-		form && form.failure !== 'limit' && form.values ? form.values : saved
+		form && form.failure !== 'limit' && 'values' in form && form.values ? form.values : saved
 	);
 	const detailsIssues = $derived(form?.failure === 'invalid' ? form.issues : []);
 	const limitValues = $derived(form?.failure === 'limit' ? form.values : undefined);
 	const limitIssue = $derived(form?.failure === 'limit' ? form.issue : undefined);
-	const next = $derived(
-		resolve(localizeHref(`/studio/events/${draft.id}/edit/${nextStep(step)}`) as Path)
-	);
+	const buildIssues = $derived(form?.failure === 'build' ? form.issues : []);
+	const buildValues = $derived(form && 'venue' in form ? form.venue : undefined);
+	const priceIssues = $derived(form?.failure === 'prices' ? form.issues : []);
+	const priceValues = $derived(form && 'prices' in form ? form.prices : undefined);
 
-	const submit = () => {
+	const submit: SubmitFunction = () => {
 		busy = true;
-		return async ({ update }: { update: (o: { reset: boolean }) => Promise<void> }) => {
+		return async ({ update }) => {
 			await update({ reset: false });
 			busy = false;
 		};
@@ -93,11 +96,22 @@
 				</form>
 			{:else if step === 'review'}
 				<ReviewStep {draft} locale={getLocale()} />
-			{:else}
-				<p class="max-w-[60ch] text-lg text-pretty">
-					{step === 'layout' ? m.wizard_later_layout() : m.wizard_later_prices()}
-				</p>
-				<div><Button href={next}>{m.wizard_continue()}</Button></div>
+			{:else if step === 'layout' && data.step === 'layout'}
+				<LayoutStep
+					{draft}
+					venues={data.venues}
+					layout={data.layout}
+					locale={getLocale()}
+					{submit}
+					{busy}
+					copyRefused={form?.failure === 'copy'}
+					{buildIssues}
+					{buildValues}
+				/>
+				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
+			{:else if step === 'prices'}
+				<PricesStep {draft} {submit} {busy} issues={priceIssues} values={priceValues} />
+				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 			{/if}
 		</section>
 	</div>

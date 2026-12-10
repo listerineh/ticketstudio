@@ -27,6 +27,11 @@
 					price: s.priceCents as number | undefined
 				})) ?? [])
 	);
+	// One text node per line, so it reads (and is copied) as one: "70 places · $25".
+	const detail = (b: { places: number; price: number | undefined }) =>
+		`${m.wizard_places({ n: b.places })} · ${
+			b.price === undefined ? m.wizard_price_missing() : money(b.price, draft.currency, locale)
+		}`;
 	const stepHref = (step: string) =>
 		resolve(localizeHref(`/studio/events/${draft.id}/edit/${step}`) as Path);
 </script>
@@ -47,10 +52,7 @@
 				<ul class="flex flex-col gap-1">
 					{#each blocks as b (b.name)}
 						<li>
-							<span class="font-semibold">{b.name}</span> · {m.wizard_places({ n: b.places })} ·
-							{b.price === undefined
-								? m.wizard_price_missing()
-								: money(b.price, draft.currency, locale)}
+							<span class="font-semibold">{b.name}</span>{` · ${detail(b)}`}
 						</li>
 					{/each}
 				</ul>

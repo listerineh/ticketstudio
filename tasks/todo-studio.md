@@ -34,7 +34,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 - [x] d1. Contract C11's drafts (partial drafts, `PATCH` with version, publish preconditions, description) and the mock (TicketStudio)
 - [x] d2. Drafts in catalog: partial drafts, `PATCH`, completeness on publish (ticketmesh)
 - [x] d3a. The wizard's details, limit and review steps; layout and prices say they come next (TicketStudio)
-- [ ] d3b. The wizard's layout (copy from a venue or new) and prices steps (TicketStudio)
+- [x] d3b. The wizard's layout (copy from a venue or new) and prices steps (TicketStudio)
 - [ ] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
 - [ ] Checkpoint (d)
 

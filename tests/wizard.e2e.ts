@@ -48,10 +48,21 @@ test('the details make a draft; the limit is chosen; the review lists it and wha
 	await expect(steps(page).getByRole('link', { name: /Details\s+Done/ })).toBeVisible();
 	await expect(steps(page).locator('[aria-current="step"]')).toContainText('Venue and layout');
 
-	// Layout and prices are the next task's: their steps go on.
-	await page.getByRole('link', { name: 'Continue' }).click();
+	// The layout, built here from the editor's first section (5 rows of 10).
+	await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
+	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
+	await page.getByRole('button', { name: 'Save the layout and continue' }).click();
 	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
-	await page.getByRole('link', { name: 'Continue' }).click();
+	await expect(steps(page).getByRole('link', { name: /Venue and layout\s+Done/ })).toBeVisible();
+
+	// A price per block: a bad one is named, then fixed.
+	const price = page.getByRole('textbox', { name: 'Section', exact: true });
+	await price.fill('ten');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page.getByText('Write a price like 15 or 15.50, up to 100000.')).toBeVisible();
+	await expect(price).toHaveValue('ten');
+	await price.fill('15.50');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
 	await expect(page).toHaveURL(new RegExp(`${id}/edit/limit$`));
 
 	// Nothing is chosen for the business (R2).
@@ -69,8 +80,10 @@ test('the details make a draft; the limit is chosen; the review lists it and wha
 	await expect(review).toContainText('Up to 6 per order');
 	await expect(review).toContainText('Two bands, one night.');
 	await expect(review).toContainText(/Sat, Jun 12, 20:00/);
-	const left = page.getByRole('region', { name: 'Still to do' });
-	await expect(left.getByRole('link')).toHaveText(['Go to Venue and layout', 'Go to Prices']);
+	await expect(review).toContainText('Casa de la Música, Quito');
+	await expect(review).toContainText('Section · 50 places · $15.50');
+	await expect(page.getByRole('region', { name: 'Still to do' })).toHaveCount(0);
+	await expect(review).toContainText('Everything is in place.');
 
 	// What was saved is there after a reload, and the step list says so.
 	await page.reload();
@@ -85,6 +98,56 @@ test('the details make a draft; the limit is chosen; the review lists it and wha
 	await page.getByRole('textbox', { name: 'Event name' }).fill(`${name} (late show)`);
 	await page.getByRole('button', { name: 'Save and continue' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${name} (late show)`);
+});
+
+/** A venue in the library with a seated section and a standing zone (needs JavaScript). */
+async function createVenue(page: Page, name: string) {
+	await page.goto('/studio/venues/new');
+	await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+	await page.getByRole('textbox', { name: 'Address' }).fill('Calle Larga 7-12');
+	await page.getByRole('textbox', { name: 'City' }).fill('Cuenca');
+	await page.getByRole('button', { name: 'Add standing zone' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Standing added.' })).toHaveCount(1);
+	await page.getByRole('button', { name: 'Create venue' }).click();
+	await expect(page).toHaveURL(/\/studio\/venues\/[0-9a-f-]{36}$/);
+}
+
+test('a venue’s layout is copied into the event, with and without JavaScript (R9)', async ({
+	page,
+	browser
+}) => {
+	await logInAs(page);
+	const venue = unique('Teatro');
+	await createVenue(page, venue);
+
+	const id = await createDraft(page, unique('Copy'));
+	await page.getByRole('button', { name: 'Use this layout' }).click();
+	await expect(page.getByText("Choose one of your venues' layouts.")).toBeVisible();
+	await page.getByRole('radio', { name: new RegExp(`^${venue} · Main`) }).check();
+	await page.getByRole('button', { name: 'Use this layout' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
+	await expect(page.getByRole('textbox', { name: 'Section', exact: true })).toBeVisible();
+	await expect(page.getByRole('textbox', { name: 'Standing', exact: true })).toBeVisible();
+
+	// Without JavaScript: the copy and the prices are plain forms.
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const plain = await context.newPage();
+	await logInAs(plain);
+	const other = await createDraft(plain, unique('Copy no JS'));
+	await expect(
+		plain.getByText('Building a layout needs JavaScript.', { exact: false })
+	).toBeVisible();
+	await plain.getByRole('radio', { name: new RegExp(`^${venue} · Main`) }).check();
+	await plain.getByRole('button', { name: 'Use this layout' }).click();
+	await expect(plain).toHaveURL(new RegExp(`${other}/edit/prices$`));
+	await plain.getByRole('textbox', { name: 'Section', exact: true }).fill('20');
+	await plain.getByRole('textbox', { name: 'Standing', exact: true }).fill('0');
+	await plain.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(plain).toHaveURL(new RegExp(`${other}/edit/limit$`));
+	await plain.goto(`/studio/events/${other}/edit/review`);
+	await expect(plain.getByRole('main')).toContainText(`${venue}, Cuenca`);
+	await expect(plain.getByRole('main')).toContainText('Standing · 100 places · $0');
+	await context.close();
 });
 
 test('a step saved in another tab first says it changed elsewhere and keeps the edit', async ({
@@ -141,9 +204,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		test('both languages', async ({ page }) => {
 			await logInAs(page);
 			const id = await createDraft(page, unique('Axe'));
+			// A built layout, so the prices step has its fields.
+			await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
+			await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
+			await page.getByRole('button', { name: 'Save the layout and continue' }).click();
+			await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
 			const urls = [
 				'/studio/events/new',
-				...['details', 'layout', 'limit', 'review'].map((s) => `/studio/events/${id}/edit/${s}`)
+				...['details', 'layout', 'prices', 'limit', 'review'].map(
+					(s) => `/studio/events/${id}/edit/${s}`
+				)
 			];
 			for (const url of [...urls, ...urls.map((u) => `/es${u}`)]) {
 				await page.goto(url);

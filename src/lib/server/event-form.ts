@@ -4,7 +4,9 @@
  */
 import { z } from 'zod';
 import { EVENT_DESCRIPTION_MAX, EVENT_NAME_MAX } from '#lib/api/event-limits.js';
-import type { Limits } from '#lib/api/schemas.js';
+import { EventInput, type Limits, VenueLayout } from '#lib/api/schemas.js';
+import { centsFrom } from '#lib/studio/draft-layout.js';
+import { validateLayout } from '#lib/studio/layout.js';
 import { STUDIO_MAX_PER_ORDER, startsAtFrom } from '#lib/studio/wizard.js';
 
 /** A details field the page marks, and why: each has one message in either language. */
@@ -60,12 +62,81 @@ export function readLimit(form: FormData): LimitForm {
 	return { ok: true, limits: { maxPerOrder: max.data } };
 }
 
-/** What a refused step gives the page; `values` keeps what was typed without JavaScript. */
+/** The layout step's "from your venues": which venue and which of its layouts. */
+export function readCopy(form: FormData): { venueId: string; layoutId: string } | null {
+	const [venueId, layoutId, ...rest] = text(form, 'layout').split('/');
+	const parsed = z
+		.object({ venueId: z.uuid(), layoutId: z.string().regex(/^[a-z0-9-]{1,32}$/) })
+		.safeParse({ venueId, layoutId });
+	return parsed.success && rest.length === 0 ? parsed.data : null;
+}
+
+/** A layout built or edited on the layout step: where it is, and the blocks (JSON). */
+export type BuildIssue = 'venueName' | 'venueCity' | 'layout';
+export type BuildValues = { venueName: string; venueCity: string };
+export type BuildForm =
+	| { ok: true; venue: { name: string; city: string }; layout: VenueLayout; values: BuildValues }
+	| { ok: false; issues: BuildIssue[]; values: BuildValues };
+
+const VenueName = EventInput.shape.venue.shape.name;
+const VenueCity = EventInput.shape.venue.shape.city;
+
+export function readBuild(form: FormData): BuildForm {
+	const values = { venueName: text(form, 'venueName'), venueCity: text(form, 'venueCity') };
+	const issues: BuildIssue[] = [];
+	const name = VenueName.safeParse(values.venueName);
+	const city = VenueCity.safeParse(values.venueCity);
+	if (!name.success) issues.push('venueName');
+	if (!city.success) issues.push('venueCity');
+	let layout: VenueLayout | null = null;
+	try {
+		const parsed = VenueLayout.safeParse(JSON.parse(text(form, 'layout')));
+		if (parsed.success && validateLayout(parsed.data).length === 0) layout = parsed.data;
+	} catch {
+		// not JSON: the editor never sends that
+	}
+	if (!layout) issues.push('layout');
+	if (!name.success || !city.success || !layout) return { ok: false, issues, values };
+	return { ok: true, venue: { name: name.data, city: city.data }, layout, values };
+}
+
+/**
+ * The prices step: `price.{block id}` in dollars for each block the draft has. A blank price is
+ * left missing (the draft may lack one until it is published); a bad one is named.
+ */
+export type PricesForm =
+	| { ok: true; prices: Record<string, number>; values: Record<string, string> }
+	| { ok: false; issues: string[]; values: Record<string, string> };
+
+export function readPrices(form: FormData, ids: string[]): PricesForm {
+	const values: Record<string, string> = {};
+	const prices: Record<string, number> = {};
+	const issues: string[] = [];
+	for (const id of ids) {
+		const typed = text(form, `price.${id}`).trim();
+		values[id] = typed;
+		if (!typed) continue;
+		const cents = centsFrom(typed);
+		if (cents === null) issues.push(id);
+		else prices[id] = cents;
+	}
+	return issues.length ? { ok: false, issues, values } : { ok: true, prices, values };
+}
+
+/**
+ * What a refused step gives the page. What was typed comes back with it (`values` for the
+ * details, `venue` for a built layout, `prices` for the prices), so a page without JavaScript
+ * keeps it too.
+ */
+type Kept = { values?: DetailsValues; venue?: BuildValues; prices?: Record<string, string> };
 export type WizardFailure =
 	| { failure: 'invalid'; issues: DetailsIssue[]; values: DetailsValues }
 	| { failure: 'limit'; issue: 'choose' | 'max'; values: { limit: string; maxPerOrder: string } }
-	| { failure: 'conflict'; values?: DetailsValues }
-	| { failure: 'unavailable'; values?: DetailsValues };
+	| { failure: 'copy' }
+	| { failure: 'build'; issues: BuildIssue[]; venue: BuildValues }
+	| { failure: 'prices'; issues: string[]; prices: Record<string, string> }
+	| ({ failure: 'conflict' } & Kept)
+	| ({ failure: 'unavailable' } & Kept);
 
 const Version = z.coerce.number().int().min(1);
 

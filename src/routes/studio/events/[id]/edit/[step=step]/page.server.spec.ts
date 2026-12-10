@@ -4,6 +4,11 @@ import { GATEWAY } from '../../../../../../mocks/handlers.js';
 import { BUSINESS_ID, QUIET_BUSINESS_ID, mockJwt } from '../../../../../../mocks/fixtures.js';
 import { mockGateway } from '../../../../../../mocks/node.js';
 import { resetCatalog } from '../../../../../../mocks/catalog.js';
+import {
+	SAMPLE_VENUE_ID,
+	resetVenues,
+	sampleVenue
+} from '../../../../../../mocks/venue-library.js';
 import { createGateway } from '#lib/server/gateway.js';
 
 vi.mock('#lib/server/gateway-instance.js', () => ({
@@ -22,6 +27,7 @@ beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
 	mockGateway.resetHandlers();
 	resetCatalog();
+	resetVenues();
 	vi.restoreAllMocks();
 });
 afterAll(() => mockGateway.close());
@@ -189,5 +195,156 @@ describe('a wizard step (T5, C11)', () => {
 				)
 			)
 		).toEqual({ error: 404 });
+	});
+
+	it('the layout step offers my venues and starts the editor from a first section', async () => {
+		const draft = await newDraft();
+		const data = (await load(event(member(BUSINESS_ID), draft.id, 'layout') as never)) as {
+			venues: { id: string }[];
+			layout: { blocks: { kind: string }[] };
+		};
+		expect(data.venues.map((v) => v.id)).toContain(SAMPLE_VENUE_ID);
+		expect(data.layout.blocks).toEqual([expect.objectContaining({ kind: 'seated' })]);
+	});
+
+	it('copies a venue layout (R9) and goes on to the prices; the venue does not change', async () => {
+		const draft = await newDraft();
+		const copied = await outcome(() =>
+			actions.copy(
+				event(member(BUSINESS_ID), draft.id, 'layout', {
+					layout: `${SAMPLE_VENUE_ID}/concert`,
+					version: String(draft.version)
+				}) as never
+			)
+		);
+		expect(copied).toEqual({ redirect: `/studio/events/${draft.id}/edit/prices` });
+		const reread = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+		expect(reread.ok && reread.value).toMatchObject({
+			venue: { name: 'Sample theatre', city: 'Cuenca' },
+			venueRef: { venueId: SAMPLE_VENUE_ID, layoutId: 'concert' },
+			seatMap: { blocks: sampleVenue.layouts[0].blocks }
+		});
+		const venue = await gateway.venue(member(BUSINESS_ID), SAMPLE_VENUE_ID);
+		expect(venue.ok && venue.value.version).toBe(sampleVenue.version);
+	});
+
+	it('nothing chosen, or another business’s venue, is "choose one"', async () => {
+		const draft = await newDraft();
+		expect(
+			await outcome(() =>
+				actions.copy(
+					event(member(BUSINESS_ID), draft.id, 'layout', {
+						version: String(draft.version)
+					}) as never
+				)
+			)
+		).toMatchObject({ status: 400, data: { failure: 'copy' } });
+		const quiet = await gateway.createDraft(member(QUIET_BUSINESS_ID), {
+			name: 'Quiet night',
+			startsAt: '2027-03-07T01:30:00.000Z'
+		});
+		if (!quiet.ok) throw new Error(quiet.error.code);
+		expect(
+			await outcome(() =>
+				actions.copy(
+					event(member(QUIET_BUSINESS_ID), quiet.value.id, 'layout', {
+						layout: `${SAMPLE_VENUE_ID}/concert`,
+						version: String(quiet.value.version)
+					}) as never
+				)
+			)
+		).toMatchObject({ status: 400, data: { failure: 'copy' } });
+		const unchanged = await gateway.getDraft(member(QUIET_BUSINESS_ID), quiet.value.id);
+		expect(unchanged.ok && unchanged.value.seatMap).toBeUndefined();
+	});
+
+	it('prices go on the saved blocks; a bad one is named and nothing is saved', async () => {
+		const draft = await newDraft();
+		await outcome(() =>
+			actions.copy(
+				event(member(BUSINESS_ID), draft.id, 'layout', {
+					layout: `${SAMPLE_VENUE_ID}/concert`,
+					version: String(draft.version)
+				}) as never
+			)
+		);
+		const [first, second] = sampleVenue.layouts[0].blocks;
+		const v = String(draft.version + 1);
+		const bad = await outcome(() =>
+			actions.prices(
+				event(member(BUSINESS_ID), draft.id, 'prices', {
+					[`price.${first.id}`]: 'ten',
+					version: v
+				}) as never
+			)
+		);
+		expect(bad).toMatchObject({
+			status: 400,
+			data: { failure: 'prices', issues: [first.id], prices: { [first.id]: 'ten' } }
+		});
+		const saved = await outcome(() =>
+			actions.prices(
+				event(member(BUSINESS_ID), draft.id, 'prices', {
+					[`price.${first.id}`]: '25',
+					[`price.${second.id}`]: '12,50',
+					version: v
+				}) as never
+			)
+		);
+		expect(saved).toEqual({ redirect: `/studio/events/${draft.id}/edit/limit` });
+		const reread = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+		const blocks =
+			reread.ok && 'blocks' in reread.value.seatMap! ? reread.value.seatMap.blocks : [];
+		expect(blocks.slice(0, 2).map((b) => b.priceCents)).toEqual([2500, 1250]);
+	});
+
+	it('a layout edited here keeps each block’s price; a stale version is "changed elsewhere"', async () => {
+		const draft = await newDraft();
+		await outcome(() =>
+			actions.copy(
+				event(member(BUSINESS_ID), draft.id, 'layout', {
+					layout: `${SAMPLE_VENUE_ID}/concert`,
+					version: String(draft.version)
+				}) as never
+			)
+		);
+		const [first] = sampleVenue.layouts[0].blocks;
+		await outcome(() =>
+			actions.prices(
+				event(member(BUSINESS_ID), draft.id, 'prices', {
+					[`price.${first.id}`]: '30',
+					version: String(draft.version + 1)
+				}) as never
+			)
+		);
+		const layout = { id: 'event', name: 'Event', blocks: [{ ...first, name: 'Renamed' }] };
+		const body = {
+			venueName: 'Casa de la Música',
+			venueCity: 'Quito',
+			layout: JSON.stringify(layout)
+		};
+		const stale = await outcome(() =>
+			actions.build(
+				event(member(BUSINESS_ID), draft.id, 'layout', { ...body, version: '1' }) as never
+			)
+		);
+		expect(stale).toMatchObject({
+			status: 409,
+			data: { failure: 'conflict', venue: { venueName: 'Casa de la Música' } }
+		});
+		const built = await outcome(() =>
+			actions.build(
+				event(member(BUSINESS_ID), draft.id, 'layout', {
+					...body,
+					version: String(draft.version + 2)
+				}) as never
+			)
+		);
+		expect(built).toEqual({ redirect: `/studio/events/${draft.id}/edit/prices` });
+		const reread = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+		expect(reread.ok && reread.value).toMatchObject({
+			venue: { name: 'Casa de la Música', city: 'Quito' },
+			seatMap: { blocks: [{ id: first.id, name: 'Renamed', priceCents: 3000 }] }
+		});
 	});
 });

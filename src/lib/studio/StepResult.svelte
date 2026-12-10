@@ -9,20 +9,22 @@
 		failure,
 		reloadHref
 	}: {
-		failure: 'invalid' | 'limit' | 'conflict' | 'unavailable' | undefined;
+		failure:
+			'invalid' | 'limit' | 'copy' | 'build' | 'prices' | 'conflict' | 'unavailable' | undefined;
 		reloadHref?: string;
 	} = $props();
 </script>
 
 <div aria-live="polite">
-	{#if failure && failure !== 'limit'}
+	<!-- The limit and the copy say what to do next to their own field. -->
+	{#if failure && failure !== 'limit' && failure !== 'copy'}
 		<div role="alert" class="flex max-w-[60ch] flex-col gap-3 border-l-4 border-danger pl-3">
 			<p class="font-semibold">
 				{failure === 'conflict'
 					? m.wizard_conflict()
-					: failure === 'invalid'
-						? m.wizard_invalid()
-						: m.wizard_unavailable()}
+					: failure === 'unavailable'
+						? m.wizard_unavailable()
+						: m.wizard_invalid()}
 			</p>
 			{#if failure === 'conflict' && reloadHref}
 				<a
