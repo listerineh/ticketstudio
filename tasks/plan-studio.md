@@ -82,17 +82,48 @@ Decisions for this slice:
 
 ### Checkpoint (b)
 
-- [ ] T2 passes e2e against the mock and against ticketmesh; C11's list identical in both repos; budgets and axe recorded in verified-facts.
-- [ ] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (c) in detail.
+- [x] T2 passes e2e against the mock and against ticketmesh; C11's list identical in both repos; budgets and axe recorded in verified-facts. (2026-12-10: mock 104 passed, 1 skipped, lapse 3/3; ticketmesh 101 passed, 4 skipped; `/studio` 55.0 KB; axe 0; `diff -rq contracts/http` empty.)
+- [x] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (c) in detail.
 
 ### Slice (c): the block editor and the venue library (T3, T4)
 
-- [ ] c1. Contract C10 (venues and saved layouts) and the mock.
-- [ ] c2. catalog: venues and their layouts, scoped to the business (ticketmesh).
-- [ ] c3. `src/lib/studio/layout.ts`: editing rules as pure functions, unit-tested.
-- [ ] c4. The block editor with its live preview (the box office's `VenuePlan` and `SeatMap`), keyboard reorder, INP ≤ 200 ms with 2,000 seats.
-- [ ] c5. The venue library pages (`/studio/venues`, `/studio/venues/{id}`); budget ≤ 90 KB on the editor.
-- [ ] Checkpoint (c).
+Decisions for this slice (recommended; the owner confirms at the start of c1):
+
+- **The routes are the business's own, under `/v1/business/venues`**, as slice (b) did for events: the gateway prefix `/v1/business` already reaches catalog's sidecar, and its policy grows from `GET` to `GET`, `POST` and `PUT` (`role:business`). A venue of another business is **404**, not 403, so one business cannot learn that another's venue exists.
+- **A venue holds its details and its saved layouts:** name, address, city, optional coordinates (lat, lng), and up to 10 layouts, each with a name and layout v2 blocks. **A saved layout has no prices:** prices belong to an event (T5's "a price per block"), so a venue's block is layout v2's block without `priceCents`, the same zod schema with that field omitted. The wizard (slice d) copies a layout into the event and asks for the prices, so editing the event never changes the venue (R9).
+- **Writes replace the whole venue (`PUT`) with a `version`**, which the answer returns. A stale version is **409** (two tabs, two devices), so the Studio says "changed elsewhere" and reloads instead of overwriting. A venue is small (10 layouts of a few thousand seats at most), so one document and one write are simpler than sub-resources.
+- **The editor edits data:** `src/lib/studio/layout.ts` holds every rule as a pure function (add, change, move and remove a block; rows × seats; aisles; removed seats; standing capacity; unique block names and ids; a total within catalog's 100,000), and the editor only calls it. The preview is the box office's `VenuePlan` and `SeatMap`, fed the edited object, rebuilt off the input's frame.
+- **No numbering direction in v1.** T3 lists it, but layout v2 has no such field and the box office numbers seats left to right. Adding it changes C1 in both repos and the seat map, so it waits for a venue that needs it (an open question for the owner).
+- **No new dependency.** Coordinates are typed or taken from the browser's location (SPEC decision 4).
+
+- [ ] **Task c1: contract C10, the mock and the gateway client (TicketStudio).**
+  - Schemas: `VenueBlock` (a layout v2 block without `priceCents`), `VenueLayout` (id, name, blocks), `VenueInput` (name, address, city, coordinates?, layouts), `Venue` (adds id, version, createdAt, updatedAt) and `VenuePage` (items, nextCursor; newest change first). Exported to `contracts/http` as `catalog.venue` and `catalog.venue-page`, with examples.
+  - Gateway client: `venues(token, {limit, cursor})`, `venue(token, id)`, `createVenue(token, input)`, `putVenue(token, id, input, version)`.
+  - Mock: venues owned by a business; the sample business has one venue with one layout (the sample theatre's); another business's venue is 404; a stale version is 409; an invalid layout is 400 with the field.
+  - Acceptance: contract files export, mock answers validate against them; unit tests for ownership, paging, the version conflict, and a layout over the seat limit.
+  - Verify: `npx vitest run --project server`, `npm run contracts:export` with no other diff. Files: `src/lib/api/schemas.ts`, `src/contracts/http.ts`, `src/lib/server/gateway.ts`, `src/mocks/{venue-library,handlers}.ts`, specs. Size: M.
+- [ ] **Task c2: venues in catalog, scoped to the business (ticketmesh).**
+  - `venues` collection with `businessId`, `version`, `createdAt`, `updatedAt`; index `{ businessId: 1, updatedAt: -1, _id: -1 }`.
+  - `GET /v1/business/venues?limit&cursor`, `POST /v1/business/venues`, `GET /v1/business/venues/{id}`, `PUT /v1/business/venues/{id}` (body with `version`; 409 when stale, 404 for another business's venue). Policy `GET /v1/business=role:business;POST /v1/business=role:business;PUT /v1/business=role:business` in Compose and Terraform. Contract files copied from TicketStudio.
+  - Acceptance: unit and integration tests (ownership, paging, the conflict under concurrency: two `PUT`s of one version → one 200, one 409); e2e `TestBusinessKeepsItsVenues` (two businesses, create, edit, conflict, another business 404, a buyer 403).
+  - Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Files: `catalog/src/{domain,venues,app}.ts`, tests, `docker-compose.yml`, `infra/terraform/prod/services.tf`, `e2e/venues_test.go`, `contracts/http/*`. Size: M.
+- [ ] **Task c3: the editing rules (TicketStudio).**
+  - `src/lib/studio/layout.ts`: `addSeated`, `addStanding`, `updateBlock`, `moveBlock(up|down)`, `removeBlock`, `setRows` (labels, seats per row), `toggleAisle`, `toggleRemoved`, `capacityOf`, and `validateLayout` returning field errors in plain words (as the API's 400 names them). Block ids come from names (`platea`, `platea-2`), stable once made.
+  - Acceptance: unit tests for each rule and its limits (1–50 rows, 1–100 seats per row, aisles and removed seats within the row, capacity 1–100,000, unique names); the result always parses as layout v2 without prices.
+  - Verify: `npx vitest run --project server`. Files: `src/lib/studio/layout.{ts,spec.ts}`. Size: S.
+- [ ] **Task c4: the block editor with its live preview (TicketStudio).**
+  - `src/lib/components/block-editor/`: the list of blocks (name, kind, size), the selected block's form, and the preview with `VenuePlan` and `SeatMap` only (not the hold or live code). Reorder with buttons and with Alt+↑/↓, announced in a live region; every action works with the keyboard.
+  - Acceptance: component tests in Chromium (keyboard model, announcements, axe 0); INP ≤ 200 ms while typing in a 2,000-seat layout, measured in Chromium; the editor's route ≤ 90 KB JS gzip.
+  - Verify: `npx vitest run --project client`, the INP measurement recorded in verified-facts. Files: `src/lib/components/block-editor/*`, stories. Size: M.
+- [ ] **Task c5: the venue library pages (TicketStudio).**
+  - `/studio/venues` (the list, empty state, "Add a venue"), `/studio/venues/new` and `/studio/venues/{id}` (details, layouts, the editor). Saves through form actions; without JavaScript each block is a plain form (slower, complete). "Changed elsewhere" on a 409. A "Venues" link in the Studio.
+  - Acceptance: e2e on the mock and on ticketmesh: create a venue with a seated and a standing block, reload, it is there; edit it in two tabs, the second save says it changed elsewhere; another business gets the designed 404; axe 0 in both languages and themes; budgets (≤ 60 KB the list, ≤ 90 KB the editor) in `bundle.e2e.ts`.
+  - Verify: `npm run check`, unit tests, `npm run test:e2e`, `E2E_GATEWAY=real npx playwright test` (owner). Files: `src/routes/studio/venues/**`, `messages/*.json`, `tests/venues.e2e.ts`, `tests/bundle.e2e.ts`. Size: M.
+
+### Checkpoint (c)
+
+- [ ] T3 and T4 pass e2e against the mock and against ticketmesh; C10 identical in both repos; INP with 2,000 seats, budgets and axe recorded in verified-facts.
+- [ ] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (d) in detail.
 
 ### Slice (d): the wizard and drafts (T5, T6)
 
@@ -131,3 +162,5 @@ Decisions for this slice:
 ## Open questions
 
 - None blocking slice (a). The spec's six decisions are recorded in [SPEC-studio.md](../SPEC-studio.md#decisions-owner-2026-12-09).
+- Slice (c), for the owner before c1: confirm the decisions above (business routes under `/v1/business/venues` with 404 for another business's venue, saved layouts without prices, whole-venue `PUT` with a version and 409); and whether v1 needs a seat numbering direction (right to left), which would change C1 in both repos.
+- What an admin, who has no business, sees on `/studio`: today the gateway answers 403 and the page shows its error state.

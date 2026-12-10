@@ -16,11 +16,19 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 - [x] b1. Contract for C11's list, the mock and the gateway client (TicketStudio)
 - [x] b2. The business's events in catalog: `GET /v1/business/events`, gateway route, policy (ticketmesh)
 - [x] b3. `/studio` lists my events: rows, empty, error, "Show more"; budget ≤ 60 KB (TicketStudio)
-- [ ] Checkpoint (b)
+- [x] Checkpoint (b): mock and real e2e; C11's list identical; docs in both repos; plan slice (c)
+
+## Slice (c): the block editor and the venue library (T3, T4)
+
+- [ ] c1. Contract C10, the mock and the gateway client (TicketStudio)
+- [ ] c2. Venues in catalog, scoped to the business: `/v1/business/venues`, version conflicts (ticketmesh)
+- [ ] c3. The editing rules in `src/lib/studio/layout.ts` (TicketStudio)
+- [ ] c4. The block editor with its live preview; INP ≤ 200 ms with 2,000 seats; ≤ 90 KB (TicketStudio)
+- [ ] c5. The venue library pages, `/studio/venues` and `/studio/venues/{id}` (TicketStudio)
+- [ ] Checkpoint (c)
 
 ## Later slices
 
-- [ ] (c) The block editor and the venue library — C10, live preview, 2,000-seat INP (T3, T4)
 - [ ] (d) The wizard and drafts — C11's drafts, autosave, resume (T5, T6)
 - [ ] (e) Publish and share — locks, link, the 3-minute walkthrough (T7)
 - [ ] Checkpoint F3
