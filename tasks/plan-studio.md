@@ -37,7 +37,7 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
   - `POST /v1/auth/token` also returns a refresh token (stored hashed, family id, expiry); `POST /v1/auth/refresh` rotates it; a token already used outside the grace window revokes its family.
   - Acceptance: rotation, reuse detection, the grace window and expiry, each tested; 20 concurrent refreshes of one token → one new family member, none revoked within the window.
   - Verify: unit and integration tests with `-race` (owner runs the integration). Files: `identity/internal/{store,authapi,token}/*`, migration. Size: M.
-- [ ] **Task a4: policies and ownership by business (ticketmesh).**
+- [x] **Task a4: policies and ownership by business (ticketmesh).**
   - Sidecar policies: `POST /v1/events` and publish move from `role:organizer` to `role:business`.
   - catalog stores `businessId` on events from the caller's claim and checks it on publish (403 for another business); the seed's organizer becomes the sample business's member.
   - Acceptance: e2e "admin creates a business → member logs in → creates and publishes an event; a buyer cannot; another business cannot publish it"; the existing ticketmesh e2e and TicketStudio's real-stack e2e still pass.
