@@ -199,7 +199,10 @@ test('a draft saves itself, resumes where it was left on another device, and a s
 	await expect(saveState(page)).toHaveText(/Saved/);
 	await page.reload();
 	await expect(page.getByRole('textbox', { name: 'Venue name' })).toHaveValue('Casa de la Música');
-	await expect(steps(page).getByRole('link', { name: /Venue and layout\s+Done/ })).toBeVisible();
+	// The step the page is on is not a link: it is marked as the current one.
+	await expect(steps(page).locator('[aria-current="step"]')).toContainText(
+		/Venue and layout\s*Done/
+	);
 
 	// Another device: the Studio's list opens the draft at its first unfinished step.
 	const context = await browser.newContext();
