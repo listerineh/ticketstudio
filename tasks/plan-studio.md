@@ -33,7 +33,7 @@ Five vertical slices (a–e), each landing in both repositories in the same orde
   - `POST /v1/admin/businesses` (role `admin`): creates the business and its first member account, 409 on a taken email; an admin seeded for local runs (Compose env, like the organizer today).
   - Acceptance: token claims per role (unit); create business, member logs in with `business` and `businessId` (integration); a buyer or a member gets 403 on the admin endpoint.
   - Verify: `make test` and `make test-identity-it` (owner). Files: `identity/internal/{store,token,authapi}/*`, migration, `docs/adr/0010-*.md`. Size: M.
-- [ ] **Task a3: refresh tokens in identity (ticketmesh).**
+- [x] **Task a3: refresh tokens in identity (ticketmesh).**
   - `POST /v1/auth/token` also returns a refresh token (stored hashed, family id, expiry); `POST /v1/auth/refresh` rotates it; a token already used outside the grace window revokes its family.
   - Acceptance: rotation, reuse detection, the grace window and expiry, each tested; 20 concurrent refreshes of one token → one new family member, none revoked within the window.
   - Verify: unit and integration tests with `-race` (owner runs the integration). Files: `identity/internal/{store,authapi,token}/*`, migration. Size: M.
