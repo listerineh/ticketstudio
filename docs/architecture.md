@@ -82,7 +82,7 @@ flowchart LR
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
-        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9<br/>and C11</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]

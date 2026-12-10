@@ -16,6 +16,7 @@ import {
 	AccessToken,
 	ActiveHolds,
 	Business,
+	BusinessEventPage,
 	Availability,
 	CatalogEvent,
 	ErrorEnvelope,
@@ -35,6 +36,7 @@ import {
 } from '#lib/api/schemas.js';
 import { sample } from '../mocks/fixtures.js';
 import { availabilityFor, mixedEvent } from '../mocks/venues.js';
+import { sampleDraft } from '../mocks/catalog.js';
 
 export interface HttpContract {
 	/** File name stem: `<name>.v1.schema.json` and `examples/<name>.v1.json`. */
@@ -100,6 +102,19 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		description: 'Published events, a page at a time, and the cursor of the next page or null.',
 		schema: EventPage,
 		example: { items: [sample.event], nextCursor: null }
+	},
+	{
+		name: 'catalog.business-event-page',
+		contract: 'C11',
+		sentBy: ['GET /v1/business/events → 200'],
+		description:
+			"The caller's business's events in every status, drafts included, newest first: a page of C1 events and the opaque cursor of the next page or null. Business members only.",
+		schema: BusinessEventPage,
+		example: {
+			items: [sampleDraft],
+			nextCursor:
+				'WyIyMDI2LTEyLTAxVDEyOjAwOjAwWiIsImUwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNCJd'
+		}
 	},
 	{
 		name: 'inventory.seats',

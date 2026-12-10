@@ -169,6 +169,18 @@ export const EventPage = z.object({
 });
 export type EventPage = z.infer<typeof EventPage>;
 
+/**
+ * The caller's business's events in every status, newest first (C11, T2): a page, and the
+ * cursor of the next one or null. Each item is C1's event, the box office's shape.
+ */
+export const BusinessEventPage = z.object({
+	items: z.array(CatalogEvent),
+	nextCursor: z.string().min(1).nullable()
+});
+export type BusinessEventPage = z.infer<typeof BusinessEventPage>;
+/** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
+export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
+
 // ── inventory: /v1/inventory ──────────────────────────────────────────────────────────────
 
 const Counts = {

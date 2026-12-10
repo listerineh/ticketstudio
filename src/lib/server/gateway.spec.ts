@@ -8,6 +8,8 @@ import { admin as mockAdmin, resetAccounts } from '../../mocks/accounts.js';
 import { redeemTicket, resetNotifier, subscribe } from '../../mocks/notifier.js';
 import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
+import { DRAFT_EVENT_ID, resetCatalog } from '../../mocks/catalog.js';
+import { BUSINESS_ID, mockJwt } from '../../mocks/fixtures.js';
 import { HoldInput, OrderInput } from '#lib/api/schemas.js';
 import { ContractError, createGateway } from './gateway.js';
 
@@ -18,6 +20,7 @@ afterEach(() => {
 	resetOrders();
 	resetNotifier();
 	resetAccounts();
+	resetCatalog();
 });
 afterAll(() => mockGateway.close());
 
@@ -911,5 +914,39 @@ describe('gateway client: my orders against the stateful mock (slice e, C6)', ()
 			http.get(`${GATEWAY}/v1/orders`, () => HttpResponse.json({ items: [], nextCursor: '' }))
 		);
 		await expect(gateway({ strict: true }).myOrders('buyer-1')).rejects.toThrow(ContractError);
+	});
+});
+
+describe('gateway client: my business’s events (C11)', () => {
+	const memberOf = (business: string) =>
+		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: business });
+
+	it('lists my business’s events in every status, newest first, by the cursor', async () => {
+		const gw = gateway();
+		const one = await gw.businessEvents(memberOf(BUSINESS_ID), { limit: 3 });
+		if (!one.ok) throw new Error('page one');
+		expect(one.value.items[0]).toMatchObject({ id: DRAFT_EVENT_ID, status: 'draft' });
+		const two = await gw.businessEvents(memberOf(BUSINESS_ID), {
+			limit: 3,
+			cursor: one.value.nextCursor ?? ''
+		});
+		expect(two.ok && two.value.items).toHaveLength(1);
+		expect(two.ok && two.value.nextCursor).toBeNull();
+	});
+
+	it('another business sees none; a buyer is refused; a bad cursor is a 400', async () => {
+		const gw = gateway();
+		const other = await gw.businessEvents(memberOf('c0000000-0000-4000-8000-0000000000ff'));
+		expect(other.ok && other.value).toEqual({ items: [], nextCursor: null });
+		const buyer = await gw.businessEvents(mockJwt('buyer-1', ['buyer']));
+		expect(!buyer.ok && [buyer.error.status, buyer.error.code]).toEqual([403, 'insufficient_role']);
+		const bad = await gw.businessEvents(memberOf(BUSINESS_ID), { cursor: 'nope' });
+		expect(!bad.ok && [bad.error.status, bad.error.code]).toEqual([400, 'invalid_cursor']);
+	});
+
+	it('the public never reads a draft', async () => {
+		expect((await gateway().getEvent(DRAFT_EVENT_ID)).ok).toBe(false);
+		const list = await gateway().listEvents();
+		expect(list.ok && list.value.items.map((e) => e.status)).not.toContain('draft');
 	});
 });

@@ -6,19 +6,26 @@
 import { http, HttpResponse } from 'msw';
 import { sample } from './fixtures.js';
 import { addUser, createBusiness, findUser, issueTokens, refresh } from './accounts.js';
-import { ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
+import { EVENT_PAGE, EventInput, ORDER_PAGE, OrderFromHold } from '#lib/api/schemas.js';
 import { publishAvailability } from './availability-feed.js';
 import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
 import { getOrder, listOrders, placeOrderFromHold } from './orders.js';
-import { availabilityFor, background, largeEvent, mixedEvent } from './venues.js';
-
-/** Every event the mock knows, layout v1 and v2. */
-const events = [sample.event, mixedEvent, largeEvent];
+import { availabilityFor, background } from './venues.js';
+import {
+	type Caller,
+	businessEvents,
+	createEvent,
+	eventById,
+	publicEvent,
+	publicEventBySlug,
+	publicEvents,
+	publishEvent
+} from './catalog.js';
 
 // A hold placed, released, paid or run out reaches the event's channel (C3) at once.
 onHoldsChange((eventId) => {
-	const event = events.find((e) => e.id === eventId);
+	const event = eventById(eventId);
 	if (event) publishAvailability(event, availabilityFor);
 });
 
@@ -41,7 +48,9 @@ export function errorResponse(
  * token that is not a JWT (unit tests pass plain strings) stands for itself.
  */
 /** The token's claims, or null when there is none or it is not a JWT. */
-function claimsOf(request: Request): { sub?: string; roles?: string[] } | null {
+function claimsOf(
+	request: Request
+): { sub?: string; roles?: string[]; business_id?: string } | null {
 	const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
 	try {
 		return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
@@ -57,6 +66,13 @@ function buyerOf(request: Request): string {
 	} catch {
 		return token;
 	}
+}
+
+/** The caller as catalog's sidecar describes it: X-User-Id and, for a member, X-Business-Id. */
+function callerOf(request: Request): Caller | null {
+	const claims = claimsOf(request);
+	if (!claims?.sub) return null;
+	return { userId: claims.sub, businessId: claims.business_id };
 }
 
 const signedIn = (request: Request) =>
@@ -98,36 +114,73 @@ export const handlers = [
 		return HttpResponse.json(business, { status: 201 });
 	}),
 
+	// Public reads: published events only; a draft is not found (C1, owner 2026-12-09).
 	http.get(`${GATEWAY}/v1/events`, ({ request }) => {
 		const status = new URL(request.url).searchParams.get('status');
-		const items = events.filter((e) => !status || e.status === status);
+		const items = !status || status === 'published' ? publicEvents() : [];
 		return HttpResponse.json({ items, nextCursor: null });
 	}),
 	http.get(`${GATEWAY}/v1/events/slug/:slug`, ({ params }) => {
-		const event = events.find((e) => e.slug === params.slug);
+		const event = publicEventBySlug(String(params.slug));
 		return event
 			? HttpResponse.json(event)
 			: errorResponse(404, 'not_found', `event ${params.slug} not found`);
 	}),
 	http.get(`${GATEWAY}/v1/events/:id`, ({ params }) => {
-		const event = events.find((e) => e.id === params.id);
+		const event = publicEvent(String(params.id));
 		return event
 			? HttpResponse.json(event)
 			: errorResponse(404, 'not_found', `event ${params.id} not found`);
 	}),
-	http.post(
-		`${GATEWAY}/v1/events`,
-		({ request }) =>
-			signedIn(request) ?? HttpResponse.json({ ...sample.event, status: 'draft' }, { status: 201 })
-	),
-	http.post(
-		`${GATEWAY}/v1/events/:id/publish`,
-		({ request }) => signedIn(request) ?? HttpResponse.json(sample.event)
-	),
+	// Writes: the sidecar lets role business through; catalog checks the business.
+	http.post(`${GATEWAY}/v1/events`, async ({ request }) => {
+		const caller = callerOf(request);
+		if (!caller) return errorResponse(401, 'unauthorized', 'missing bearer token');
+		const input = EventInput.safeParse(await request.json());
+		if (!input.success) return errorResponse(400, 'validation_failed', input.error.message);
+		const result = createEvent(input.data, caller);
+		if (!result.ok)
+			return errorResponse(
+				result.status,
+				result.status === 403 ? 'forbidden' : 'conflict',
+				result.message
+			);
+		return HttpResponse.json(result.event, {
+			status: 201,
+			headers: { location: `/v1/events/${result.event.id}` }
+		});
+	}),
+	http.post(`${GATEWAY}/v1/events/:id/publish`, ({ request, params }) => {
+		const caller = callerOf(request);
+		if (!caller) return errorResponse(401, 'unauthorized', 'missing bearer token');
+		const result = publishEvent(String(params.id), caller);
+		if (result.ok) return HttpResponse.json(result.event);
+		const code = { 403: 'forbidden', 404: 'not_found', 409: 'conflict' }[result.status];
+		return errorResponse(result.status, code, result.message);
+	}),
+	// C11: the caller's business's events, every status, newest first.
+	http.get(`${GATEWAY}/v1/business/events`, ({ request }) => {
+		const claims = claimsOf(request);
+		if (!claims?.sub) return errorResponse(401, 'unauthorized', 'missing bearer token');
+		if (!claims.roles?.includes('business') || !claims.business_id)
+			return errorResponse(403, 'insufficient_role', 'business members only');
+		const query = new URL(request.url).searchParams;
+		const limit = Number(query.get('limit') ?? EVENT_PAGE.default);
+		if (!Number.isInteger(limit) || limit < EVENT_PAGE.min || limit > EVENT_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${EVENT_PAGE.min} to ${EVENT_PAGE.max}`
+			);
+		const page = businessEvents(claims.business_id, limit, query.get('cursor'));
+		return page
+			? HttpResponse.json(page)
+			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+	}),
 
 	http.get(`${GATEWAY}/v1/inventory/events/:id/seats`, () => HttpResponse.json(sample.seats)),
 	http.get(`${GATEWAY}/v1/inventory/events/:id/availability`, ({ params }) => {
-		const event = events.find((e) => e.id === params.id && e.status === 'published');
+		const event = publicEvent(String(params.id));
 		return event
 			? HttpResponse.json(publishAvailability(event, availabilityFor))
 			: errorResponse(404, 'not_found', `no inventory for event ${params.id}`);
@@ -139,7 +192,7 @@ export const handlers = [
 		if (!/^[A-Za-z0-9._-]{8,128}$/.test(key))
 			return errorResponse(400, 'idempotency_key_required', 'send an Idempotency-Key header');
 		const body = (await request.json()) as { eventId?: unknown };
-		const event = events.find((e) => e.id === body.eventId);
+		const event = typeof body.eventId === 'string' ? publicEvent(body.eventId) : undefined;
 		const result = placeHold(event, buyerOf(request), key, body, background);
 		switch (result.kind) {
 			case 'created':

@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { HTTP_CONTRACTS } from '../contracts/http.js';
 import { subscribeAvailability, resetAvailabilityFeed } from './availability-feed.js';
-import { EVENT_ID, sample } from './fixtures.js';
+import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
+import { resetCatalog } from './catalog.js';
 import { GATEWAY } from './handlers.js';
 import { resetHolds } from './holds.js';
 import { admin, resetAccounts } from './accounts.js';
@@ -32,6 +33,7 @@ afterEach(() => {
 	resetAvailability();
 	resetAvailabilityFeed();
 	resetAccounts();
+	resetCatalog();
 });
 afterAll(() => mockGateway.close());
 
@@ -83,6 +85,10 @@ describe('the mock keeps the contract', () => {
 		expectContract('catalog.event', (await call('GET', `/v1/events/${MIXED_EVENT_ID}`)).body);
 		expectContract('catalog.event', (await call('GET', '/v1/events/slug/sample-band-live')).body);
 		expectContract('error', (await call('GET', '/v1/events/slug/no-such-event')).body);
+		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+		const mine = await call('GET', '/v1/business/events?limit=2', { buyer: member });
+		expect(mine.status).toBe(200);
+		expectContract('catalog.business-event-page', mine.body);
 	});
 
 	it('inventory answers, the errors a hold can meet, and the event channel', async () => {

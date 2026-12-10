@@ -11,6 +11,7 @@ import {
 	AccessToken,
 	ActiveHolds,
 	Business,
+	BusinessEventPage,
 	type BusinessInput,
 	Availability,
 	CatalogEvent,
@@ -205,6 +206,19 @@ export function createGateway(options: GatewayOptions) {
 			call({ method: 'POST', path: '/v1/events', schema: CatalogEvent, token, body }),
 		publishEvent: (token: string, id: string) =>
 			call({ method: 'POST', path: `/v1/events/${seg(id)}/publish`, schema: CatalogEvent, token }),
+		/** The caller's business's events, every status, newest first (C11): one page and the next cursor. */
+		businessEvents: (token: string, q: { limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({
+				method: 'GET',
+				path: `/v1/business/events${qs}`,
+				schema: BusinessEventPage,
+				token
+			});
+		},
 
 		// inventory
 		seats: (eventId: string) =>
