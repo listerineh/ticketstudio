@@ -97,3 +97,10 @@ test('my tickets ships at most 60 KB of JavaScript, gzipped (budget set in e3)',
 	console.log(`my tickets JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(60);
 });
+
+test('the Studio list ships at most 60 KB of JavaScript, gzipped (budget set in F3 b3)', () => {
+	// The list of my business's events, its badges and "Show more" (T2).
+	const kb = routeJsGzip('/studio') / 1024;
+	console.log(`studio list JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(60);
+});

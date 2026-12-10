@@ -68,13 +68,13 @@ Decisions for this slice:
   - Mock: events carry the creating member's business (the sample events belong to the sample business); `GET /v1/business/events` answers the caller's business's events in every status, newest first, by an opaque cursor; 403 for a token without `business`, 400 for a tampered cursor.
   - Acceptance: the contract exports and the mock passes it; unit tests for "only my business's events, drafts included", "newest first across two pages", "another business sees none", "a buyer gets 403".
   - Verify: `npx vitest run --project server`, `npm run contracts:export` leaves no diff. Files: `src/lib/api/schemas.ts`, `src/lib/server/gateway.ts`, `src/mocks/*`, `contracts/http/*`, specs. Size: M.
-- [ ] **Task b2: the business's events in catalog (ticketmesh).**
+- [x] **Task b2: the business's events in catalog (ticketmesh).**
   - `repo.listByBusiness(businessId, { limit, cursor })` in the Mongo and memory repos, newest first, keyset cursor; the index above; `GET /v1/business/events` needs `X-Business-Id` (403 without it).
   - Gateway route `/v1/business` → catalog, sidecar policy `GET /v1/business=role:business`, in Compose and Terraform; the contract copied from TicketStudio and tested in catalog.
   - Public reads stop showing drafts (above): `GET /v1/events` lists published events only, a draft by id or slug is 404; catalog tests and the e2e that read drafts updated.
   - Acceptance: e2e "two businesses each see only their events, a draft included, newest first, across two pages; a buyer gets 403"; the existing e2e and TicketStudio's real-stack e2e still pass.
   - Verify: catalog unit and integration tests (`make test-catalog-it`, owner), `make e2e` (owner), `make tf-check`. Files: `catalog/src/{app,repo,domain}.ts`, `catalog/test/*`, `docker-compose.yml`, `infra/terraform/prod/services.tf`, `e2e/*`, `contracts/*`. Size: M.
-- [ ] **Task b3: `/studio` lists my events (TicketStudio).**
+- [x] **Task b3: `/studio` lists my events (TicketStudio).**
   - Each row: date, name, venue, a status badge in text and shape (not colour alone), tickets left; a draft says "Not on sale yet". Newest first; "Show more" follows the cursor as a link, so it works without JavaScript.
   - States: empty (a lede and "Create an event", which leads to `/studio/events/new`; until slice (d) that page says the wizard is coming), error (the gateway did not answer: a designed message and "Try again", the header still usable), and the pending state of "Show more" with JavaScript.
   - Acceptance: e2e on the mock and on ticketmesh: a new business sees the empty state; after its event is created through the gateway, the list shows it as a draft, then published with its tickets left; another business does not see it; axe 0 in both languages and themes; `/studio` JS ≤ 60 KB gzip in `bundle.e2e.ts`.

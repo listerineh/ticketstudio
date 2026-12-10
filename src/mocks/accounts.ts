@@ -7,7 +7,15 @@
  * - An admin creates a business and its first member, who logs in with `business` and a
  *   `business_id` claim (C8).
  */
-import { ADMIN_ID, BUYER_ID, ORGANIZER_ID, mockJwt, sample } from './fixtures.js';
+import {
+	ADMIN_ID,
+	BUYER_ID,
+	ORGANIZER_ID,
+	QUIET_BUSINESS_ID,
+	QUIET_MEMBER_ID,
+	mockJwt,
+	sample
+} from './fixtures.js';
 
 export interface MockUser {
 	id: string;
@@ -43,10 +51,12 @@ let accessTtlSeconds = 900;
 let graceMs = 5000;
 
 export const admin = { email: 'admin@sample.test', password: 'sample-password-1' };
+/** The member of a second business that has no events yet. */
+export const quietMember = { email: 'quiet@sample.test', password: 'sample-password-1' };
 
 /**
- * Seeded accounts: a buyer, an admin, and the organizer, who is the member of the sample business
- * (as ticketmesh's dev seed is since B11).
+ * Seeded accounts: a buyer, an admin, the organizer, who is the member of the sample business
+ * (as ticketmesh's dev seed is since B11), and the member of a second business with no events.
  */
 export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
 	users.clear();
@@ -67,6 +77,13 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 		businessId: sample.business.id
 	});
 	businesses.set(sample.business.id, { id: sample.business.id, name: sample.business.name });
+	users.set(quietMember.email, {
+		id: QUIET_MEMBER_ID,
+		password: quietMember.password,
+		roles: ['business'],
+		businessId: QUIET_BUSINESS_ID
+	});
+	businesses.set(QUIET_BUSINESS_ID, { id: QUIET_BUSINESS_ID, name: 'Quiet stage (sample data)' });
 	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
 }
 resetAccounts();

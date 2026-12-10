@@ -14,8 +14,8 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 ## Slice (b): my events (T2)
 
 - [x] b1. Contract for C11's list, the mock and the gateway client (TicketStudio)
-- [ ] b2. The business's events in catalog: `GET /v1/business/events`, gateway route, policy (ticketmesh)
-- [ ] b3. `/studio` lists my events: rows, empty, error, "Show more"; budget ≤ 60 KB (TicketStudio)
+- [x] b2. The business's events in catalog: `GET /v1/business/events`, gateway route, policy (ticketmesh)
+- [x] b3. `/studio` lists my events: rows, empty, error, "Show more"; budget ≤ 60 KB (TicketStudio)
 - [ ] Checkpoint (b)
 
 ## Later slices

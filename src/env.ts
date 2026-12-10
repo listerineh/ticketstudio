@@ -50,5 +50,15 @@ export const variables = defineEnvVars({
 				throw new Error(`ORDERS_PAGE_SIZE must be 1 to 50, got ${value}`);
 			return size;
 		}
+	},
+	STUDIO_PAGE_SIZE: {
+		description:
+			"Events per page of the Studio's list, 1 to 100 (ticketmesh C11), 20 by default. The e2e uses 2, so the sample business's four events make a second page.",
+		schema: (value) => {
+			const size = Number(value || 20);
+			if (!Number.isInteger(size) || size < 1 || size > 100)
+				throw new Error(`STUDIO_PAGE_SIZE must be 1 to 100, got ${value}`);
+			return size;
+		}
 	}
 });
