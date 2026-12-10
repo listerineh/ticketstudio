@@ -24,7 +24,7 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 - [x] c2. Venues in catalog, scoped to the business: `/v1/business/venues`, version conflicts (ticketmesh)
 - [x] c3. The editing rules in `src/lib/studio/layout.ts` (TicketStudio)
 - [x] c4. The block editor with its live preview; INP ≤ 200 ms with 2,000 seats; ≤ 90 KB (TicketStudio)
-- [ ] c5. The venue library pages, `/studio/venues` and `/studio/venues/{id}` (TicketStudio)
+- [x] c5. The venue library pages, `/studio/venues` and `/studio/venues/{id}` (TicketStudio)
 - [ ] Checkpoint (c)
 
 ## Later slices

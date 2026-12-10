@@ -69,7 +69,7 @@ describe('BlockEditor', () => {
 		await expect.element(status()).toHaveTextContent('Standing added.');
 		await page.getByRole('button', { name: 'Add standing zone' }).click();
 		await expect.element(status()).toHaveTextContent('Standing 2 added.');
-		const name = page.getByRole('textbox', { name: 'Name' });
+		const name = page.getByRole('textbox', { name: 'Block name' });
 		await userEvent.clear(name);
 		await userEvent.type(name, 'Standing');
 		await expect.element(name).toHaveAccessibleDescription(/Another block has this name/);
@@ -107,7 +107,7 @@ describe('BlockEditor', () => {
 		} as PerformanceObserverInit);
 		render(BlockEditor, { layout: bigRoom, locale: 'en' });
 		await expect.element(page.getByRole('grid', { name: 'Sala: seat map' })).toBeInTheDocument();
-		const name = page.getByRole('textbox', { name: 'Name' });
+		const name = page.getByRole('textbox', { name: 'Block name' });
 		await userEvent.click(name);
 		const timed: number[] = [];
 		// A person's pace: the preview (2,000 seats redrawn) runs between keys, as it would for them,

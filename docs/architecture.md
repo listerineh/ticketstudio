@@ -73,7 +73,7 @@ flowchart LR
             checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
-            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2)</sub>"]
+            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
         end
 

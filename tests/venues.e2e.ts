@@ -1,0 +1,136 @@
+import { createRequire } from 'node:module';
+import { type Browser, type Page, expect, test } from '@playwright/test';
+import { createBusinessAccount } from '../scripts/sample-gateway.js';
+import { ADMIN, BUSINESS, REAL, logIn } from './accounts.js';
+
+// F3 task c5: the venue library (T3, C10). A business member keeps venues with layouts made in
+// the block editor; a stale save is "changed elsewhere"; another business never sees them.
+// Mock and real: against ticketmesh the venues are new each run, named so.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const GATEWAY = process.env.GATEWAY_URL ?? 'http://localhost:8080';
+
+async function logInAs(page: Page, who: { email: string; password: string } = BUSINESS) {
+	await page.goto('/auth/login');
+	await logIn(page, who);
+	await expect(page).toHaveURL(/\/studio$/);
+}
+
+/** Another business: against ticketmesh a new one, against the mock the seeded quiet one. */
+const otherBusiness = async () =>
+	REAL
+		? createBusinessAccount(GATEWAY, ADMIN, `E2E other business ${Date.now().toString(36)}`)
+		: { email: 'quiet@sample.test', password: 'sample-password-1' };
+
+const blocks = (page: Page) => page.getByRole('list', { name: 'Blocks' });
+
+/** Creates a venue with a seated section and a standing zone; returns its page's URL. */
+async function createVenue(page: Page, name: string): Promise<string> {
+	await page.goto('/studio/venues/new');
+	await page.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
+	await page.getByRole('textbox', { name: 'Address' }).fill('Calle Larga 7-12');
+	await page.getByRole('textbox', { name: 'City' }).fill('Cuenca');
+	await expect(blocks(page).getByRole('button', { name: /^Section/ })).toBeVisible();
+	await page.getByRole('button', { name: 'Add standing zone' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'Standing added.' })).toHaveCount(1);
+	await page.getByRole('button', { name: 'Create venue' }).click();
+	await expect(page).toHaveURL(/\/studio\/venues\/[0-9a-f-]{36}$/);
+	return page.url();
+}
+
+const unique = (what: string) => `E2E ${what} ${Date.now().toString(36)}`;
+
+test('the Studio leads to the venues, and a new business sees where to start', async ({ page }) => {
+	await logInAs(page);
+	await page.getByRole('link', { name: 'Venues', exact: true }).click();
+	await expect(page).toHaveURL(/\/studio\/venues$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Venues');
+	await expect(page.getByRole('link', { name: 'Add a venue' }).first()).toBeVisible();
+});
+
+test('a venue with a seated section and a standing zone is there after a reload', async ({
+	page
+}) => {
+	await logInAs(page);
+	const name = unique('Teatro');
+	const url = await createVenue(page, name);
+	await page.reload();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+	await expect(blocks(page).getByRole('button', { name: /^Section/ })).toBeVisible();
+	await expect(blocks(page).getByRole('button', { name: /^Standing/ })).toBeVisible();
+	await expect(page.getByRole('grid', { name: 'Section: seat map' })).toBeVisible();
+	await page.goto('/studio/venues');
+	await page.getByRole('link', { name }).click();
+	await expect(page).toHaveURL(url);
+});
+
+test('a save from a second tab, after the first saved, says it changed elsewhere', async ({
+	page,
+	context
+}) => {
+	await logInAs(page);
+	const url = await createVenue(page, unique('Two tabs'));
+	const second = await context.newPage();
+	await second.goto(url);
+
+	await page.getByRole('textbox', { name: 'City' }).fill('Quito');
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByText('Saved.')).toBeVisible();
+
+	await second.getByRole('textbox', { name: 'City' }).fill('Loja');
+	await second.getByRole('button', { name: 'Save changes' }).click();
+	await expect(
+		second.getByRole('alert').filter({ hasText: 'changed this venue elsewhere' })
+	).toHaveCount(1);
+	// The edit stays on screen, unsaved; reloading shows the first tab's save.
+	await expect(second.getByRole('textbox', { name: 'City' })).toHaveValue('Loja');
+	await second.getByRole('link', { name: 'Reload the venue' }).click();
+	await expect(second.getByRole('textbox', { name: 'City' })).toHaveValue('Quito');
+});
+
+async function asOther(browser: Browser, run: (page: Page) => Promise<void>) {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	await logInAs(page, await otherBusiness());
+	await run(page);
+	await context.close();
+}
+
+test('another business gets the designed 404 for my venue, and never lists it', async ({
+	page,
+	browser
+}) => {
+	await logInAs(page);
+	const name = unique('Private');
+	const url = await createVenue(page, name);
+	await asOther(browser, async (other) => {
+		const response = await other.goto(url);
+		expect(response?.status()).toBe(404);
+		await expect(other.getByText('Error 404')).toBeVisible();
+		await other.goto('/studio/venues');
+		await expect(other.getByRole('link', { name })).toHaveCount(0);
+	});
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+	test.describe(`axe on the venue pages, ${colorScheme} theme`, () => {
+		test.use({ colorScheme, bypassCSP: true });
+
+		test('both languages', async ({ page }) => {
+			await logInAs(page);
+			const venue = new URL(await createVenue(page, unique('Axe'))).pathname;
+			const urls = ['/studio/venues', '/studio/venues/new', venue];
+			for (const url of [...urls, ...urls.map((u) => `/es${u}`)]) {
+				await page.goto(url);
+				await page.addScriptTag({ path: axePath });
+				const found = await page.evaluate(async () => {
+					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+					const results = await axe.run(document, { resultTypes: ['violations'] });
+					return results.violations.map(
+						(v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`
+					);
+				});
+				expect(found, url).toEqual([]);
+			}
+		});
+	});
+}
