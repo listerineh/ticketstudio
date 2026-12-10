@@ -127,7 +127,8 @@ test('an event made through the gateway shows as a draft, then on sale; another 
 	);
 	const owner = await emptyBusiness();
 	const call = gatewayClient(GATEWAY);
-	const auth = await organizerAuth(GATEWAY, owner);
+	// Only the credentials: auth refuses a login body with any other field.
+	const auth = await organizerAuth(GATEWAY, { email: owner.email, password: owner.password });
 	const slug = `studio-${Date.now().toString(36)}`;
 	const { venue, startsAt, currency, seatMap, limits } = mixedEventData;
 	const created = await call('/v1/events', {
