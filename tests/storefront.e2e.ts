@@ -483,9 +483,12 @@ test.describe('b4: holding the pick', () => {
 					return { context, page, own };
 				})
 			);
-			// Both tap at once.
+			// Both tap at once. The winner's hold can reach the other map before its tap lands and
+			// take the shared seat out of that pick, so its button reads "Hold 1": either is the tap.
 			await Promise.all(
-				buyers.map((b) => b.page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click())
+				buyers.map((b) =>
+					b.page.getByRole('button', { name: /^Hold [12] for 10 minutes$/ }).click()
+				)
 			);
 			const told = (page: Page) =>
 				page.getByText(
