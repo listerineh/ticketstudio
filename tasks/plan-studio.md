@@ -122,16 +122,35 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 ### Checkpoint (c)
 
-- [ ] T3 and T4 pass e2e against the mock and against ticketmesh; C10 identical in both repos; INP with 2,000 seats, budgets and axe recorded in verified-facts.
-- [ ] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (d) in detail.
+- [x] T3 and T4 pass e2e against the mock and against ticketmesh; C10 identical in both repos; INP with 2,000 seats, budgets and axe recorded in verified-facts. (2026-12-10: mock 112 passed, 1 skipped, lapse 3/3; ticketmesh 109 passed, 4 skipped; `make e2e` green once a map-order flake in the refresh test was fixed; event page 61.7 KB, picker 67.9 KB, venue list 54.1 KB, editor 68.4 KB; editor INP 32 ms; axe 0.)
+- [x] Docs in both repos (README en/es, architecture, contracts, verified-facts); then plan slice (d) in detail.
 
 ### Slice (d): the wizard and drafts (T5, T6)
 
-- [ ] d1. Contract C11's drafts (create, `PATCH` a draft, publish preconditions) and the mock.
-- [ ] d2. catalog: drafts owned by the business, edits until published (409 after), publish refused while the limit or a price is missing (ticketmesh).
-- [ ] d3. The wizard: details → venue and layout (new or a copy from the library) → prices per block → the purchase limit (no default) → review; autosave; plain forms without JavaScript.
-- [ ] d4. Resume a draft after a reload or on another device; e2e.
-- [ ] Checkpoint (d).
+What catalog does today (read 2026-12-10): `POST /v1/events` already creates a **draft** owned by the caller's business, but it takes the whole event at once (slug, currency, a seat map with every price; `limits` optional), there is no `PATCH`, an event has no description, and `POST /v1/events/{id}/publish` does not ask for a purchase limit. `Limits` is `{ maxPerOrder: 1–50 }` or `{ onePerAccount: true }`.
+
+Decisions for this slice (proposed; **to confirm by the owner** before d1):
+
+- **A draft may be partial.** The wizard saves at every step, so a draft holds only what is filled in: the details first, then a layout (copied from a venue or new), then prices, then the limit. catalog accepts a draft without `seatMap`, prices or `limits`, and **publish refuses** (422 `event_incomplete`, naming the missing fields) until all are there. A published event is unchanged.
+- **`PATCH /v1/events/{id}` edits a draft**, a JSON merge patch of the top-level fields (`name`, `description`, `startsAt`, `venue`, `seatMap`, `limits`), with the `version` it was read at, as venues do: stale is 409 `version_conflict`; once published it is 409 `event_not_draft`. Only the business's own drafts (another business's is 404).
+- **A description** (plain text, up to 2,000 characters) joins the event in C11 and C1's event, optional; the event page shows it from slice (e). This changes C1 in both repos (an optional field, so the box office keeps working).
+- **The slug is the BFF's:** from the name plus a short random suffix (`noche-de-cumbia-4k2p`), fixed at creation; a taken slug (409) is retried with a new suffix. **The currency is USD** for v1 (Ecuador); the field stays, so another currency is a later choice.
+- **The layout is a copy (R9):** picking a venue's layout copies its blocks into the draft's seat map, with a venue reference `{ venueId, layoutId }` kept for the record; editing the draft's layout never touches the venue. A new layout can be saved to the library from the wizard (a C10 `PUT`).
+- **The purchase limit in the Studio is 1–10 per order or one per account** (SPEC T5), no default; catalog keeps its 1–50.
+
+- [ ] **Task d1: contract C11's drafts and the mock (TicketStudio).**
+  - Schemas: `EventDraftCreate` (name, startsAt, description?), `EventDraftPatch` (+ `version`), `EventDraft` (every field optional but the id, slug, status, version), the `event_incomplete` and `event_not_draft` errors; `description` optional in C1's event. Gateway client: `createDraft`, `getDraft`, `patchDraft`, `publish`. Mock: drafts per business, stale and published 409s, publish refused while incomplete. Contract files exported.
+  - Acceptance: unit tests for ownership, the version conflict, patching after publish, publish preconditions naming each missing field. Verify: server tests, `contracts:export`. Size: M.
+- [ ] **Task d2: drafts in catalog (ticketmesh).**
+  - `POST /v1/events` takes a partial draft; `GET /v1/business/events/{id}` reads one draft of mine; `PATCH /v1/events/{id}` with version; publish checks completeness; `description` stored and returned. Sidecar policy adds `PATCH /v1=role:business` where needed (Compose and Terraform). Contracts copied.
+  - Acceptance: unit and integration tests (ten concurrent `PATCH`es of one version → one wins; patch after publish 409; publish incomplete 422); e2e `TestBusinessDraftsAnEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: M.
+- [ ] **Task d3: the wizard's steps (TicketStudio).**
+  - `/studio/events/new` (details → creates the draft) and `/studio/events/{id}/edit/{details|layout|prices|limit|review}`, a step list that says what is done; each step is a form action that patches the draft; the layout step picks a venue's layout (copy) or opens the block editor; prices per block with `money` input; the limit as radio cards with the stepper; review lists what the buyer will see. Without JavaScript each step posts as a plain form.
+  - Acceptance: component and server tests per step; INP and axe as in (c); budget ≤ 90 KB for the layout step. Size: L, split into d3a (details, limit, review) and d3b (layout, prices) if it grows.
+- [ ] **Task d4: autosave and resuming (TicketStudio).**
+  - With JavaScript, changes save after a pause (debounced, idempotent by version); "Saved" and "Changed elsewhere" states; a reload or another device opens the draft at its first unfinished step; drafts open from the Studio list.
+  - Acceptance: e2e on the mock and on ticketmesh: create a draft, reload, continue on a second context, finish to review; two tabs conflict; another business 404; axe in both languages and themes. Size: M.
+- [ ] Checkpoint (d): T5 and T6 pass e2e on both; C11 identical in both repos; budgets and axe recorded; docs in both repos; then plan slice (e) in detail.
 
 ### Slice (e): publish and share (T7)
 

@@ -25,10 +25,19 @@ Plan: [plan-studio.md](plan-studio.md). Spec: [SPEC-studio.md](../SPEC-studio.md
 - [x] c3. The editing rules in `src/lib/studio/layout.ts` (TicketStudio)
 - [x] c4. The block editor with its live preview; INP ≤ 200 ms with 2,000 seats; ≤ 90 KB (TicketStudio)
 - [x] c5. The venue library pages, `/studio/venues` and `/studio/venues/{id}` (TicketStudio)
-- [ ] Checkpoint (c)
+- [x] Checkpoint (c)
+
+## Slice (d): the wizard and drafts (T5, T6)
+
+Decisions proposed in the plan, to confirm by the owner before d1.
+
+- [ ] d1. Contract C11's drafts (partial drafts, `PATCH` with version, publish preconditions, description) and the mock (TicketStudio)
+- [ ] d2. Drafts in catalog: partial drafts, `PATCH`, completeness on publish (ticketmesh)
+- [ ] d3. The wizard's steps: details, layout (copy from a venue or new), prices, limit, review (TicketStudio)
+- [ ] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
+- [ ] Checkpoint (d)
 
 ## Later slices
 
-- [ ] (d) The wizard and drafts — C11's drafts, autosave, resume (T5, T6)
 - [ ] (e) Publish and share — locks, link, the 3-minute walkthrough (T7)
 - [ ] Checkpoint F3
