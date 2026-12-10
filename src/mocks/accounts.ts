@@ -13,6 +13,8 @@ import {
 	ORGANIZER_ID,
 	QUIET_BUSINESS_ID,
 	QUIET_MEMBER_ID,
+	WORKSHOP_BUSINESS_ID,
+	WORKSHOP_MEMBER_ID,
 	mockJwt,
 	sample
 } from './fixtures.js';
@@ -53,10 +55,13 @@ let graceMs = 5000;
 export const admin = { email: 'admin@sample.test', password: 'sample-password-1' };
 /** The member of a second business that has no events yet. */
 export const quietMember = { email: 'quiet@sample.test', password: 'sample-password-1' };
+/** The member of a third business, where the wizard's e2e makes its drafts. */
+export const workshopMember = { email: 'workshop@sample.test', password: 'sample-password-1' };
 
 /**
  * Seeded accounts: a buyer, an admin, the organizer, who is the member of the sample business
- * (as ticketmesh's dev seed is since B11), and the member of a second business with no events.
+ * (as ticketmesh's dev seed is since B11), the member of a second business with no events, and
+ * the member of a third, where the wizard's e2e makes its drafts.
  */
 export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
 	users.clear();
@@ -84,6 +89,16 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 		businessId: QUIET_BUSINESS_ID
 	});
 	businesses.set(QUIET_BUSINESS_ID, { id: QUIET_BUSINESS_ID, name: 'Quiet stage (sample data)' });
+	users.set(workshopMember.email, {
+		id: WORKSHOP_MEMBER_ID,
+		password: workshopMember.password,
+		roles: ['business'],
+		businessId: WORKSHOP_BUSINESS_ID
+	});
+	businesses.set(WORKSHOP_BUSINESS_ID, {
+		id: WORKSHOP_BUSINESS_ID,
+		name: 'Draft workshop (sample data)'
+	});
 	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
 }
 resetAccounts();

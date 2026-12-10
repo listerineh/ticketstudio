@@ -7,6 +7,9 @@
  * the frontend; a field that disappears or changes type does, loudly.
  */
 import { z } from 'zod';
+import { EVENT_DESCRIPTION_MAX } from './event-limits.js';
+
+export { EVENT_DESCRIPTION_MAX } from './event-limits.js';
 
 const id = z.string().min(1).max(128);
 const uuid = z.uuid();
@@ -153,8 +156,6 @@ export const EventInput = z.object({
 });
 export type EventInput = z.infer<typeof EventInput>;
 
-/** An event's description: plain text, optional (C1, C11; F3 slice d). */
-export const EVENT_DESCRIPTION_MAX = 2000;
 const description = z.string().trim().max(EVENT_DESCRIPTION_MAX);
 
 export const CatalogEvent = EventInput.extend({

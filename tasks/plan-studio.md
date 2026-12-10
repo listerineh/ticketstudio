@@ -144,7 +144,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [x] **Task d2: drafts in catalog (ticketmesh).** Done 2026-12-10 (ticketmesh `dae0cca`). Publishing now asks for a limit, so ticketmesh's e2e and k6 events carry `maxPerOrder: 10`.
   - `POST /v1/events` takes a partial draft; `GET /v1/business/events/{id}` reads one draft of mine; `PATCH /v1/events/{id}` with version; publish checks completeness; `description` stored and returned. Sidecar policy adds `PATCH /v1=role:business` where needed (Compose and Terraform). Contracts copied.
   - Acceptance: unit and integration tests (ten concurrent `PATCH`es of one version → one wins; patch after publish 409; publish incomplete 422); e2e `TestBusinessDraftsAnEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: M.
-- [ ] **Task d3: the wizard's steps (TicketStudio).**
+- [ ] **Task d3: the wizard's steps (TicketStudio).** Split: **d3a done** (details, limit, review; 2026-12-10), d3b next (layout, prices).
   - `/studio/events/new` (details → creates the draft) and `/studio/events/{id}/edit/{details|layout|prices|limit|review}`, a step list that says what is done; each step is a form action that patches the draft; the layout step picks a venue's layout (copy) or opens the block editor; prices per block with `money` input; the limit as radio cards with the stepper; review lists what the buyer will see. Without JavaScript each step posts as a plain form.
   - Acceptance: component and server tests per step; INP and axe as in (c); budget ≤ 90 KB for the layout step. Size: L, split into d3a (details, limit, review) and d3b (layout, prices) if it grows.
 - [ ] **Task d4: autosave and resuming (TicketStudio).**

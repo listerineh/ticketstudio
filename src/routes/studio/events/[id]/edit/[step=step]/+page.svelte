@@ -1,0 +1,104 @@
+<script lang="ts">
+	// One step of an event's wizard (T5): the step list, then the step. Each step is a plain form
+	// that saves the draft at the version it was read at and goes on to the next step, so it
+	// works without JavaScript; with it, a refusal stays on the page with what was typed.
+	import type { Path } from '$app/types';
+	import { page } from '$app/state';
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import { Button } from '#lib/components/button/index.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
+	import DetailsFields from '#lib/studio/DetailsFields.svelte';
+	import LimitStep from '#lib/studio/LimitStep.svelte';
+	import ReviewStep from '#lib/studio/ReviewStep.svelte';
+	import StepResult from '#lib/studio/StepResult.svelte';
+	import WizardSteps from '#lib/studio/WizardSteps.svelte';
+	import { stepName } from '#lib/studio/step-names.js';
+	import { WIZARD_STEPS, localParts, nextStep } from '#lib/studio/wizard.js';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	let busy = $state(false);
+
+	const draft = $derived(data.draft);
+	const step = $derived(data.step);
+	const saved = $derived({
+		name: draft.name,
+		...localParts(draft.startsAt),
+		description: draft.description ?? ''
+	});
+	const detailsValues = $derived(
+		form && form.failure !== 'limit' && form.values ? form.values : saved
+	);
+	const detailsIssues = $derived(form?.failure === 'invalid' ? form.issues : []);
+	const limitValues = $derived(form?.failure === 'limit' ? form.values : undefined);
+	const limitIssue = $derived(form?.failure === 'limit' ? form.issue : undefined);
+	const next = $derived(
+		resolve(localizeHref(`/studio/events/${draft.id}/edit/${nextStep(step)}`) as Path)
+	);
+
+	const submit = () => {
+		busy = true;
+		return async ({ update }: { update: (o: { reset: boolean }) => Promise<void> }) => {
+			await update({ reset: false });
+			busy = false;
+		};
+	};
+</script>
+
+<svelte:head>
+	<title>{stepName(step)} · {draft.name} · {m.app_name()}</title>
+	<meta name="robots" content="noindex" />
+</svelte:head>
+
+<div class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6">
+	<Button href={resolve(localizeHref('/studio') as Path)} variant="ghost">{m.studio_back()}</Button>
+	<h1
+		class="mt-4 mb-8 font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"
+	>
+		{draft.name}
+	</h1>
+	<div class="grid gap-10 lg:grid-cols-[16rem_1fr]">
+		<WizardSteps {draft} current={step} />
+		<section aria-labelledby="step-title" class="flex flex-col gap-8">
+			<div class="flex flex-col gap-1">
+				<p class="text-sm text-muted">
+					{m.wizard_step_of({ n: WIZARD_STEPS.indexOf(step) + 1, total: WIZARD_STEPS.length })}
+				</p>
+				<h2 id="step-title" class="font-display text-3xl uppercase">{stepName(step)}</h2>
+			</div>
+
+			{#if step === 'details'}
+				<form method="POST" action="?/details" class="flex flex-col gap-8" use:enhance={submit}>
+					<DetailsFields values={detailsValues} issues={detailsIssues} />
+					<input type="hidden" name="version" value={draft.version} />
+					<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
+					<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
+				</form>
+			{:else if step === 'limit'}
+				<!-- novalidate: the server says "choose one" in the page's language, with and without
+				     JavaScript, instead of the browser's own bubble. -->
+				<form
+					method="POST"
+					action="?/limit"
+					novalidate
+					class="flex flex-col gap-8"
+					use:enhance={submit}
+				>
+					<LimitStep saved={draft.limits} values={limitValues} issue={limitIssue} />
+					<input type="hidden" name="version" value={draft.version} />
+					<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
+					<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
+				</form>
+			{:else if step === 'review'}
+				<ReviewStep {draft} locale={getLocale()} />
+			{:else}
+				<p class="max-w-[60ch] text-lg text-pretty">
+					{step === 'layout' ? m.wizard_later_layout() : m.wizard_later_prices()}
+				</p>
+				<div><Button href={next}>{m.wizard_continue()}</Button></div>
+			{/if}
+		</section>
+	</div>
+</div>

@@ -1,0 +1,162 @@
+import { createRequire } from 'node:module';
+import { type Page, expect, test } from '@playwright/test';
+import { BUSINESS, REAL, logIn } from './accounts.js';
+
+// F3 task d3a: the event wizard's details, limit and review steps (T5, C11). Each step saves the
+// draft and goes on; a stale save is "changed elsewhere"; without JavaScript each step is a
+// plain form. Layout and prices are d3b's. Mock and real: each run makes its own drafts.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+/**
+ * Against ticketmesh, this run's business; against the mock, a seeded business of its own, so
+ * these drafts never reach the sample business's list that tests/studio.e2e.ts reads.
+ */
+const WIZARD_BUSINESS = REAL
+	? BUSINESS
+	: { email: 'workshop@sample.test', password: 'sample-password-1' };
+
+async function logInAs(page: Page) {
+	await page.goto('/auth/login');
+	await logIn(page, WIZARD_BUSINESS);
+	await expect(page).toHaveURL(/\/studio$/);
+}
+
+const unique = (what: string) => `E2E ${what} ${Date.now().toString(36)}`;
+const steps = (page: Page) => page.getByRole('navigation', { name: 'Steps' });
+
+/** Fills the details step and creates the draft; returns its id. */
+async function createDraft(page: Page, name: string): Promise<string> {
+	await page.goto('/studio/events/new');
+	await page.getByRole('textbox', { name: 'Event name' }).fill(name);
+	await page.getByLabel('Date').fill('2027-06-12');
+	await page.getByLabel('Time').fill('20:00');
+	await page.getByRole('textbox', { name: 'Description' }).fill('Two bands, one night.');
+	await page.getByRole('button', { name: 'Create the draft' }).click();
+	await expect(page).toHaveURL(/\/studio\/events\/[0-9a-f-]{36}\/edit\/layout$/);
+	return /events\/([0-9a-f-]{36})\//.exec(page.url())![1];
+}
+
+test('the details make a draft; the limit is chosen; the review lists it and what is left', async ({
+	page
+}) => {
+	await logInAs(page);
+	await page.getByRole('link', { name: 'Create an event' }).first().click();
+	await expect(page).toHaveURL(/\/studio\/events\/new$/);
+	const name = unique('Wizard');
+	const id = await createDraft(page, name);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+	await expect(steps(page).getByRole('link', { name: /Details\s+Done/ })).toBeVisible();
+	await expect(steps(page).locator('[aria-current="step"]')).toContainText('Venue and layout');
+
+	// Layout and prices are the next task's: their steps go on.
+	await page.getByRole('link', { name: 'Continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
+	await page.getByRole('link', { name: 'Continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/limit$`));
+
+	// Nothing is chosen for the business (R2).
+	await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page.getByText('Choose one of the two.')).toBeVisible();
+	await page.getByRole('radio', { name: /Several, up to a number per order/ }).check();
+	await page.getByRole('button', { name: 'One more' }).click();
+	await page.getByRole('button', { name: 'One more' }).click();
+	await expect(page.getByRole('spinbutton', { name: 'Up to how many per order' })).toHaveText('6');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
+
+	const review = page.getByRole('main');
+	await expect(review).toContainText('Up to 6 per order');
+	await expect(review).toContainText('Two bands, one night.');
+	await expect(review).toContainText(/Sat, Jun 12, 20:00/);
+	const left = page.getByRole('region', { name: 'Still to do' });
+	await expect(left.getByRole('link')).toHaveText(['Go to Venue and layout', 'Go to Prices']);
+
+	// What was saved is there after a reload, and the step list says so.
+	await page.reload();
+	await expect(steps(page).getByRole('link', { name: /Limit per buyer\s+Done/ })).toBeVisible();
+
+	// Back to the details: the saved values, changed and saved again.
+	await steps(page)
+		.getByRole('link', { name: /Details/ })
+		.click();
+	await expect(page.getByRole('textbox', { name: 'Event name' })).toHaveValue(name);
+	await expect(page.getByLabel('Time')).toHaveValue('20:00');
+	await page.getByRole('textbox', { name: 'Event name' }).fill(`${name} (late show)`);
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${name} (late show)`);
+});
+
+test('a step saved in another tab first says it changed elsewhere and keeps the edit', async ({
+	page
+}) => {
+	await logInAs(page);
+	const id = await createDraft(page, unique('Two tabs'));
+	const other = await page.context().newPage();
+	await other.goto(`/studio/events/${id}/edit/details`);
+	await page.goto(`/studio/events/${id}/edit/details`);
+
+	await other.getByRole('textbox', { name: 'Event name' }).fill('Saved first');
+	await other.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(other).toHaveURL(/\/edit\/layout$/);
+
+	await page.getByRole('textbox', { name: 'Event name' }).fill('Saved second');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page.getByRole('alert')).toContainText('changed this event elsewhere');
+	await expect(page.getByRole('textbox', { name: 'Event name' })).toHaveValue('Saved second');
+	await page.getByRole('link', { name: 'Reload the event' }).click();
+	await expect(page.getByRole('textbox', { name: 'Event name' })).toHaveValue('Saved first');
+	await other.close();
+});
+
+test('without JavaScript every step is a plain form', async ({ browser }) => {
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const page = await context.newPage();
+	await logInAs(page);
+	const id = await createDraft(page, unique('No JS'));
+	await page.goto(`/studio/events/${id}/edit/limit`);
+	await page.getByRole('radio', { name: /Several, up to a number per order/ }).check();
+	await page.getByRole('combobox', { name: 'Up to how many per order' }).selectOption('3');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
+	await expect(page.getByRole('main')).toContainText('Up to 3 per order');
+	await context.close();
+});
+
+test('a bad date is refused with how to fix it, and nothing is made', async ({ page }) => {
+	await logInAs(page);
+	await page.goto('/studio/events/new');
+	await page.getByRole('textbox', { name: 'Event name' }).fill(unique('Past'));
+	await page.getByLabel('Date').fill('2020-01-01');
+	await page.getByLabel('Time').fill('20:00');
+	await page.getByRole('button', { name: 'Create the draft' }).click();
+	await expect(page).toHaveURL(/\/studio\/events\/new$/);
+	await expect(page.getByText('That date has passed: choose one ahead.').first()).toBeVisible();
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+	test.describe(`axe on the wizard, ${colorScheme} theme`, () => {
+		test.use({ colorScheme, bypassCSP: true });
+
+		test('both languages', async ({ page }) => {
+			await logInAs(page);
+			const id = await createDraft(page, unique('Axe'));
+			const urls = [
+				'/studio/events/new',
+				...['details', 'layout', 'limit', 'review'].map((s) => `/studio/events/${id}/edit/${s}`)
+			];
+			for (const url of [...urls, ...urls.map((u) => `/es${u}`)]) {
+				await page.goto(url);
+				await page.addScriptTag({ path: axePath });
+				const found = await page.evaluate(async () => {
+					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+					const results = await axe.run(document, { resultTypes: ['violations'] });
+					return results.violations.map(
+						(v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`
+					);
+				});
+				expect(found, url).toEqual([]);
+			}
+		});
+	});
+}

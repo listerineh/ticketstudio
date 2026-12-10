@@ -83,7 +83,7 @@ test('a new business sees the empty state, and "Create an event" leads to what c
 	await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
 	await page.getByRole('link', { name: 'Create an event' }).click();
 	await expect(page).toHaveURL(/\/studio\/events\/new$/);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create an event');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('New event');
 	await page.getByRole('link', { name: 'Back to your events' }).click();
 	await expect(page).toHaveURL(/\/studio$/);
 });

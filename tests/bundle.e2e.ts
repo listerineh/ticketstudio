@@ -61,23 +61,27 @@ function routeJsGzip(page: string): number {
 		.reduce((sum, f) => sum + gzipSync(readFileSync(join(CLIENT, f)), { level: 9 }).length, 0);
 }
 
-test('the event page ships at most 62 KB of JavaScript, gzipped (SPEC budget)', () => {
+test('the event page ships at most 63 KB of JavaScript, gzipped (SPEC budget)', () => {
 	// 60 KB until f4 (2026-12-08): following the event's live channel added 1.37 KB. 61 KB until
 	// F3 c5 (2026-12-10): the Studio's venue editor shares the seat map, and the shared code splits
-	// into more chunks (23 to 30), 61.8 KB with no new code here. Raised by the owner.
+	// into more chunks (23 to 30), 61.8 KB with no new code here. Raised by the owner. 62 KB until
+	// F3 d3a (same day): the wizard's limit step shares the stepper, which moves to its own chunk,
+	// and the route table grows: 62.1 KB. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]') / 1024;
 	console.log(`event page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(62);
+	expect(kb).toBeLessThanOrEqual(63);
 });
 
-test('a section’s seat picker ships at most 68 KB of JavaScript, gzipped (SPEC budget)', () => {
+test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC budget)', () => {
 	// The map, the pick and the hold live here, so the shared event link stays small. 65 KB
 	// until e3 (2026-12-08): /orders put it 75 B over, from the route table every page loads.
 	// 66 KB until f4 (same day): following the event's live channel added 1.37 KB. 67 KB until
-	// F3 c5 (2026-12-10): the same chunk split as the event page, 68.0 KB. Raised by the owner.
+	// F3 c5 (2026-12-10): the same chunk split as the event page, 68.0 KB. 68 KB until F3 d3a
+	// (same day): the stepper, shared with the wizard, is its own 1.06 KB chunk, 68.8 KB. Both
+	// raised by the owner.
 	const kb = routeJsGzip('/events/[slug]/[section]') / 1024;
 	console.log(`seat picker JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(68);
+	expect(kb).toBeLessThanOrEqual(69);
 });
 
 test('checkout ships at most 60 KB of JavaScript, gzipped (budget set in c3)', () => {
@@ -119,4 +123,17 @@ test('the venue editor ships at most 90 KB of JavaScript, gzipped (budget set in
 	const kb = routeJsGzip('/studio/venues/[id]') / 1024;
 	console.log(`venue editor JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(90);
+});
+
+test('the wizard ships at most 90 KB of JavaScript, gzipped (SPEC-studio budget, F3 d3)', () => {
+	// The details, limit and review steps; d3b adds the layout step's block editor to this route.
+	const kb = routeJsGzip('/studio/events/[id]/edit/[step=step]') / 1024;
+	console.log(`wizard JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(90);
+});
+
+test('a new event ships at most 60 KB of JavaScript, gzipped (SPEC-studio budget, F3 d3)', () => {
+	const kb = routeJsGzip('/studio/events/new') / 1024;
+	console.log(`new event JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(60);
 });

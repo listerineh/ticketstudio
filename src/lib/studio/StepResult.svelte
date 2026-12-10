@@ -1,0 +1,36 @@
+<script lang="ts">
+	// What a refused step says (T5): the problem in words, and after a conflict a way to the
+	// version someone else saved. Announced politely, so a screen reader hears it after a post.
+	import type { Path } from '$app/types';
+	import { resolve } from '$app/paths';
+	import { m } from '#lib/paraglide/messages.js';
+
+	let {
+		failure,
+		reloadHref
+	}: {
+		failure: 'invalid' | 'limit' | 'conflict' | 'unavailable' | undefined;
+		reloadHref?: string;
+	} = $props();
+</script>
+
+<div aria-live="polite">
+	{#if failure && failure !== 'limit'}
+		<div role="alert" class="flex max-w-[60ch] flex-col gap-3 border-l-4 border-danger pl-3">
+			<p class="font-semibold">
+				{failure === 'conflict'
+					? m.wizard_conflict()
+					: failure === 'invalid'
+						? m.wizard_invalid()
+						: m.wizard_unavailable()}
+			</p>
+			{#if failure === 'conflict' && reloadHref}
+				<a
+					href={resolve(reloadHref as Path)}
+					data-sveltekit-reload
+					class="font-semibold underline underline-offset-4">{m.wizard_reload()}</a
+				>
+			{/if}
+		</div>
+	{/if}
+</div>

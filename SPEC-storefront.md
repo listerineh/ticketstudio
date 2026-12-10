@@ -83,7 +83,7 @@ tests/storefront.e2e.ts          S1–S7
 - **Component (Chromium):** the seat map's keyboard model, announcements and states, axe at 0, with a 2,000-seat layout for the INP budget.
 - **E2E (mock, CI):** S1–S7, including the 409 recovery, each sample token's outcome, a reload mid-hold and mid-payment, and without JavaScript up to the hold (the map degrades to a list of seats with checkboxes).
 - **E2E (real stack, local):** the same suite with `E2E_GATEWAY=real` once B12 lands.
-- **Performance:** Lighthouse on the event page (LCP ≤ 1.2 s), the JS budgets (event page ≤ 62 KB gzip, a section's seat picker ≤ 68 KB) checked from the build manifest, seat tap INP ≤ 100 ms, tap → hold confirmed p95 ≤ 400 ms on the local stack.
+- **Performance:** Lighthouse on the event page (LCP ≤ 1.2 s), the JS budgets (event page ≤ 63 KB gzip, a section's seat picker ≤ 69 KB) checked from the build manifest, seat tap INP ≤ 100 ms, tap → hold confirmed p95 ≤ 400 ms on the local stack.
 
 ## Boundaries
 
@@ -94,7 +94,7 @@ tests/storefront.e2e.ts          S1–S7
 ## Success criteria
 
 - S1–S7 pass e2e against the mock in CI and against ticketmesh (with B12) locally.
-- Event page: LCP ≤ 1.2 s (Lighthouse mobile), JS ≤ 62 KB gzip, CLS ≤ 0.05; a section's seat picker (`/events/{slug}/{section}`): JS ≤ 68 KB gzip (owner's decisions: 2026-11-30, the picker is its own route so a shared event link loads none of it, at 65 KB; 2026-12-08, 66 KB, since every new route adds its entry to the route table each page loads; 2026-12-08 again, f4, 61 and 67 KB: the live map's channel code adds 1.37 KB to both; 2026-12-10, F3 c5, 62 and 68 KB: the Studio's venue editor shares the seat map, which splits the shared code into more chunks); seat tap INP ≤ 100 ms with 2,000 seats; hold p95 ≤ 400 ms.
+- Event page: LCP ≤ 1.2 s (Lighthouse mobile), JS ≤ 63 KB gzip, CLS ≤ 0.05; a section's seat picker (`/events/{slug}/{section}`): JS ≤ 69 KB gzip (owner's decisions: 2026-11-30, the picker is its own route so a shared event link loads none of it, at 65 KB; 2026-12-08, 66 KB, since every new route adds its entry to the route table each page loads; 2026-12-08 again, f4, 61 and 67 KB: the live map's channel code adds 1.37 KB to both; 2026-12-10, F3 c5, 62 and 68 KB: the Studio's venue editor shares the seat map, which splits the shared code into more chunks; 2026-12-10, F3 d3a, 63 and 69 KB: the wizard's limit step shares the quantity stepper, which moves out of the picker into its own chunk); seat tap INP ≤ 100 ms with 2,000 seats; hold p95 ≤ 400 ms.
 - axe 0 on every new page and component; every string in English and Spanish.
 - ticketmesh B12 (with C5 and C7) passes its own concurrency tests: 200 buyers on a 50-place zone → exactly 50 held; 20 concurrent orders from one account on a one-per-person event → 1.
 

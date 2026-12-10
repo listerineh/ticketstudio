@@ -40,6 +40,9 @@ export const BUSINESS_ID = 'c0000000-0000-4000-8000-000000000001';
 /** A second sample business with no events yet: the Studio's empty state, and "not mine". */
 export const QUIET_BUSINESS_ID = 'c0000000-0000-4000-8000-000000000002';
 export const QUIET_MEMBER_ID = 'o0000000-0000-4000-8000-000000000002';
+/** A third sample business for the event wizard's e2e, so its drafts stay off the others' lists. */
+export const WORKSHOP_BUSINESS_ID = 'c0000000-0000-4000-8000-000000000003';
+export const WORKSHOP_MEMBER_ID = 'o0000000-0000-4000-8000-000000000003';
 
 export const sample = {
 	credentials: { email: 'buyer@sample.test', password: 'sample-password-1' },
