@@ -1,10 +1,12 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
-import { BUSINESS, REAL, logIn } from './accounts.js';
+import { createBusinessAccount } from '../scripts/sample-gateway.js';
+import { ADMIN, BUSINESS, REAL, logIn } from './accounts.js';
 
-// F3 task d3a: the event wizard's details, limit and review steps (T5, C11). Each step saves the
-// draft and goes on; a stale save is "changed elsewhere"; without JavaScript each step is a
-// plain form. Layout and prices are d3b's. Mock and real: each run makes its own drafts.
+// F3 slice (d): the event wizard (T5, C11). Each step saves the draft and goes on (d3a, d3b); a
+// stale save is "changed elsewhere"; without JavaScript each step is a plain form. With it, a
+// step saves itself after a pause and a draft resumes at its first unfinished step (d4). Mock
+// and real: each run makes its own drafts.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 /**
@@ -20,6 +22,16 @@ async function logInAs(page: Page) {
 	await logIn(page, WIZARD_BUSINESS);
 	await expect(page).toHaveURL(/\/studio$/);
 }
+
+const GATEWAY = process.env.GATEWAY_URL ?? 'http://localhost:8080';
+/** Another business: against ticketmesh a new one, against the mock the seeded empty one. */
+const otherBusiness = async () =>
+	REAL
+		? createBusinessAccount(GATEWAY, ADMIN, `E2E other business ${Date.now().toString(36)}`)
+		: { email: 'quiet@sample.test', password: 'sample-password-1' };
+
+/** Where the step's autosave stands ("saved", "conflict", …). */
+const saveState = (page: Page) => page.locator('[data-save-state]');
 
 const unique = (what: string) => `E2E ${what} ${Date.now().toString(36)}`;
 const steps = (page: Page) => page.getByRole('navigation', { name: 'Steps' });
@@ -170,6 +182,71 @@ test('a step saved in another tab first says it changed elsewhere and keeps the 
 	await page.getByRole('link', { name: 'Reload the event' }).click();
 	await expect(page.getByRole('textbox', { name: 'Event name' })).toHaveValue('Saved first');
 	await other.close();
+});
+
+test('a draft saves itself, resumes where it was left on another device, and a stale tab is told (d4)', async ({
+	page,
+	browser
+}) => {
+	await logInAs(page);
+	const name = unique('Resume');
+	const id = await createDraft(page, name);
+
+	// The layout saves itself after a pause: no button pressed, and a reload keeps it.
+	await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
+	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
+	await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+	await expect(saveState(page)).toHaveText(/Saved/);
+	await page.reload();
+	await expect(page.getByRole('textbox', { name: 'Venue name' })).toHaveValue('Casa de la Música');
+	await expect(steps(page).getByRole('link', { name: /Venue and layout\s+Done/ })).toBeVisible();
+
+	// Another device: the Studio's list opens the draft at its first unfinished step.
+	const context = await browser.newContext();
+	const other = await context.newPage();
+	await logInAs(other);
+	// Other tests make drafts in parallel, so this one may be off the first page: check that a
+	// draft's row links to where it resumes, then follow this draft's link.
+	await expect(other.locator('li[data-status="draft"]').first().getByRole('link')).toHaveAttribute(
+		'href',
+		/\/studio\/events\/[0-9a-f-]{36}$/
+	);
+	await other.goto(`/studio/events/${id}`);
+	await expect(other).toHaveURL(new RegExp(`${id}/edit/prices$`));
+	await other.getByRole('textbox', { name: 'Section', exact: true }).fill('15');
+	await expect(saveState(other)).toHaveAttribute('data-save-state', 'saved');
+	// Leaving the step at once still saves what was typed.
+	await other.getByRole('textbox', { name: 'Section', exact: true }).fill('18');
+	await steps(other)
+		.getByRole('link', { name: /Limit per buyer/ })
+		.click();
+	await expect(other).toHaveURL(new RegExp(`${id}/edit/limit$`));
+	await other.getByRole('radio', { name: 'One per account' }).check();
+	await expect(saveState(other)).toHaveAttribute('data-save-state', 'saved');
+	await other.goto(`/studio/events/${id}`);
+	await expect(other).toHaveURL(new RegExp(`${id}/edit/review$`));
+	const review = other.getByRole('main');
+	await expect(review).toContainText('Section · 50 places · $18');
+	await expect(review).toContainText('Everything is in place.');
+
+	// The first tab still holds the layout at the version it read: its next save is refused.
+	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Cuenca');
+	await expect(saveState(page)).toHaveAttribute('data-save-state', 'conflict');
+	await expect(saveState(page)).toContainText('Someone changed this event elsewhere');
+	await expect(saveState(page).getByRole('link', { name: 'Reload the event' })).toBeVisible();
+	await context.close();
+
+	// Another business never opens it, by its resume link or a step.
+	const rival = await browser.newContext();
+	const stranger = await rival.newPage();
+	await stranger.goto('/auth/login');
+	await logIn(stranger, await otherBusiness());
+	await expect(stranger).toHaveURL(/\/studio$/);
+	for (const path of [`/studio/events/${id}`, `/studio/events/${id}/edit/details`]) {
+		const response = await stranger.goto(path);
+		expect(response?.status()).toBe(404);
+	}
+	await rival.close();
 });
 
 test('without JavaScript every step is a plain form', async ({ browser }) => {

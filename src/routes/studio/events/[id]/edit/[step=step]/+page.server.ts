@@ -104,20 +104,30 @@ const draftId = (event: RequestEvent) => {
 	return { token: event.locals.session.token, id: id.data };
 };
 
+/** What an autosave gets back: the draft's new version, for the next save to carry. */
+export type Autosaved = { saved: true; version: number };
+
+/** Whether the post is the page saving itself after a pause (d4), not "Save and continue". */
+const autosaving = (form: FormData) => form.get('autosave') === '1';
+
 /**
- * Patches the draft at the version the page was read at, then goes on to the next step. A stale
- * version is "changed elsewhere": the page keeps what was typed and offers to reload.
+ * Patches the draft at the version the page was read at, then goes on to the next step; an
+ * autosave stays on the step and gets the new version instead. A stale version is "changed
+ * elsewhere": the page keeps what was typed and offers to reload.
  */
 async function save(
 	event: RequestEvent,
-	version: number | null,
+	form: FormData,
 	patch: Omit<EventDraftPatch, 'version'>,
 	step: WizardStep,
 	kept: Kept = {}
 ) {
 	const { token, id } = draftId(event);
+	const version = readVersion(form);
 	if (version === null) return fail(409, { failure: 'conflict', ...kept } satisfies WizardFailure);
 	const saved = await gatewayFor(event.fetch).patchDraft(token, id, { ...patch, version });
+	if (saved.ok && autosaving(form))
+		return { saved: true, version: saved.value.version } satisfies Autosaved;
 	if (saved.ok)
 		redirect(303, localizeHref(`/studio/events/${saved.value.id}/edit/${nextStep(step)}`));
 	return refused(event, saved.error, kept, 'draft not saved');
@@ -158,13 +168,9 @@ export const actions: Actions = {
 			} satisfies WizardFailure);
 		// An emptied description is removed (merge patch: null deletes).
 		const { name, startsAt, description } = read.details;
-		return save(
-			event,
-			readVersion(form),
-			{ name, startsAt, description: description ?? null },
-			'details',
-			{ values: read.values }
-		);
+		return save(event, form, { name, startsAt, description: description ?? null }, 'details', {
+			values: read.values
+		});
 	},
 
 	/** A venue's saved layout, copied into the event (R9): the venue never changes with it. */
@@ -183,7 +189,7 @@ export const actions: Actions = {
 		}
 		const patch = copyLayout(venue.value, pick.layoutId, now.draft.seatMap);
 		if (!patch) return fail(400, { failure: 'copy' } satisfies WizardFailure);
-		return save(event, version, patch, 'layout');
+		return save(event, form, patch, 'layout');
 	},
 
 	/** A layout built or edited here, with where the event is. Blocks keep their prices. */
@@ -201,7 +207,7 @@ export const actions: Actions = {
 		const now = await current(event, version, kept);
 		if (!now.ok) return now.failure;
 		const seatMap = { blocks: priced(read.layout.blocks, now.draft.seatMap) };
-		return save(event, version, { venue: read.venue, seatMap }, 'layout', kept);
+		return save(event, form, { venue: read.venue, seatMap }, 'layout', kept);
 	},
 
 	/** A price per block of the draft's layout, read again so the prices go on what is saved. */
@@ -227,7 +233,7 @@ export const actions: Actions = {
 				issues: read.issues,
 				prices: read.values
 			} satisfies WizardFailure);
-		return save(event, version, { seatMap: withPrices(seatMap, read.prices) }, 'prices', {
+		return save(event, form, { seatMap: withPrices(seatMap, read.prices) }, 'prices', {
 			prices: read.values
 		});
 	},
@@ -241,6 +247,6 @@ export const actions: Actions = {
 				issue: read.issue,
 				values: read.values
 			} satisfies WizardFailure);
-		return save(event, readVersion(form), { limits: read.limits }, 'limit');
+		return save(event, form, { limits: read.limits }, 'limit');
 	}
 };

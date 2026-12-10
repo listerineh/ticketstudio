@@ -91,6 +91,12 @@
 									<a href={link(`/events/${e.slug}`)} class="underline-offset-4 hover:underline"
 										>{e.name}</a
 									>
+								{:else if e.status === 'draft'}
+									<!-- A draft opens where it was left: its first unfinished step (d4). -->
+									<a
+										href={link(`/studio/events/${e.id}`)}
+										class="underline-offset-4 hover:underline">{e.name}</a
+									>
 								{:else}{e.name}{/if}
 							</h3>
 							{#if e.venue}<p class="text-sm text-muted">{e.venue}, {e.city}</p>{/if}

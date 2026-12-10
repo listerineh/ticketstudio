@@ -1,10 +1,12 @@
 <script lang="ts">
 	// One step of an event's wizard (T5): the step list, then the step. Each step is a plain form
 	// that saves the draft at the version it was read at and goes on to the next step, so it
-	// works without JavaScript; with it, a refusal stays on the page with what was typed.
+	// works without JavaScript; with it, a refusal stays on the page with what was typed, and the
+	// step saves itself after a pause (d4). Leaving the step saves what waits first.
 	import type { Path } from '$app/types';
 	import { page } from '$app/state';
 	import { type SubmitFunction, enhance } from '$app/forms';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/button/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -14,6 +16,8 @@
 	import LimitStep from '#lib/studio/LimitStep.svelte';
 	import PricesStep from '#lib/studio/PricesStep.svelte';
 	import ReviewStep from '#lib/studio/ReviewStep.svelte';
+	import SaveStatus from '#lib/studio/SaveStatus.svelte';
+	import { Autosave } from '#lib/studio/autosave.svelte.js';
 	import StepResult from '#lib/studio/StepResult.svelte';
 	import WizardSteps from '#lib/studio/WizardSteps.svelte';
 	import { stepName } from '#lib/studio/step-names.js';
@@ -41,8 +45,29 @@
 	const priceIssues = $derived(form?.failure === 'prices' ? form.issues : []);
 	const priceValues = $derived(form && 'prices' in form ? form.prices : undefined);
 
-	const submit: SubmitFunction = () => {
+	// A new saver for each step read: its version is the one this page was read at.
+	const saver = $derived(new Autosave(draft.version));
+
+	beforeNavigate(({ cancel, to, type, willUnload }) => {
+		if (!saver.unsaved || type === 'form' || willUnload || !to) return;
+		cancel();
+		// `to.url` is where the router was already going, base path and all: resolving it again
+		// would add the base twice.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		void saver.flush().then(() => goto(to.url));
+	});
+	$effect(() => {
+		// Closing the tab or the phone putting it away: send what waits, even as the page goes.
+		const leaving = () => void saver.flush(true);
+		window.addEventListener('pagehide', leaving);
+		return () => window.removeEventListener('pagehide', leaving);
+	});
+
+	const submit: SubmitFunction = async ({ formData }) => {
 		busy = true;
+		// "Save and continue" goes after any autosave that is out, at the version it left.
+		await saver.settle();
+		formData.set('version', String(saver.version));
 		return async ({ update }) => {
 			await update({ reset: false });
 			busy = false;
@@ -72,10 +97,23 @@
 				<h2 id="step-title" class="font-display text-3xl uppercase">{stepName(step)}</h2>
 			</div>
 
+			{#if step !== 'review'}
+				<!-- After a refused "Save and continue" the step's own message says it, once. -->
+				<SaveStatus
+					state={form?.failure === 'conflict' && saver.state === 'conflict' ? 'idle' : saver.state}
+					reloadHref={page.url.pathname}
+				/>
+			{/if}
 			{#if step === 'details'}
-				<form method="POST" action="?/details" class="flex flex-col gap-8" use:enhance={submit}>
+				<form
+					method="POST"
+					action="?/details"
+					class="flex flex-col gap-8"
+					use:enhance={submit}
+					{@attach saver.watch}
+				>
 					<DetailsFields values={detailsValues} issues={detailsIssues} />
-					<input type="hidden" name="version" value={draft.version} />
+					<input type="hidden" name="version" value={saver.version} />
 					<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 					<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
 				</form>
@@ -88,9 +126,10 @@
 					novalidate
 					class="flex flex-col gap-8"
 					use:enhance={submit}
+					{@attach saver.watch}
 				>
 					<LimitStep saved={draft.limits} values={limitValues} issue={limitIssue} />
-					<input type="hidden" name="version" value={draft.version} />
+					<input type="hidden" name="version" value={saver.version} />
 					<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 					<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
 				</form>
@@ -104,13 +143,14 @@
 					locale={getLocale()}
 					{submit}
 					{busy}
+					{saver}
 					copyRefused={form?.failure === 'copy'}
 					{buildIssues}
 					{buildValues}
 				/>
 				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 			{:else if step === 'prices'}
-				<PricesStep {draft} {submit} {busy} issues={priceIssues} values={priceValues} />
+				<PricesStep {draft} {submit} {busy} {saver} issues={priceIssues} values={priceValues} />
 				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 			{/if}
 		</section>

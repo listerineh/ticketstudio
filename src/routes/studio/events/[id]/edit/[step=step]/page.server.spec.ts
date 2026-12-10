@@ -126,6 +126,49 @@ describe('a wizard step (T5, C11)', () => {
 		});
 	});
 
+	it('an autosave stays on the step with the new version; the next one carries it (d4)', async () => {
+		const draft = await newDraft();
+		const auto = (version: number, name: string) =>
+			outcome(() =>
+				actions.details(
+					event(member(BUSINESS_ID), draft.id, 'details', {
+						...details(version, name),
+						autosave: '1'
+					}) as never
+				)
+			);
+		expect(await auto(draft.version, 'Noche de c')).toEqual({
+			saved: true,
+			version: draft.version + 1
+		});
+		expect(await auto(draft.version + 1, 'Noche de cumbia')).toEqual({
+			saved: true,
+			version: draft.version + 2
+		});
+		// A tab still at the first version is told, and nothing of it is saved.
+		expect(await auto(draft.version, 'Other tab')).toMatchObject({
+			status: 409,
+			data: { failure: 'conflict' }
+		});
+		const limit = await outcome(() =>
+			actions.limit(
+				event(member(BUSINESS_ID), draft.id, 'limit', {
+					limit: 'per_order',
+					maxPerOrder: '4',
+					version: String(draft.version + 2),
+					autosave: '1'
+				}) as never
+			)
+		);
+		expect(limit).toEqual({ saved: true, version: draft.version + 3 });
+		const reread = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+		expect(reread.ok && reread.value).toMatchObject({
+			name: 'Noche de cumbia',
+			limits: { maxPerOrder: 4 },
+			version: draft.version + 3
+		});
+	});
+
 	it('an emptied description is removed', async () => {
 		const draft = await newDraft();
 		await outcome(() =>

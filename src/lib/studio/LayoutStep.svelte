@@ -2,7 +2,7 @@
 	// The layout step (T4, T5, F3 d3b): a layout from the business's venues, copied into the event
 	// (R9), or one built or edited here in the block editor. Copying is a plain form, so it works
 	// without JavaScript; the editor needs it, and the page says so.
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Path } from '$app/types';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -14,6 +14,7 @@
 	import { TextInput } from '#lib/components/text-input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
+	import type { Autosave } from './autosave.svelte.js';
 	import { capacityOf, validateLayout } from './layout.js';
 
 	type BuildIssue = 'venueName' | 'venueCity' | 'layout';
@@ -25,6 +26,7 @@
 		locale,
 		submit,
 		busy,
+		saver,
 		copyRefused = false,
 		buildIssues = [],
 		buildValues
@@ -37,6 +39,8 @@
 		locale: string;
 		submit: SubmitFunction;
 		busy: boolean;
+		/** Saves the layout built here after a pause (d4); the copy is a choice, never autosaved. */
+		saver: Autosave;
 		copyRefused?: boolean;
 		buildIssues?: BuildIssue[];
 		buildValues?: { venueName: string; venueCity: string };
@@ -47,6 +51,16 @@
 	onMount(() => (js = true));
 	// Edits live here until a save goes on to the prices.
 	let layout = $derived(start);
+	// The editor's buttons (add, move, remove a block) fire no input event: watch the layout.
+	let editorReady = false;
+	$effect(() => {
+		JSON.stringify(layout);
+		if (!editorReady) {
+			editorReady = true;
+			return;
+		}
+		untrack(() => saver.changed());
+	});
 	const layoutIssues = $derived(validateLayout(layout).length > 0);
 
 	const options: RadioCardOption[] = $derived(
@@ -111,7 +125,7 @@
 				{#if copyRefused}
 					<p role="alert" class="font-semibold text-danger">{m.wizard_layout_copy_choose()}</p>
 				{/if}
-				<input type="hidden" name="version" value={draft.version} />
+				<input type="hidden" name="version" value={saver.version} />
 				<div>
 					<Button type="submit" loading={busy}>{m.wizard_layout_copy_submit()}</Button>
 				</div>
@@ -129,7 +143,13 @@
 		{#if !js}
 			<p class="max-w-[60ch] border-l-4 border-line-strong pl-3">{m.wizard_layout_needs_js()}</p>
 		{:else}
-			<form method="POST" action="?/build" class="flex flex-col gap-6" use:enhance={submit}>
+			<form
+				method="POST"
+				action="?/build"
+				class="flex flex-col gap-6"
+				use:enhance={submit}
+				{@attach saver.watch}
+			>
 				<div class="grid max-w-2xl gap-5 sm:grid-cols-2">
 					<Field
 						label={m.wizard_layout_venue_name()}
@@ -164,7 +184,7 @@
 				</div>
 				<BlockEditor bind:layout {locale} />
 				<input type="hidden" name="layout" value={JSON.stringify(layout)} />
-				<input type="hidden" name="version" value={draft.version} />
+				<input type="hidden" name="version" value={saver.version} />
 				{#if layoutIssues || has('layout')}
 					<p class="text-sm font-semibold text-danger">{m.wizard_layout_issue_layout()}</p>
 				{/if}

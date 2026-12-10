@@ -35,7 +35,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 - [x] d2. Drafts in catalog: partial drafts, `PATCH`, completeness on publish (ticketmesh)
 - [x] d3a. The wizard's details, limit and review steps; layout and prices say they come next (TicketStudio)
 - [x] d3b. The wizard's layout (copy from a venue or new) and prices steps (TicketStudio)
-- [ ] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
+- [x] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
 - [ ] Checkpoint (d)
 
 ## Later slices

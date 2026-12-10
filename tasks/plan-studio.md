@@ -147,7 +147,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [ ] **Task d3: the wizard's steps (TicketStudio).** Split: **d3a done** (details, limit, review; 2026-12-10), **d3b done** (layout, prices; 2026-12-10).
   - `/studio/events/new` (details → creates the draft) and `/studio/events/{id}/edit/{details|layout|prices|limit|review}`, a step list that says what is done; each step is a form action that patches the draft; the layout step picks a venue's layout (copy) or opens the block editor; prices per block with `money` input; the limit as radio cards with the stepper; review lists what the buyer will see. Without JavaScript each step posts as a plain form.
   - Acceptance: component and server tests per step; INP and axe as in (c); budget ≤ 90 KB for the layout step. Size: L, split into d3a (details, limit, review) and d3b (layout, prices) if it grows.
-- [ ] **Task d4: autosave and resuming (TicketStudio).**
+- [x] **Task d4: autosave and resuming (TicketStudio).** Done 2026-12-10: autosave posts the step's own form action with `autosave=1` (no new endpoint); the copy of a venue layout is a choice and is never autosaved; `/studio/events/{id}` resumes.
   - With JavaScript, changes save after a pause (debounced, idempotent by version); "Saved" and "Changed elsewhere" states; a reload or another device opens the draft at its first unfinished step; drafts open from the Studio list.
   - Acceptance: e2e on the mock and on ticketmesh: create a draft, reload, continue on a second context, finish to review; two tabs conflict; another business 404; axe in both languages and themes. Size: M.
 - [ ] Checkpoint (d): T5 and T6 pass e2e on both; C11 identical in both repos; budgets and axe recorded; docs in both repos; then plan slice (e) in detail.

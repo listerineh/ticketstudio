@@ -11,18 +11,22 @@
 	import { TextInput } from '#lib/components/text-input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { localizeHref } from '#lib/paraglide/runtime.js';
+	import type { Autosave } from './autosave.svelte.js';
 	import { dollarsOf, priceItems } from './draft-layout.js';
 
 	let {
 		draft,
 		submit,
 		busy,
+		saver,
 		issues = [],
 		values
 	}: {
 		draft: EventDraft;
 		submit: SubmitFunction;
 		busy: boolean;
+		/** Saves the prices after a pause in typing (d4). */
+		saver: Autosave;
 		/** Blocks whose typed price was refused. */
 		issues?: string[];
 		/** What was typed, when a save was refused. */
@@ -42,7 +46,13 @@
 		</div>
 	</div>
 {:else}
-	<form method="POST" action="?/prices" class="flex flex-col gap-8" use:enhance={submit}>
+	<form
+		method="POST"
+		action="?/prices"
+		class="flex flex-col gap-8"
+		use:enhance={submit}
+		{@attach saver.watch}
+	>
 		<p class="max-w-[60ch] text-muted">{m.wizard_prices_intro()}</p>
 		<div class="flex max-w-xl flex-col gap-5">
 			{#each items as item (item.id)}
@@ -69,7 +79,7 @@
 				</Field>
 			{/each}
 		</div>
-		<input type="hidden" name="version" value={draft.version} />
+		<input type="hidden" name="version" value={saver.version} />
 		<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
 	</form>
 {/if}
