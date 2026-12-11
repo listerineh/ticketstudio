@@ -46,7 +46,7 @@ describe('PricesStep', () => {
 			durationThreshold: 16
 		} as PerformanceObserverInit);
 		render(PricesStep, { draft, submit: () => {}, busy: false, saver });
-		const price = page.getByRole('textbox', { name: 'Block 1' });
+		const price = page.getByRole('textbox', { name: 'Block 1', exact: true });
 		await expect.element(page.getByRole('textbox', { name: `Block ${BLOCKS}` })).toBeVisible();
 		await userEvent.click(price);
 		const timed: number[] = [];
