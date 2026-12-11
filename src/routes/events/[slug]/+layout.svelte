@@ -88,7 +88,11 @@
 			{event.name}
 		</h1>
 		<p class="mt-3 text-lg text-muted">{event.venue.name} · {event.venue.city}</p>
-		<p class="mt-1 text-sm text-muted">{m.home_sample_notice()}</p>
+		{#if event.description}
+			<!-- The business's own words, line breaks kept; plain text, never markup. -->
+			<p class="mt-5 max-w-[60ch] text-lg whitespace-pre-line">{event.description}</p>
+		{/if}
+		<p class="mt-3 text-sm text-muted">{m.home_sample_notice()}</p>
 	</header>
 
 	<section aria-labelledby="room" class="mx-auto mt-10 max-w-3xl px-4 sm:px-6">

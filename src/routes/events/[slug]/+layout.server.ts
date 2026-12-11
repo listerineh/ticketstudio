@@ -52,6 +52,8 @@ export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHe
 			name: event.name,
 			venue: event.venue,
 			startsAt: event.startsAt,
+			/** What the business wrote about it; optional, and editable after publishing (C11). */
+			description: event.description ?? null,
 			currency: event.currency,
 			limits: event.limits ?? null,
 			fromCents: fromPriceCents(event.seatMap),
