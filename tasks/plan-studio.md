@@ -144,7 +144,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [x] **Task d2: drafts in catalog (ticketmesh).** Done 2026-12-10 (ticketmesh `dae0cca`). Publishing now asks for a limit, so ticketmesh's e2e and k6 events carry `maxPerOrder: 10`.
   - `POST /v1/events` takes a partial draft; `GET /v1/business/events/{id}` reads one draft of mine; `PATCH /v1/events/{id}` with version; publish checks completeness; `description` stored and returned. Sidecar policy adds `PATCH /v1=role:business` where needed (Compose and Terraform). Contracts copied.
   - Acceptance: unit and integration tests (ten concurrent `PATCH`es of one version → one wins; patch after publish 409; publish incomplete 422); e2e `TestBusinessDraftsAnEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: M.
-- [ ] **Task d3: the wizard's steps (TicketStudio).** Split: **d3a done** (details, limit, review; 2026-12-10), **d3b done** (layout, prices; 2026-12-10).
+- [x] **Task d3: the wizard's steps (TicketStudio).** Split: **d3a done** (details, limit, review; 2026-12-10), **d3b done** (layout, prices; 2026-12-10).
   - `/studio/events/new` (details → creates the draft) and `/studio/events/{id}/edit/{details|layout|prices|limit|review}`, a step list that says what is done; each step is a form action that patches the draft; the layout step picks a venue's layout (copy) or opens the block editor; prices per block with `money` input; the limit as radio cards with the stepper; review lists what the buyer will see. Without JavaScript each step posts as a plain form.
   - Acceptance: component and server tests per step; INP and axe as in (c); budget ≤ 90 KB for the layout step. Size: L, split into d3a (details, limit, review) and d3b (layout, prices) if it grows.
 - [x] **Task d4: autosave and resuming (TicketStudio).** Done 2026-12-10: autosave posts the step's own form action with `autosave=1` (no new endpoint); the copy of a venue layout is a choice and is never autosaved; `/studio/events/{id}` resumes.
@@ -154,10 +154,29 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 ### Slice (e): publish and share (T7)
 
-- [ ] e1. Publish from the Studio: the confirmation names what locks; after it, layout and prices are read-only and name, date and description stay editable (catalog and inventory as decided).
-- [ ] e2. The event's Studio page: status, public link, copy and the system share sheet.
-- [ ] e3. The walkthrough e2e: a first-time business creates and publishes a two-block event in ≤ 3 minutes, then a buyer buys a ticket of it on the box office (mock and real).
-- [ ] Checkpoint (e).
+What exists today (read 2026-12-10): catalog publishes with `POST /v1/events/{id}/publish` (422 `event_incomplete` while something is missing) and the outbox sends `catalog.event.published.v2`, from which inventory makes the seats and standing places; the BFF's gateway client already has `publishEvent`; the mock publishes, and its availability is drawn from the event's blocks. Once published, every `PATCH` is 409 `event_not_draft`, so name, date and description cannot change yet. `/studio/events/{id}` resumes a draft and sends a published event back to the list; the list links a published event to its public page.
+
+Decisions for this slice (**proposed**, for the owner to confirm):
+
+- **Publishing confirms with a checkbox, not a dialog.** The review step, once nothing is left to do, shows what locks (the layout and the prices, from which the seats are made; the limit) and what stays editable (name, date and time, description), a required "I understand" checkbox and a "Publish" button: one plain form, with or without JavaScript. A 422 names what is missing and links to that step.
+- **After publishing, name, date and time, and description stay editable (SPEC decision 6); nothing else.** catalog accepts a `PATCH` of those three fields on a published event, at its `version` (stale 409 `version_conflict`), and still refuses any other field with 409 `event_not_draft`. No new contract file: C11's rules change in words, and ticketmesh's e2e covers it. A changed date does not notify buyers yet (that is F6, with B13); the form says so.
+- **`/studio/events/{id}` becomes the event's Studio page once published:** its status, date and venue, tickets left (C2), the public link with "Copy link" and, where the browser has it, the system share sheet (Web Share API; otherwise only copy), and the details form (name, date, description). A draft still resumes at its first unfinished step. The Studio list links every event there; the public page is one tap further.
+- **The 3-minute walkthrough is an e2e:** a business with no events creates a two-block event (one seated section, one standing zone), prices it, sets the limit and publishes, then a buyer buys a ticket of it on the box office; the test asserts the whole run takes ≤ 3 minutes, against the mock and against ticketmesh.
+- **Budget:** the Studio event page is one of "the other Studio pages", ≤ 60 KB gzip.
+
+- [ ] **Task e1: details stay editable after publishing (ticketmesh).**
+  - catalog: `PATCH /v1/events/{id}` on a published event accepts only `name`, `startsAt`, `description` with `version`; any other field is 409 `event_not_draft`; public reads show the change at once. Contract text in C11 (both repos' docs), no schema change.
+  - Acceptance: unit and integration tests (published: details patch ok and bumps the version; a `seatMap`, `venue` or `limits` patch 409; stale 409); e2e `TestBusinessEditsAPublishedEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: S.
+- [ ] **Task e2: publish from the review (TicketStudio).**
+  - The review's publish form (checkbox, what locks, what stays), a `publish` action (422 names the missing step; stale and another business as elsewhere), then the event's Studio page; the wizard's steps send a published event to that page. Mock: details `PATCH` on published events as in e1.
+  - Acceptance: server tests (publish ok, incomplete 422, checkbox missing, another business 404); e2e: publish, then the public page is on the home page and sells. Verify: server tests, e2e on the mock and ticketmesh (owner). Size: M.
+- [ ] **Task e3: the event's Studio page (TicketStudio).**
+  - Status, date, venue, tickets left, public link, "Copy link" (a toast says it is copied), share sheet where available, the details form after publishing (saves itself as the wizard's steps do); the list links each event here. ≤ 60 KB.
+  - Acceptance: server tests (published page, details patch, stale 409, another business 404); e2e: copy puts the link on the clipboard, a details edit shows on the public page, axe in both languages and themes, no JavaScript. Verify: e2e on both (owner). Size: M.
+- [ ] **Task e4: the 3-minute walkthrough (TicketStudio).**
+  - The e2e above, timed; a buyer then holds and pays for a seat of the new event; the time is recorded in verified-facts.
+  - Acceptance: passes on the mock and on ticketmesh, ≤ 3 minutes each. Size: S.
+- [ ] Checkpoint (e): T7 passes e2e on both; budgets and axe recorded; docs in both repos; both CIs green. Then Checkpoint F3.
 
 ### Checkpoint F3
 

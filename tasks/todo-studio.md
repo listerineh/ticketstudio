@@ -38,7 +38,16 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 - [x] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
 - [ ] Checkpoint (d)
 
-## Later slices
+## Slice (e): publish and share (T7)
 
-- [ ] (e) Publish and share — locks, link, the 3-minute walkthrough (T7)
+Decisions in the plan, proposed 2026-12-10, waiting for the owner.
+
+- [ ] e1. Name, date and description stay editable after publishing; nothing else (ticketmesh)
+- [ ] e2. Publish from the review, with a checkbox that names what locks (TicketStudio)
+- [ ] e3. The event's Studio page: status, tickets left, link, copy, share, details form (TicketStudio)
+- [ ] e4. The 3-minute walkthrough, timed, then a buyer buys a ticket of the new event (TicketStudio)
+- [ ] Checkpoint (e)
+
+## Later
+
 - [ ] Checkpoint F3
