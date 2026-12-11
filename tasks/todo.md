@@ -19,4 +19,5 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 
 ## Follow-ups
 
+- [ ] The home page lists the 24 soonest published events, past ones included (catalog does not filter by date). On a long-lived ticketmesh stack, old e2e events fill it, so the wizard's e2e checks the home page on the mock only. Decide whether the storefront should hide past events (a C1 change, both repos).
 - [ ] Improve the app's top bar and footer (owner's request, 2026-12-10). Scope and design to agree first: what each area (storefront, Studio) shows in them, on phone and desktop, in both languages and themes.

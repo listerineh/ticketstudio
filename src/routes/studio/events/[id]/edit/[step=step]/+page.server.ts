@@ -31,7 +31,7 @@ const VENUES_SHOWN = 100;
 /**
  * One step of an event's wizard (T5, C11): the draft, read again on every visit so a reload or
  * another device sees what was saved. Another business's draft, or one that is not there, is
- * the designed 404; an event that is no longer a draft goes back to the Studio's list. The
+ * the designed 404; an event that is no longer a draft goes to its own page in the Studio. The
  * layout step also reads the business's venues (C10); if they cannot be read, the step still
  * offers to build a layout here.
  */
@@ -59,7 +59,7 @@ export const load: PageServerLoad = async ({
 		console.error(`draft unavailable (${draft.error.code}, ${draft.error.requestId})`);
 		error(503, 'unavailable');
 	}
-	if (draft.value.status !== 'draft') redirect(303, localizeHref('/studio'));
+	if (draft.value.status !== 'draft') redirect(303, localizeHref(`/studio/events/${id.data}`));
 	const step = params.step as WizardStep;
 	if (step !== 'layout') return { draft: draft.value, step };
 
@@ -81,15 +81,17 @@ type Kept = Pick<Extract<WizardFailure, { failure: 'conflict' }>, 'values' | 've
 
 /** Ends the request the way every gateway refusal on a step does; returns a page failure. */
 function refused(
-	{ cookies, url }: RequestEvent,
+	event: RequestEvent,
 	e: { kind: string; code: string; requestId?: string },
 	kept: Kept,
 	what: string
 ): ActionFailure<WizardFailure> {
+	const { cookies, url } = event;
 	if (e.kind === 'unauthorized')
 		sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
 	if (e.kind === 'not_found') error(404, 'not_found');
-	if (e.code === 'event_not_draft') redirect(303, localizeHref('/studio'));
+	if (e.code === 'event_not_draft')
+		redirect(303, localizeHref(`/studio/events/${z.uuid().parse(event.params.id)}`));
 	if (e.code === 'version_conflict')
 		return fail<WizardFailure>(409, { failure: 'conflict', ...kept });
 	console.error(`${what} (${e.code}, ${e.requestId})`);
@@ -103,6 +105,19 @@ const draftId = (event: RequestEvent) => {
 	if (!id.success) error(404, 'not_found');
 	return { token: event.locals.session.token, id: id.data };
 };
+
+/** The wizard's steps for the parts catalog says publishing still needs (C11 `event_incomplete`). */
+function stepsFor(details: unknown): ('layout' | 'prices' | 'limit')[] {
+	const missing = z.object({ missing: z.array(z.string()) }).safeParse(details);
+	const parts = missing.success ? missing.data.missing : [];
+	const steps = new Set<'layout' | 'prices' | 'limit'>();
+	for (const part of parts) {
+		if (part === 'venue' || part === 'seatMap') steps.add('layout');
+		else if (part === 'prices') steps.add('prices');
+		else if (part === 'limits') steps.add('limit');
+	}
+	return [...steps];
+}
 
 /** What an autosave gets back: the draft's new version, for the next save to carry. */
 export type Autosaved = { saved: true; version: number };
@@ -147,7 +162,7 @@ async function current(
 	const read = await gatewayFor(event.fetch).getDraft(token, id);
 	if (!read.ok)
 		return { ok: false, failure: refused(event, read.error, kept, 'draft unavailable') };
-	if (read.value.status !== 'draft') redirect(303, localizeHref('/studio'));
+	if (read.value.status !== 'draft') redirect(303, localizeHref(`/studio/events/${read.value.id}`));
 	if (version === null || read.value.version !== version)
 		return {
 			ok: false,
@@ -236,6 +251,30 @@ export const actions: Actions = {
 		return save(event, form, { seatMap: withPrices(seatMap, read.prices) }, 'prices', {
 			prices: read.values
 		});
+	},
+
+	/**
+	 * Publishing (T7): only with the box ticked that names what locks, and only the version the
+	 * review showed. A draft that changed since is "changed elsewhere"; catalog's 422 names the
+	 * steps still missing. Then the event's page in the Studio, which has its public link.
+	 */
+	publish: async (event) => {
+		const form = await event.request.formData();
+		if (form.get('confirm') !== 'on')
+			return fail(400, { failure: 'confirm' } satisfies WizardFailure);
+		const now = await current(event, readVersion(form), {});
+		if (!now.ok) return now.failure;
+		const { token, id } = draftId(event);
+		const published = await gatewayFor(event.fetch).publishEvent(token, id);
+		if (published.ok) redirect(303, localizeHref(`/studio/events/${id}`));
+		if (published.error.code === 'event_incomplete')
+			return fail(422, {
+				failure: 'incomplete',
+				steps: stepsFor(published.error.details)
+			} satisfies WizardFailure);
+		// Published in between (another tab): it is on sale, so show it.
+		if (published.error.code === 'conflict') redirect(303, localizeHref(`/studio/events/${id}`));
+		return refused(event, published.error, {}, 'event not published');
 	},
 
 	limit: async (event) => {

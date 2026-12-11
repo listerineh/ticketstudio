@@ -10,7 +10,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend that n
 
 It is a portfolio and learning project, built phase by phase. Only measured numbers are claimed: see [docs/verified-facts.md](docs/verified-facts.md).
 
-> **Status:** phase F2, the box office, is done (Checkpoint F2, 2026-12-09): every story passes against the mock and against ticketmesh within its budgets (event page LCP 0.8 s), with axe at 0 in both languages. Phase F3, the Studio, is under way: slices (a) to (d) are done, and slice (e), publish and share, is next. Both repos test the same HTTP contract.
+> **Status:** phase F2, the box office, is done (Checkpoint F2, 2026-12-09): every story passes against the mock and against ticketmesh within its budgets (event page LCP 0.8 s), with axe at 0 in both languages. Phase F3, the Studio, is under way: slices (a) to (d) are done, and slice (e), publish and share, is under way: the review publishes an event, which then sells on the box office. Both repos test the same HTTP contract.
 >
 > A business member can:
 >

@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount } from '../scripts/sample-gateway.js';
-import { ADMIN, BUSINESS, REAL, logIn } from './accounts.js';
+import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
 
 // F3 slice (d): the event wizard (T5, C11). Each step saves the draft and goes on (d3a, d3b); a
 // stale save is "changed elsewhere"; without JavaScript each step is a plain form. With it, a
-// step saves itself after a pause and a draft resumes at its first unfinished step (d4). Mock
-// and real: each run makes its own drafts.
+// step saves itself after a pause and a draft resumes at its first unfinished step (d4). Slice
+// (e): the review publishes, and the event sells. Mock and real: each run makes its own drafts.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 /**
@@ -250,6 +250,78 @@ test('a draft saves itself, resumes where it was left on another device, and a s
 		expect(response?.status()).toBe(404);
 	}
 	await rival.close();
+});
+
+test('the review publishes once the box is ticked; the event is then on sale (e2)', async ({
+	page,
+	browser
+}) => {
+	await logInAs(page);
+	const name = unique('Publish');
+	const id = await createDraft(page, name);
+	await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
+	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
+	await page.getByRole('button', { name: 'Save the layout and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
+	await page.getByRole('textbox', { name: 'Section', exact: true }).fill('20');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/limit$`));
+	await page.getByRole('radio', { name: 'One per account' }).check();
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
+
+	// What locks and what stays is said before the button; the box must be ticked.
+	const publish = page.getByRole('form', { name: 'Publish' });
+	await expect(publish).toContainText('the venue and its layout');
+	await expect(publish).toContainText('stay editable');
+	await publish.getByRole('button', { name: 'Publish and open sales' }).click();
+	await expect(publish.getByText('Tick the box to publish.')).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
+	await publish.getByRole('checkbox', { name: /I understand/ }).check();
+	await publish.getByRole('button', { name: 'Publish and open sales' }).click();
+
+	// The event's page in the Studio; its steps no longer open.
+	await expect(page).toHaveURL(new RegExp(`/studio/events/${id}$`));
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+	await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+	await page.goto(`/studio/events/${id}/edit/prices`);
+	await expect(page).toHaveURL(new RegExp(`/studio/events/${id}$`));
+	const publicHref = await page
+		.getByRole('link', { name: 'Open the public page' })
+		.getAttribute('href');
+	expect(publicHref).toMatch(/^\/events\/[a-z0-9-]+$/);
+
+	// A buyer finds it and buys a seat. Against ticketmesh the home page lists the 24 soonest
+	// events, past ones included, so this run's event may be further down: only the mock checks it.
+	const context = await browser.newContext();
+	const buyer = await context.newPage();
+	if (!REAL) {
+		await buyer.goto('/');
+		const card = buyer
+			.getByRole('region', { name: 'On sale' })
+			.getByRole('article', { has: buyer.getByText(name) });
+		await expect(card.getByRole('link')).toHaveAttribute('href', publicHref!);
+	}
+	await registerBuyer(buyer);
+	await buyer.goto(publicHref!);
+	await expect(buyer.getByRole('heading', { level: 1 })).toHaveText(name);
+	const sectionHref = await buyer.getByRole('link', { name: /^Section/ }).getAttribute('href');
+	await buyer.goto(sectionHref!);
+	await expect(buyer.locator('[data-state="unknown"]')).toHaveCount(0);
+	const seat = await buyer
+		.locator('[role="gridcell"][data-state="available"]')
+		.first()
+		.getAttribute('data-seat');
+	await buyer.goto(`${sectionHref}?seats=${seat}`);
+	await buyer.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+	await buyer
+		.getByRole('complementary', { name: 'Held for you' })
+		.getByRole('link', { name: 'Pay' })
+		.click();
+	await expect(buyer.getByRole('button', { name: 'Pay $20' })).toBeVisible();
+	await buyer.getByRole('button', { name: /^Pay / }).click();
+	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	await context.close();
 });
 
 test('without JavaScript every step is a plain form', async ({ browser }) => {

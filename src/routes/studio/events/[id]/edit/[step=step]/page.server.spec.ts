@@ -390,4 +390,90 @@ describe('a wizard step (T5, C11)', () => {
 			seatMap: { blocks: [{ id: first.id, name: 'Renamed', priceCents: 3000 }] }
 		});
 	});
+
+	describe('publishing from the review (T7, F3 slice e)', () => {
+		/** A draft with everything publishing asks for, at the version it ends at. */
+		async function ready() {
+			const draft = await newDraft();
+			const patched = await gateway.patchDraft(member(BUSINESS_ID), draft.id, {
+				version: draft.version,
+				venue: { name: 'Teatro Sucre', city: 'Quito' },
+				seatMap: {
+					blocks: [{ kind: 'standing', id: 'pista', name: 'Pista', capacity: 50, priceCents: 1500 }]
+				},
+				limits: { maxPerOrder: 4 }
+			});
+			if (!patched.ok) throw new Error(patched.error.code);
+			return patched.value;
+		}
+		const publish = (token: string, id: string, body: Record<string, string>) =>
+			outcome(() => actions.publish(event(token, id, 'review', body) as never));
+
+		it('publishes with the box ticked and goes to the event’s page; the public can read it', async () => {
+			const draft = await ready();
+			const done = await publish(member(BUSINESS_ID), draft.id, {
+				confirm: 'on',
+				version: String(draft.version)
+			});
+			expect(done).toEqual({ redirect: `/studio/events/${draft.id}` });
+			const read = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+			expect(read.ok && read.value.status).toBe('published');
+			expect((await gateway.getEvent(draft.id)).ok).toBe(true);
+		});
+
+		it('without the box ticked nothing is published', async () => {
+			const draft = await ready();
+			expect(
+				await publish(member(BUSINESS_ID), draft.id, { version: String(draft.version) })
+			).toMatchObject({
+				status: 400,
+				data: { failure: 'confirm' }
+			});
+			const read = await gateway.getDraft(member(BUSINESS_ID), draft.id);
+			expect(read.ok && read.value.status).toBe('draft');
+		});
+
+		it('a draft that changed since the review is "changed elsewhere", not published', async () => {
+			const draft = await ready();
+			await gateway.patchDraft(member(BUSINESS_ID), draft.id, {
+				version: draft.version,
+				name: 'Renamed'
+			});
+			expect(
+				await publish(member(BUSINESS_ID), draft.id, {
+					confirm: 'on',
+					version: String(draft.version)
+				})
+			).toMatchObject({ status: 409, data: { failure: 'conflict' } });
+		});
+
+		it('an incomplete draft names the steps still missing', async () => {
+			const draft = await newDraft();
+			expect(
+				await publish(member(BUSINESS_ID), draft.id, {
+					confirm: 'on',
+					version: String(draft.version)
+				})
+			).toMatchObject({ status: 422, data: { failure: 'incomplete', steps: ['layout', 'limit'] } });
+		});
+
+		it('another business gets the designed 404, and a published event’s steps go to its page', async () => {
+			const draft = await ready();
+			expect(
+				await publish(member(QUIET_BUSINESS_ID), draft.id, {
+					confirm: 'on',
+					version: String(draft.version)
+				})
+			).toEqual({ error: 404 });
+			await publish(member(BUSINESS_ID), draft.id, {
+				confirm: 'on',
+				version: String(draft.version)
+			});
+			expect(
+				await outcome(() => load(event(member(BUSINESS_ID), draft.id, 'details') as never))
+			).toEqual({
+				redirect: `/studio/events/${draft.id}`
+			});
+		});
+	});
 });

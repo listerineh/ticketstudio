@@ -20,7 +20,8 @@ test.describe('S1: the home page lists what is on sale', () => {
 		await expect(cards.first().getByText(/^From \$\d/)).toBeVisible();
 
 		if (!REAL) {
-			await expect(cards).toHaveCount(3);
+			// The sample events; the wizard's e2e publishes events of its own ("E2E …") as it runs.
+			await expect(cards.filter({ hasNotText: /E2E / })).toHaveCount(3);
 			const band = list.getByRole('article').filter({ hasText: 'Sample band live' });
 			await expect(band).toContainText('Sample theatre · Cuenca');
 			await expect(band).toContainText('From $15');

@@ -981,7 +981,7 @@ describe('gateway client: drafts (C11, slice d)', () => {
 		expect([posts, created.ok]).toEqual([3, true]);
 	});
 
-	it('patches at a version; the stale one and the published one are conflicts with their codes', async () => {
+	it('patches at a version; the stale one, and a published event’s locked part, are conflicts', async () => {
 		const gw = gateway();
 		const created = await gw.createDraft(token, details);
 		if (!created.ok) throw new Error('create');
@@ -998,7 +998,11 @@ describe('gateway client: drafts (C11, slice d)', () => {
 			409,
 			'version_conflict'
 		]);
-		const published = await gw.patchDraft(token, MIXED_EVENT_ID, { version: 1, name: 'x' });
+		// A published event's details still change (F3 slice e); its limits do not.
+		const published = await gw.patchDraft(token, MIXED_EVENT_ID, {
+			version: 1,
+			limits: { maxPerOrder: 2 }
+		});
 		expect(!published.ok && published.error.code).toBe('event_not_draft');
 	});
 

@@ -197,14 +197,32 @@ describe('drafts (C11, slice d)', () => {
 		expect(publicEvent(event.id)).not.toHaveProperty('version');
 	});
 
-	it('once published, a patch is refused as not a draft, whatever the version', () => {
+	it('once published, the details still change at its version; the layout, venue and limits do not (e1)', () => {
 		const created = createEvent(input('published-then-patched'), member);
 		if (!created.ok) throw new Error('create');
-		publishEvent(created.event.id, member);
-		expect(patchDraft(created.event.id, { version: 2, name: 'Renamed' }, BIZ)).toMatchObject({
-			ok: false,
-			status: 409,
-			code: 'event_not_draft'
+		const id = created.event.id;
+		publishEvent(id, member);
+		const version = draftOf(id, BIZ)!.version;
+		expect(
+			patchDraft(id, { version, name: 'Renamed', description: 'Doors at 19:00.' }, BIZ)
+		).toMatchObject({
+			ok: true,
+			event: { status: 'published', name: 'Renamed', version: version + 1 }
+		});
+		expect(publicEvent(id)).toMatchObject({ name: 'Renamed' });
+		for (const fields of [
+			{ seatMap: created.event.seatMap },
+			{ venue: created.event.venue },
+			{ limits: { maxPerOrder: 2 } },
+			{ name: 'Sneaky', seatMap: created.event.seatMap }
+		])
+			expect(patchDraft(id, { version: version + 1, ...fields }, BIZ)).toMatchObject({
+				ok: false,
+				status: 409,
+				code: 'event_not_draft'
+			});
+		expect(patchDraft(id, { version, name: 'Late' }, BIZ)).toMatchObject({
+			code: 'version_conflict'
 		});
 	});
 });

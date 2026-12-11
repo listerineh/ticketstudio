@@ -5,7 +5,8 @@
  *   another business gets 403, as catalog answers since ticketmesh B11.
  * - A draft may be partial (F3 slice d): only its details are required. `PATCH` changes a draft
  *   of the caller's business at the version it was read at; publishing refuses (422) while the
- *   venue, layout, a price or the limit is missing. Every change bumps `version`.
+ *   venue, layout, a price or the limit is missing. Once published, only its name, startsAt and
+ *   description change (F3 slice e). Every change bumps `version`.
  * - `GET /v1/business/events` lists the caller's business's events in every status, newest
  *   first, by an opaque cursor.
  * The owning business stays inside the mock, as it stays inside catalog: no answer shows it.
@@ -146,8 +147,9 @@ export type PatchResult =
 	| { ok: false; status: 409; code: 'version_conflict' | 'event_not_draft'; message: string };
 
 /**
- * `PATCH /v1/events/{id}`: a merge patch of a draft of the caller's business, at the version it
- * was read at. `null` removes a field (the description); anything absent stays.
+ * `PATCH /v1/events/{id}`: a merge patch of an event of the caller's business, at the version it
+ * was read at. `null` removes a field (the description); anything absent stays. A draft takes
+ * any field; a published event only its details (EDITABLE_AFTER_PUBLISH).
  */
 export function patchDraft(
 	id: string,
@@ -159,12 +161,15 @@ export function patchDraft(
 	if (!stored || stored.businessId !== businessId)
 		return { ok: false, status: 404, message: `event ${id} not found` };
 	const event = stored.event;
-	if (event.status !== 'draft')
+	if (!patchAllowed(event.status, patch))
 		return {
 			ok: false,
 			status: 409,
 			code: 'event_not_draft',
-			message: `event is ${event.status}; only a draft changes`
+			message:
+				event.status === 'published'
+					? 'event is published; only its name, startsAt and description change'
+					: `event is ${event.status}; nothing changes`
 		};
 	if (patch.version !== event.version)
 		return {
@@ -186,6 +191,20 @@ export function patchDraft(
 		updatedAt: now.toISOString()
 	});
 	return { ok: true, event: stored.event };
+}
+
+/**
+ * What a published event still lets its business change (ticketmesh catalog, F3 slice e, e1):
+ * its details. The layout, prices and limits made its inventory; a cancelled event changes nothing.
+ */
+export const EDITABLE_AFTER_PUBLISH = ['name', 'startsAt', 'description'] as const;
+
+function patchAllowed(status: EventDraft['status'], patch: EventDraftPatch): boolean {
+	if (status === 'draft') return true;
+	if (status !== 'published') return false;
+	return Object.entries(patch)
+		.filter(([k, v]) => k !== 'version' && v !== undefined)
+		.every(([k]) => (EDITABLE_AFTER_PUBLISH as readonly string[]).includes(k));
 }
 
 export type PublishResult =

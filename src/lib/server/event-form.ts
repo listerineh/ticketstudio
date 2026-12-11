@@ -135,6 +135,8 @@ export type WizardFailure =
 	| { failure: 'copy' }
 	| { failure: 'build'; issues: BuildIssue[]; venue: BuildValues }
 	| { failure: 'prices'; issues: string[]; prices: Record<string, string> }
+	| { failure: 'confirm' }
+	| { failure: 'incomplete'; steps: ('details' | 'layout' | 'prices' | 'limit')[] }
 	| ({ failure: 'conflict' } & Kept)
 	| ({ failure: 'unavailable' } & Kept);
 

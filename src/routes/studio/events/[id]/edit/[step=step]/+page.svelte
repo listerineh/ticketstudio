@@ -136,7 +136,17 @@
 					<div><Button type="submit" loading={busy}>{m.wizard_save_continue()}</Button></div>
 				</form>
 			{:else if step === 'review'}
-				<ReviewStep {draft} locale={getLocale()} />
+				<ReviewStep
+					{draft}
+					locale={getLocale()}
+					{submit}
+					{busy}
+					failure={form?.failure === 'confirm' || form?.failure === 'incomplete'
+						? form.failure
+						: undefined}
+					incomplete={form?.failure === 'incomplete' ? form.steps : []}
+				/>
+				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
 			{:else if step === 'layout' && data.step === 'layout'}
 				<LayoutStep
 					{draft}
