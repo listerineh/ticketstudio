@@ -40,7 +40,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 
 ## Slice (e): publish and share (T7)
 
-Decisions in the plan, proposed 2026-12-10, waiting for the owner.
+Decisions in the plan, confirmed by the owner on 2026-12-10.
 
 - [ ] e1. Name, date and description stay editable after publishing; nothing else (ticketmesh)
 - [ ] e2. Publish from the review, with a checkbox that names what locks (TicketStudio)

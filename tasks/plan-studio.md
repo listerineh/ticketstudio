@@ -156,7 +156,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 What exists today (read 2026-12-10): catalog publishes with `POST /v1/events/{id}/publish` (422 `event_incomplete` while something is missing) and the outbox sends `catalog.event.published.v2`, from which inventory makes the seats and standing places; the BFF's gateway client already has `publishEvent`; the mock publishes, and its availability is drawn from the event's blocks. Once published, every `PATCH` is 409 `event_not_draft`, so name, date and description cannot change yet. `/studio/events/{id}` resumes a draft and sends a published event back to the list; the list links a published event to its public page.
 
-Decisions for this slice (**proposed**, for the owner to confirm):
+Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 - **Publishing confirms with a checkbox, not a dialog.** The review step, once nothing is left to do, shows what locks (the layout and the prices, from which the seats are made; the limit) and what stays editable (name, date and time, description), a required "I understand" checkbox and a "Publish" button: one plain form, with or without JavaScript. A 422 names what is missing and links to that step.
 - **After publishing, name, date and time, and description stay editable (SPEC decision 6); nothing else.** catalog accepts a `PATCH` of those three fields on a published event, at its `version` (stale 409 `version_conflict`), and still refuses any other field with 409 `event_not_draft`. No new contract file: C11's rules change in words, and ticketmesh's e2e covers it. A changed date does not notify buyers yet (that is F6, with B13); the form says so.
