@@ -197,7 +197,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [x] **F3-3, INP on the wizard (TicketStudio).** Done 2026-12-11 (`src/lib/studio/PricesStep.svelte.spec.ts`; owner's Chromium run: event timing worst 32 ms, key to frame worst 40 ms): 2,000 seats in 20 blocks, so 20 price fields; it also checks the pause saves once. The editor's 2,000-seat preview was measured in c4; the wizard's steps were not. A Chromium component test (Vitest browser) of the prices step on a 2,000-seat layout, typing a price, must stay ≤ 200 ms. Owner runs it. Size: S.
 - [x] **F3-4, docs and C4 (both repos).** Done 2026-12-11 (TicketStudio `639d9b6`, ticketmesh `a79859a`; exports rendered again by the owner). C4 views checked against the code (businesses, venues, drafts, the refresh rule after F3-1), contracts READMEs, SPEC-studio's success measure with the walkthrough's numbers, ADR index; one `docs(...)` commit per repo.
 - [x] **F3-5, the checkpoint's runs (owner).** Done 2026-12-11; numbers in verified-facts. Both CIs green; e2e on both stacks; `make e2e`, the k6 run, the INP test; contracts byte-identical.
-- Open question for the owner: what an admin (no business) sees on `/studio` (today the designed error state after a 403). **Proposed:** keep it for F3 and give admins their own area in F6.
+- What an admin (no business) sees on `/studio`: the designed error state after a 403, until admins get their own area in F6 (confirmed by the owner on 2026-12-11).
 
 **Every checkpoint (owner, 2026-12-08):** besides its checks, improve the READMEs (en and es) and all the docs of both repos, not only the lines the slice touched; one `docs(...)` commit per repo.
 

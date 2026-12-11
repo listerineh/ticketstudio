@@ -98,6 +98,7 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 - [SPEC.md](SPEC.md): objetivo, stack, mapa de módulos, contrato con el backend y sus huecos, principios de diseño, estrategia de tests
 - [tasks/plan.md](tasks/plan.md): el plan de la fase 1, tarea por tarea, con criterios de aceptación
 - [SPEC-storefront.md](SPEC-storefront.md) y [tasks/plan-storefront.md](tasks/plan-storefront.md): la fase F2, sus pantallas, el contrato con el backend (C1–C7) y los slices (a)–(g)
+- [SPEC-discovery.md](SPEC-discovery.md): la fase F4, descubrimiento y compartir (listas por ciudad, cerca de mí, un pin en los locales, vistas previas y compartir), su contrato con ticketmesh B14 (C12–C15) y sus slices.
 - [SPEC-studio.md](SPEC-studio.md) y [tasks/plan-studio.md](tasks/plan-studio.md): la fase F3, el Estudio, su contrato con ticketmesh B11 y B12 (C8–C11) y los slices (a)–(e)
 - [contracts/http](contracts/http): el contrato HTTP y WebSocket que TicketStudio lee de ticketmesh, en JSON Schema con un ejemplo cada uno. Se exportan desde los esquemas zod con `npm run contracts:export`; un test falla si se desincronizan, y el mock se valida contra ellos.
 - [docs/architecture.md](docs/architecture.md): vistas C4 (contenedores, el BFF, el checkout, el mapa en vivo) y las reglas de caché del edge
