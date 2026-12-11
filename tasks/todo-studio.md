@@ -42,7 +42,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 
 Decisions in the plan, confirmed by the owner on 2026-12-10.
 
-- [ ] e1. Name, date and description stay editable after publishing; nothing else (ticketmesh)
+- [x] e1. Name, date and description stay editable after publishing; nothing else (ticketmesh)
 - [ ] e2. Publish from the review, with a checkbox that names what locks (TicketStudio)
 - [ ] e3. The event's Studio page: status, tickets left, link, copy, share, details form (TicketStudio)
 - [ ] e4. The 3-minute walkthrough, timed, then a buyer buys a ticket of the new event (TicketStudio)

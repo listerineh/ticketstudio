@@ -164,7 +164,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - **The 3-minute walkthrough is an e2e:** a business with no events creates a two-block event (one seated section, one standing zone), prices it, sets the limit and publishes, then a buyer buys a ticket of it on the box office; the test asserts the whole run takes ≤ 3 minutes, against the mock and against ticketmesh.
 - **Budget:** the Studio event page is one of "the other Studio pages", ≤ 60 KB gzip.
 
-- [ ] **Task e1: details stay editable after publishing (ticketmesh).**
+- [x] **Task e1: details stay editable after publishing (ticketmesh).** Done 2026-12-10 (ticketmesh `c523d94`): catalog unit 103, integration 123 of 123 and `make e2e` pass (owner); the mock follows in e2.
   - catalog: `PATCH /v1/events/{id}` on a published event accepts only `name`, `startsAt`, `description` with `version`; any other field is 409 `event_not_draft`; public reads show the change at once. Contract text in C11 (both repos' docs), no schema change.
   - Acceptance: unit and integration tests (published: details patch ok and bumps the version; a `seatMap`, `venue` or `limits` patch 409; stale 409); e2e `TestBusinessEditsAPublishedEvent`. Verify: catalog tests, `make test-catalog-it`, `make e2e` (owner). Size: S.
 - [ ] **Task e2: publish from the review (TicketStudio).**
