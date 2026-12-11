@@ -297,10 +297,10 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 	const buyer = await context.newPage();
 	if (!REAL) {
 		await buyer.goto('/');
-		const card = buyer
-			.getByRole('region', { name: 'On sale' })
-			.getByRole('article', { has: buyer.getByText(name) });
-		await expect(card.getByRole('link')).toHaveAttribute('href', publicHref!);
+		// Cards link relative to the page ("./events/…"): match the slug at the end.
+		await expect(
+			buyer.getByRole('region', { name: 'On sale' }).getByRole('link', { name, exact: true })
+		).toHaveAttribute('href', new RegExp(`${publicHref!.slice(1)}$`));
 	}
 	await registerBuyer(buyer);
 	await buyer.goto(publicHref!);
