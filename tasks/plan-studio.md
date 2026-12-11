@@ -183,18 +183,20 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 
 ### Checkpoint F3
 
-- [ ] T1–T7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded (Studio JS, INP, the 3-minute walkthrough); axe 0; both languages.
-- [ ] C8–C11 contract tests pass on both sides; C4 views updated in both repos (businesses, venues, refresh).
-- [ ] Docs improved in both repos: README en/es, architecture, specs, plans, ADRs, contracts and verified-facts.
-- [ ] ticketmesh B11 and the venue library pass their unit, integration, e2e and k6 checks (a k6 run on the refresh and the business's event list).
+**Closed 2026-12-11; phase F3 is done.** Both CIs green (TicketStudio `639d9b6`, ticketmesh `a79859a`), contracts byte-identical, e2e on both stacks, every budget met ([verified-facts](../docs/verified-facts.md)).
+
+- [x] T1–T7 pass e2e against the mock in CI and against ticketmesh locally; budgets met and recorded (Studio JS, INP, the 3-minute walkthrough); axe 0; both languages.
+- [x] C8–C11 contract tests pass on both sides; C4 views updated in both repos (businesses, venues, refresh).
+- [x] Docs improved in both repos: README en/es, architecture, specs, plans, ADRs, contracts and verified-facts.
+- [x] ticketmesh B11 and the venue library pass their unit, integration, e2e and k6 checks (a k6 run on the refresh and the business's event list).
 
 **The plan for Checkpoint F3 (confirmed by the owner on 2026-12-11):**
 
 - [x] **F3-1, refresh across instances (both repos; decision first).** Done 2026-12-11 (ticketmesh `606c1ab`, TicketStudio `d98d7e3`; `make test-identity-it` and `make e2e` pass, owner): ticketmesh auth's `SpendRefresh`, ADR 0011, the e2e case; the mock and `gateway.spec.ts` follow. The BFF's guards (one trade per token, a spent token's successor for 30 s) live in one process's memory, which on Vercel is one function instance. **Proposed:** move the rule to ticketmesh, where every instance asks: a spent refresh token used again while its successor has never been used answers that same successor pair, whatever the time since (up to the successor's own expiry); once the successor has been used, a reuse still revokes the family as today. The BFF keeps its in-process guards as a cheap first line. This changes C9's rules in words (no schema change), with unit and integration tests in auth and a case in ticketmesh's e2e; ADR 0011 in ticketmesh records it. Alternative: a shared store for the BFF (Redis or Vercel KV), which adds a service to run. Size: M.
 - [x] **F3-2, k6 on the Studio's reads (ticketmesh).** Done 2026-12-11 (ticketmesh `fdf0187`; owner's `make load-studio`: refresh p95 18.6 ms, list p95 14.7 ms, 0 errors, no session lost): each business keeps 25 drafts, so each read is a full page with a cursor. `load/studio.js`, `make load-studio`: 50 businesses log in, then each refreshes its session and lists its events (`GET /v1/business/events`) for 60 s. **Proposed thresholds:** refresh p95 ≤ 150 ms, list p95 ≤ 200 ms, no errors, no family revoked. Owner runs it; numbers in ticketmesh's verified-facts. Size: S.
 - [x] **F3-3, INP on the wizard (TicketStudio).** Done 2026-12-11 (`src/lib/studio/PricesStep.svelte.spec.ts`; owner's Chromium run: event timing worst 32 ms, key to frame worst 40 ms): 2,000 seats in 20 blocks, so 20 price fields; it also checks the pause saves once. The editor's 2,000-seat preview was measured in c4; the wizard's steps were not. A Chromium component test (Vitest browser) of the prices step on a 2,000-seat layout, typing a price, must stay ≤ 200 ms. Owner runs it. Size: S.
-- [ ] **F3-4, docs and C4 (both repos).** C4 views checked against the code (businesses, venues, drafts, the refresh rule after F3-1), contracts READMEs, SPEC-studio's success measure with the walkthrough's numbers, ADR index; one `docs(...)` commit per repo.
-- [ ] **F3-5, the checkpoint's runs (owner).** Both CIs green; e2e on both stacks; `make e2e`, the k6 run, the INP test; contracts byte-identical.
+- [x] **F3-4, docs and C4 (both repos).** Done 2026-12-11 (TicketStudio `639d9b6`, ticketmesh `a79859a`; exports rendered again by the owner). C4 views checked against the code (businesses, venues, drafts, the refresh rule after F3-1), contracts READMEs, SPEC-studio's success measure with the walkthrough's numbers, ADR index; one `docs(...)` commit per repo.
+- [x] **F3-5, the checkpoint's runs (owner).** Done 2026-12-11; numbers in verified-facts. Both CIs green; e2e on both stacks; `make e2e`, the k6 run, the INP test; contracts byte-identical.
 - Open question for the owner: what an admin (no business) sees on `/studio` (today the designed error state after a 403). **Proposed:** keep it for F3 and give admins their own area in F6.
 
 **Every checkpoint (owner, 2026-12-08):** besides its checks, improve the READMEs (en and es) and all the docs of both repos, not only the lines the slice touched; one `docs(...)` commit per repo.

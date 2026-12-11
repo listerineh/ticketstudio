@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-11 (Checkpoint F3: the business member, the Studio's calls, the refresh rule of ticketmesh ADR 0011); the SVG and PNG exports were rendered with Mermaid 11 on 2026-12-09 and are rendered again at the checkpoint. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`).
+The `.mmd` sources match this file as of 2026-12-11 (Checkpoint F3: the business member, the Studio's calls, the refresh rule of ticketmesh ADR 0011); the SVG and PNG exports were rendered again with Mermaid 11 the same day. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 

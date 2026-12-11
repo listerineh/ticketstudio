@@ -50,4 +50,4 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 
 ## Later
 
-- [ ] Checkpoint F3
+- [x] Checkpoint F3, 2026-12-11: phase F3 done (see plan-studio)
