@@ -188,7 +188,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [ ] Docs improved in both repos: README en/es, architecture, specs, plans, ADRs, contracts and verified-facts.
 - [ ] ticketmesh B11 and the venue library pass their unit, integration, e2e and k6 checks (a k6 run on the refresh and the business's event list).
 
-**The plan for Checkpoint F3 (proposed, 2026-12-11; nothing is built until the owner confirms):**
+**The plan for Checkpoint F3 (confirmed by the owner on 2026-12-11):**
 
 - [ ] **F3-1, refresh across instances (both repos; decision first).** The BFF's guards (one trade per token, a spent token's successor for 30 s) live in one process's memory, which on Vercel is one function instance. **Proposed:** move the rule to ticketmesh, where every instance asks: a spent refresh token used again while its successor has never been used answers that same successor pair, whatever the time since (up to the successor's own expiry); once the successor has been used, a reuse still revokes the family as today. The BFF keeps its in-process guards as a cheap first line. This changes C9's rules in words (no schema change), with unit and integration tests in auth and a case in ticketmesh's e2e; ADR 0011 in ticketmesh records it. Alternative: a shared store for the BFF (Redis or Vercel KV), which adds a service to run. Size: M.
 - [ ] **F3-2, k6 on the Studio's reads (ticketmesh).** `load/studio.js`, `make load-studio`: 50 businesses log in, then each refreshes its session and lists its events (`GET /v1/business/events`) for 60 s. **Proposed thresholds:** refresh p95 ≤ 150 ms, list p95 ≤ 200 ms, no errors, no family revoked. Owner runs it; numbers in ticketmesh's verified-facts. Size: S.
