@@ -20,6 +20,7 @@ import {
 	BusinessEventPageV1,
 	Availability,
 	CatalogEvent,
+	CityList,
 	EventDraft,
 	EventIncomplete,
 	ErrorEnvelope,
@@ -104,11 +105,26 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'catalog.event-page',
-		contract: 'platform',
+		contract: 'C12',
 		sentBy: ['GET /v1/events → 200'],
-		description: 'Published events, a page at a time, and the cursor of the next page or null.',
+		description:
+			"Published events, a page at a time, and the cursor of the next page or null (C12). Only events that start at `from` or later are listed, now minus 3 hours by default, soonest first; `city` lists one city by its key (accents removed, lower case, spaces collapsed), whatever the spelling. `limit` is 1 to 100, 20 by default. A bad query or a cursor that is not catalog's is 400.",
 		schema: EventPage,
 		example: { items: [sample.event], nextCursor: null }
+	},
+	{
+		name: 'catalog.city-list',
+		contract: 'C13',
+		sentBy: ['GET /v1/events/cities → 200'],
+		description:
+			'Each city with upcoming published events (from now minus 3 hours): its key, which `GET /v1/events?city=` takes; its name as its soonest event writes it; and how many such events it has. Most events first, then by key. Public.',
+		schema: CityList,
+		example: {
+			items: [
+				{ key: 'quito', name: 'Quito', events: 2 },
+				{ key: 'cuenca', name: 'Cuenca', events: 1 }
+			]
+		}
 	},
 	{
 		name: 'catalog.event-draft',

@@ -3,7 +3,9 @@ import { EventInput } from '#lib/api/schemas.js';
 import { sample } from './fixtures.js';
 import {
 	DRAFT_EVENT_ID,
+	PAST_EVENT_ID,
 	businessEvents,
+	citiesOnSale,
 	createEvent,
 	draftOf,
 	patchDraft,
@@ -11,9 +13,10 @@ import {
 	publicEventBySlug,
 	publicEvents,
 	publishEvent,
-	resetCatalog
+	resetCatalog,
+	upcomingEvents
 } from './catalog.js';
-import { MIXED_EVENT_ID } from './venues.js';
+import { LARGE_EVENT_ID, MIXED_EVENT_ID } from './venues.js';
 
 beforeEach(() => resetCatalog());
 
@@ -224,5 +227,83 @@ describe('drafts (C11, slice d)', () => {
 		expect(patchDraft(id, { version, name: 'Late' }, BIZ)).toMatchObject({
 			code: 'version_conflict'
 		});
+	});
+});
+
+describe('upcoming events by city (C12)', () => {
+	const NOW = new Date('2026-12-11T12:00:00Z');
+	const ids = (page: ReturnType<typeof upcomingEvents>) => page?.items.map((e) => e.id);
+
+	it('lists every city’s upcoming events, soonest first, and not one that started hours ago', () => {
+		expect(ids(upcomingEvents({ limit: 20 }, NOW))).toEqual([
+			sample.event.id,
+			MIXED_EVENT_ID,
+			LARGE_EVENT_ID
+		]);
+		expect(ids(upcomingEvents({ limit: 20 }, NOW))).not.toContain(PAST_EVENT_ID);
+		expect(publicEvent(PAST_EVENT_ID)?.status).toBe('published');
+	});
+
+	it('keeps an event for 3 hours after it starts', () => {
+		const startsAt = Date.parse(sample.event.startsAt);
+		const at = (hours: number) => new Date(startsAt + hours * 3_600_000);
+		expect(ids(upcomingEvents({ limit: 20 }, at(2.9)))).toContain(sample.event.id);
+		expect(ids(upcomingEvents({ limit: 20 }, at(3.1)))).not.toContain(sample.event.id);
+	});
+
+	it('takes an explicit `from` instead of the window', () => {
+		const from = new Date('2027-03-01T00:00:00Z');
+		expect(ids(upcomingEvents({ limit: 20, from }, NOW))).toEqual([MIXED_EVENT_ID, LARGE_EVENT_ID]);
+	});
+
+	it('lists one city by its key, whatever the spelling', () => {
+		const shout = createEvent(
+			{ ...input('shouted-city'), venue: { name: 'Hall', city: '  QUITO ' } },
+			member
+		);
+		const id = shout.ok ? shout.event.id : '';
+		expect(publishEvent(id, member, NOW).ok).toBe(true);
+		expect(ids(upcomingEvents({ city: 'quito', limit: 20 }, NOW))).toEqual([sample.event.id, id]);
+		expect(ids(upcomingEvents({ city: 'Cuenca', limit: 20 }, NOW))).toEqual([MIXED_EVENT_ID]);
+		expect(ids(upcomingEvents({ city: 'Lima', limit: 20 }, NOW))).toEqual([]);
+	});
+
+	it('pages with a cursor within a city, and refuses a cursor that is not ours', () => {
+		const one = upcomingEvents({ limit: 2 }, NOW);
+		expect(one?.nextCursor).toEqual(expect.any(String));
+		const two = upcomingEvents({ limit: 2, cursor: one!.nextCursor! }, NOW);
+		expect([...ids(one)!, ...ids(two)!]).toEqual([sample.event.id, MIXED_EVENT_ID, LARGE_EVENT_ID]);
+		expect(two?.nextCursor).toBeNull();
+		expect(upcomingEvents({ limit: 2, cursor: 'not-a-cursor' }, NOW)).toBeNull();
+	});
+
+	it('never lists a draft', () => {
+		expect(ids(upcomingEvents({ limit: 20 }, NOW))).not.toContain(DRAFT_EVENT_ID);
+	});
+});
+
+describe('cities with events on sale (C13)', () => {
+	const NOW = new Date('2026-12-11T12:00:00Z');
+
+	it('counts each city’s upcoming published events, most first, then by name', () => {
+		expect(citiesOnSale(NOW).items).toEqual([
+			{ key: 'cuenca', name: 'Cuenca', events: 1 },
+			{ key: 'guayaquil', name: 'Guayaquil', events: 1 },
+			{ key: 'quito', name: 'Quito', events: 1 }
+		]);
+	});
+
+	it('merges spellings under one key, named as its soonest event writes it', () => {
+		const later = createEvent(
+			{ ...input('quito-later'), venue: { name: 'Hall', city: 'QUITO' } },
+			member
+		);
+		expect(publishEvent(later.ok ? later.event.id : '', member, NOW).ok).toBe(true);
+		expect(citiesOnSale(NOW).items[0]).toEqual({ key: 'quito', name: 'Quito', events: 2 });
+	});
+
+	it('leaves out a city whose events are all past', () => {
+		const after = new Date('2027-03-10T00:00:00Z');
+		expect(citiesOnSale(after).items.map((c) => c.key)).toEqual(['guayaquil']);
 	});
 });

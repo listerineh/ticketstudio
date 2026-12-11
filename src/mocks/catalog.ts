@@ -13,13 +13,16 @@
  */
 import {
 	CatalogEvent,
+	type City,
 	type DraftPart,
 	type DraftSeatMap,
 	EventDraft,
 	type EventDraftCreate,
-	type EventDraftPatch
+	type EventDraftPatch,
+	LISTED_AFTER_START_HOURS
 } from '#lib/api/schemas.js';
-import { sample } from './fixtures.js';
+import { cityKey } from '#lib/discovery/city-key.js';
+import { BUSINESS_ID, sample } from './fixtures.js';
 import { largeEvent, mixedEvent } from './venues.js';
 
 /** Who calls: the token's subject and, for a business member, its business (C8). */
@@ -48,11 +51,32 @@ export const sampleDraft = EventDraft.parse({
 	updatedAt: '2026-12-01T12:00:00Z'
 });
 
-/** The seeded events: the box office's three, published, and one draft, all the sample business's. */
+/**
+ * A published event that is over, so the public lists show they leave it out (C12). It belongs to
+ * a business of its own, so the sample business's Studio list stays as it was.
+ */
+export const PAST_EVENT_ID = 'e0000000-0000-4000-8000-000000000006';
+const PAST_BUSINESS_ID = 'c0000000-0000-4000-8000-000000000005';
+const pastEvent = EventDraft.parse({
+	...sample.event,
+	version: 1,
+	id: PAST_EVENT_ID,
+	slug: 'sample-past-show',
+	name: 'Sample past show (sample data)',
+	startsAt: '2026-06-05T20:00:00-05:00',
+	createdAt: '2026-05-01T12:00:00Z',
+	updatedAt: '2026-05-01T12:00:00Z'
+});
+
+/**
+ * The seeded events: the box office's three, published, and one draft, all the sample
+ * business's; and one past event of another business.
+ */
 export function resetCatalog() {
 	store.clear();
 	for (const event of [sample.event, mixedEvent, largeEvent, sampleDraft])
-		store.set(event.id, { event: { ...event, version: 1 }, businessId: sample.business.id });
+		store.set(event.id, { event: { ...event, version: 1 }, businessId: BUSINESS_ID });
+	store.set(PAST_EVENT_ID, { event: pastEvent, businessId: PAST_BUSINESS_ID });
 }
 resetCatalog();
 
@@ -283,4 +307,70 @@ export function businessEvents(
 		.filter((e) => !from || after(e, from));
 	const items = mine.slice(0, limit);
 	return { items, nextCursor: mine.length > limit ? cursorOf(items[items.length - 1]) : null };
+}
+
+/** The start of the public lists' window: an event stays listed 3 hours after it starts. */
+const windowStart = (now: Date) => new Date(now.getTime() - LISTED_AFTER_START_HOURS * 3_600_000);
+
+const soonerFirst = (a: CatalogEvent, b: CatalogEvent) =>
+	Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id);
+
+/** Published events that start at `from` or later, soonest first: what C12 and C13 read. */
+function upcoming(from: Date): CatalogEvent[] {
+	return publicEvents()
+		.filter((e) => Date.parse(e.startsAt) >= from.getTime())
+		.sort(soonerFirst);
+}
+
+const startCursor = (e: CatalogEvent) =>
+	Buffer.from(JSON.stringify([e.startsAt, e.id])).toString('base64url');
+
+export interface UpcomingQuery {
+	/** A city as typed; it is compared by its key. */
+	city?: string;
+	/** Instead of now minus 3 hours. */
+	from?: Date;
+	limit: number;
+	cursor?: string;
+}
+
+/**
+ * `GET /v1/events` (C12): published events from `from` (now minus 3 hours by default), of one
+ * city when `city` is given, soonest first, `limit` of them after the cursor. A cursor that does
+ * not read is `null`, which the handler answers 400.
+ */
+export function upcomingEvents(
+	q: UpcomingQuery,
+	now = new Date()
+): { items: CatalogEvent[]; nextCursor: string | null } | null {
+	const after = q.cursor === undefined ? null : readCursor(q.cursor);
+	if (q.cursor !== undefined && !after) return null;
+	const key = q.city === undefined ? undefined : cityKey(q.city);
+	const left = upcoming(q.from ?? windowStart(now))
+		.filter((e) => key === undefined || cityKey(e.venue.city) === key)
+		.filter(
+			(e) =>
+				!after ||
+				Date.parse(e.startsAt) > Date.parse(after[0]) ||
+				(Date.parse(e.startsAt) === Date.parse(after[0]) && e.id > after[1])
+		);
+	const items = left.slice(0, q.limit);
+	return { items, nextCursor: left.length > q.limit ? startCursor(items[items.length - 1]) : null };
+}
+
+/**
+ * `GET /v1/events/cities` (C13): each city with upcoming published events, by its key, named as
+ * its soonest event writes it, with how many it has; most events first, then by key.
+ */
+export function citiesOnSale(now = new Date()): { items: City[] } {
+	const cities = new Map<string, City>();
+	for (const e of upcoming(windowStart(now))) {
+		const key = cityKey(e.venue.city);
+		const city = cities.get(key);
+		if (city) city.events += 1;
+		else cities.set(key, { key, name: e.venue.city.trim(), events: 1 });
+	}
+	return {
+		items: [...cities.values()].sort((a, b) => b.events - a.events || a.key.localeCompare(b.key))
+	};
 }

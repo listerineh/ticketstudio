@@ -16,6 +16,8 @@ const uuid = z.uuid();
 const seatId = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 const currency = z.string().regex(/^[A-Z]{3}$/);
 const timestamp = z.iso.datetime({ offset: true });
+/** An ISO 8601 date and time with its offset, as ticketmesh sends and takes them. */
+export const Timestamp = timestamp;
 const cents = z.number().int().min(0);
 
 /** Every error from the gateway, the sidecars and the services (except OAuth form errors). */
@@ -174,6 +176,23 @@ export const EventPage = z.object({
 	nextCursor: z.string().nullable()
 });
 export type EventPage = z.infer<typeof EventPage>;
+
+/** How many hours after it starts an event stays in the public lists (C12, C13). */
+export const LISTED_AFTER_START_HOURS = 3;
+
+/** A city with upcoming published events, for the city picker (C13). */
+export const City = z.object({
+	/** The city key (`cityKey`): what `?city=` takes. */
+	key: z.string().min(1).max(100),
+	/** As its soonest upcoming event writes it. */
+	name: z.string().min(1).max(100),
+	/** Upcoming published events in the city, at least one. */
+	events: z.number().int().min(1)
+});
+export type City = z.infer<typeof City>;
+
+export const CityList = z.object({ items: z.array(City) });
+export type CityList = z.infer<typeof CityList>;
 
 /** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
 export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;

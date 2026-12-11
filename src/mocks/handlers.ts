@@ -9,6 +9,7 @@ import { addUser, createBusiness, findUser, issueTokens, refresh } from './accou
 import type { z } from 'zod';
 import {
 	EVENT_PAGE,
+	Timestamp,
 	EventDraftCreate,
 	EventDraftPatch,
 	ORDER_PAGE,
@@ -26,14 +27,15 @@ import { availabilityFor, background } from './venues.js';
 import {
 	type Caller,
 	businessEvents,
+	citiesOnSale,
 	createEvent,
 	draftOf,
 	eventById,
 	publicEvent,
 	publicEventBySlug,
-	publicEvents,
 	patchDraft,
-	publishEvent
+	publishEvent,
+	upcomingEvents
 } from './catalog.js';
 
 // A hold placed, released, paid or run out reaches the event's channel (C3) at once.
@@ -146,11 +148,36 @@ export const handlers = [
 	}),
 
 	// Public reads: published events only; a draft is not found (C1, owner 2026-12-09).
+	// C12: upcoming ones (from now minus 3 hours, or `from`), of one city if asked, soonest first.
 	http.get(`${GATEWAY}/v1/events`, ({ request }) => {
-		const status = new URL(request.url).searchParams.get('status');
-		const items = !status || status === 'published' ? publicEvents() : [];
-		return HttpResponse.json({ items, nextCursor: null });
+		const query = new URL(request.url).searchParams;
+		const status = query.get('status');
+		const limit = Number(query.get('limit') ?? EVENT_PAGE.default);
+		if (!Number.isInteger(limit) || limit < EVENT_PAGE.min || limit > EVENT_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${EVENT_PAGE.min} to ${EVENT_PAGE.max}`
+			);
+		const from = query.get('from');
+		if (from !== null && !Timestamp.safeParse(from).success)
+			return errorResponse(400, 'validation_failed', 'from: an ISO 8601 date and time');
+		const city = query.get('city')?.trim();
+		if (city !== undefined && (city.length < 1 || city.length > 100))
+			return errorResponse(400, 'validation_failed', 'city: 1 to 100 characters');
+		if (status && status !== 'published') return HttpResponse.json({ items: [], nextCursor: null });
+		const page = upcomingEvents({
+			city,
+			from: from === null ? undefined : new Date(from),
+			limit,
+			cursor: query.get('cursor') ?? undefined
+		});
+		return page
+			? HttpResponse.json(page)
+			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 	}),
+	// C13: the cities with upcoming published events. Before `/v1/events/:id`, as in catalog.
+	http.get(`${GATEWAY}/v1/events/cities`, () => HttpResponse.json(citiesOnSale())),
 	http.get(`${GATEWAY}/v1/events/slug/:slug`, ({ params }) => {
 		const event = publicEventBySlug(String(params.slug));
 		return event

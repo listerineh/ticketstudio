@@ -15,6 +15,7 @@ import {
 	type BusinessInput,
 	Availability,
 	CatalogEvent,
+	CityList,
 	EventDraft,
 	type EventDraftCreate,
 	type EventDraftPatch,
@@ -200,14 +201,30 @@ export function createGateway(options: GatewayOptions) {
 			call({ method: 'POST', path: '/v1/admin/businesses', schema: Business, token, body }),
 
 		// catalog
-		listEvents: (q: { status?: EventStatus; limit?: number; cursor?: string } = {}) => {
+		/**
+		 * Published events from `from` (catalog's default: now minus 3 hours), of one city when
+		 * `city` is given (by its key), soonest first (C12).
+		 */
+		listEvents: (
+			q: {
+				status?: EventStatus;
+				limit?: number;
+				cursor?: string;
+				city?: string;
+				from?: string;
+			} = {}
+		) => {
 			const params = new URLSearchParams();
 			if (q.status) params.set('status', q.status);
+			if (q.city) params.set('city', q.city);
+			if (q.from) params.set('from', q.from);
 			if (q.limit) params.set('limit', String(q.limit));
 			if (q.cursor) params.set('cursor', q.cursor);
 			const qs = params.size ? `?${params}` : '';
 			return call({ method: 'GET', path: `/v1/events${qs}`, schema: EventPage });
 		},
+		/** The cities with upcoming published events, most events first (C13). */
+		cities: () => call({ method: 'GET', path: '/v1/events/cities', schema: CityList }),
 		getEventBySlug: (slug: string) =>
 			call({ method: 'GET', path: `/v1/events/slug/${seg(slug)}`, schema: CatalogEvent }),
 		getEvent: (id: string) =>

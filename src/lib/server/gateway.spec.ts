@@ -98,6 +98,37 @@ describe('gateway client: happy paths against the mock', () => {
 		expect(seats.ok && seats.value.available).toBe(18);
 	});
 
+	it('lists the upcoming events of one city, and the cities on sale (C12, C13)', async () => {
+		const gw = gateway({ strict: true });
+		const all = await gw.listEvents({ status: 'published' });
+		expect(all.ok && all.value.items.map((e) => e.slug)).not.toContain('sample-past-show');
+		const cuenca = await gw.listEvents({ status: 'published', city: ' CUENCA ' });
+		expect(cuenca.ok && cuenca.value.items.map((e) => e.id)).toEqual([MIXED_EVENT_ID]);
+		const later = await gw.listEvents({ from: '2027-03-08T00:00:00Z' });
+		expect(later.ok && later.value.items.map((e) => e.id)).toEqual([LARGE_EVENT_ID]);
+
+		const one = await gw.listEvents({ limit: 1 });
+		const next = one.ok ? one.value.nextCursor : null;
+		expect(next).toEqual(expect.any(String));
+		const two = await gw.listEvents({ limit: 1, cursor: next ?? '' });
+		expect(two.ok && two.value.items[0].id).toBe(MIXED_EVENT_ID);
+
+		const cities = await gw.cities();
+		expect(cities.ok && cities.value.items.map((c) => c.key)).toEqual([
+			'cuenca',
+			'guayaquil',
+			'quito'
+		]);
+	});
+
+	it('a bad list query is a validation error, a foreign cursor too', async () => {
+		const gw = gateway();
+		for (const q of [{ limit: 101 }, { from: 'tomorrow' }, { cursor: 'nope' }]) {
+			const result = await gw.listEvents(q);
+			expect(!result.ok && result.error.status, JSON.stringify(q)).toBe(400);
+		}
+	});
+
 	it('sends the token, a request id and the idempotency key', async () => {
 		let seen: Headers | undefined;
 		mockGateway.use(
