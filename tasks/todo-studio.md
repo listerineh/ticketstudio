@@ -36,7 +36,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 - [x] d3a. The wizard's details, limit and review steps; layout and prices say they come next (TicketStudio)
 - [x] d3b. The wizard's layout (copy from a venue or new) and prices steps (TicketStudio)
 - [x] d4. Autosave and resuming a draft; e2e on the mock and on ticketmesh (TicketStudio)
-- [ ] Checkpoint (d)
+- [x] Checkpoint (d)
 
 ## Slice (e): publish and share (T7)
 

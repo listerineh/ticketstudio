@@ -150,7 +150,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [x] **Task d4: autosave and resuming (TicketStudio).** Done 2026-12-10: autosave posts the step's own form action with `autosave=1` (no new endpoint); the copy of a venue layout is a choice and is never autosaved; `/studio/events/{id}` resumes.
   - With JavaScript, changes save after a pause (debounced, idempotent by version); "Saved" and "Changed elsewhere" states; a reload or another device opens the draft at its first unfinished step; drafts open from the Studio list.
   - Acceptance: e2e on the mock and on ticketmesh: create a draft, reload, continue on a second context, finish to review; two tabs conflict; another business 404; axe in both languages and themes. Size: M.
-- [ ] Checkpoint (d): T5 and T6 pass e2e on both; C11 identical in both repos; budgets and axe recorded; docs in both repos; then plan slice (e) in detail.
+- [x] Checkpoint (d), done 2026-12-10: T5 and T6 pass e2e on both; C11 identical in both repos; budgets and axe recorded; docs in both repos; then plan slice (e) in detail.
 
 ### Slice (e): publish and share (T7)
 
