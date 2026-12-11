@@ -78,8 +78,8 @@ src/lib/components/block-editor/  the editor's list and forms; the preview reuse
 ## Success criteria
 
 - T1–T7 pass e2e against the mock in CI and against ticketmesh (B11 and C10–C11) locally.
-- A first-time business creates and publishes an event with two blocks in ≤ 3 minutes (scripted, timed), and a buyer then buys a ticket of it on the box office.
-- Studio INP ≤ 200 ms, including the preview of 2,000 seats; Studio JS within its budget; axe 0 on every new page and component; every string in English and Spanish.
+- A first-time business creates and publishes an event with two blocks in ≤ 3 minutes (scripted, timed), and a buyer then buys a ticket of it on the box office. **Met** (`tests/walkthrough.e2e.ts`, owner's runs 2026-12-10 and 2026-12-11): published in 0.7–0.8 s on the mock and 0.9–1.0 s against ticketmesh, a seat bought about a second later. These are a script's times: they show the flow has no extra steps and the app adds no waits, not how long a person takes ([verified-facts](docs/verified-facts.md)).
+- Studio INP ≤ 200 ms, including the preview of 2,000 seats; Studio JS within its budget; axe 0 on every new page and component; every string in English and Spanish. **INP met** on 2,000 seats (Chromium): the block editor's worst event 48 ms (c4), the wizard's prices step 32 ms (F3-3).
 - ticketmesh B11 passes its own tests: token claims per role, refresh rotation and reuse detection, a member acts only on its business's events (integration), and the e2e "admin creates a business → member logs in → creates an event; a buyer cannot".
 
 ## Order of work (proposed vertical slices)

@@ -6,23 +6,25 @@ In every view, a solid arrow is a call the caller waits for, and a dotted arrow 
 
 Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Mermaid source (`.mmd`), for slides and documents:
 
-| View                       | Source                          | SVG                             | PNG                             |
-| -------------------------- | ------------------------------- | ------------------------------- | ------------------------------- |
-| Level 2: containers        | [mmd](c4/01-containers.mmd)     | [svg](c4/01-containers.svg)     | [png](c4/01-containers.png)     |
-| Level 3: the BFF           | [mmd](c4/02-bff-components.mmd) | [svg](c4/02-bff-components.svg) | [png](c4/02-bff-components.png) |
-| Dynamic: checkout          | [mmd](c4/03-checkout.mmd)       | [svg](c4/03-checkout.svg)       | [png](c4/03-checkout.png)       |
-| Dynamic: the live seat map | [mmd](c4/04-live-seat-map.mmd)  | [svg](c4/04-live-seat-map.svg)  | [png](c4/04-live-seat-map.png)  |
+| View                           | Source                           | SVG                              | PNG                              |
+| ------------------------------ | -------------------------------- | -------------------------------- | -------------------------------- |
+| Level 2: containers            | [mmd](c4/01-containers.mmd)      | [svg](c4/01-containers.svg)      | [png](c4/01-containers.png)      |
+| Level 3: the BFF               | [mmd](c4/02-bff-components.mmd)  | [svg](c4/02-bff-components.svg)  | [png](c4/02-bff-components.png)  |
+| Dynamic: checkout              | [mmd](c4/03-checkout.mmd)        | [svg](c4/03-checkout.svg)        | [png](c4/03-checkout.png)        |
+| Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
+| Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The exports were rendered with Mermaid 11 on 2026-12-09. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`).
+The `.mmd` sources match this file as of 2026-12-11 (Checkpoint F3: the business member, the Studio's calls, the refresh rule of ticketmesh ADR 0011); the SVG and PNG exports were rendered with Mermaid 11 on 2026-12-09 and are rendered again at the checkpoint. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`).
 
 ## Level 2: containers
 
 ```mermaid
 flowchart TB
     buyer(["<b>Buyer</b><br/><sub>[Person]</sub>"])
+    member(["<b>Business member</b><br/><sub>[Person]</sub>"])
 
     subgraph ts["TicketStudio [Software system]"]
-        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>seat map, pick, hold bar, countdown,<br/>live map and order status</sub>"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard</sub>"]
         edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
         bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway</sub>"]
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
@@ -34,6 +36,7 @@ flowchart TB
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
 
     buyer -->|uses| client
+    member -->|uses| client
     client -->|HTTPS: pages, form actions, fetch| edge
     edge -->|HTTPS, on a miss or never cached| bff
     bff -->|HTTPS, JSON, bearer token from the cookie| tm
@@ -53,6 +56,7 @@ The browser never holds a token. The BFF keeps ticketmesh's access token in an h
 | Availability (`/events/{slug}/availability`)                                                  | `no-store`                                                   | Live data, read by the browser after the page shows.                                                                |
 | Checkout, an order, My tickets (`/checkout/…`, `/orders/…`)                                   | `private, no-store`                                          | One buyer's hold, order and payment state.                                                                          |
 | The socket ticket (`/orders/ws-ticket`)                                                       | `no-store`                                                   | A single-use credential, minted on demand by the page's script.                                                     |
+| The Studio (`/studio/…`)                                                                      | `private, no-store`                                          | One business's events, drafts and venues.                                                                           |
 | Everything else, sign-in included                                                             | no cache header (not cached)                                 |                                                                                                                     |
 | Built assets (`/_app/immutable/…`)                                                            | immutable, from the build                                    | Their file names change with their content.                                                                         |
 
@@ -90,7 +94,7 @@ flowchart LR
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
     hooks --> routes
-    home & authr & event & avail & checkout & orders & ticket --> gateway
+    home & authr & event & avail & checkout & orders & ticket & studio --> gateway
     event --> holdkey
     event & ticket --> notifier
     gateway --> schemas
@@ -101,7 +105,7 @@ flowchart LR
 
 ## Dynamic view: a session that renews (C9)
 
-The access token lasts 15 minutes; the refresh token, 30 days. Before each request the hook looks at the access token: gone, or under a minute left, it trades the refresh token once. Requests that arrive together share that one trade, because ticketmesh answers a token spent twice within 5 s with the same pair and revokes the family after that. A trade's answer can also be lost: the browser drops the response of a request from a page it is leaving, so the rotated cookie never arrives and the browser comes back later with the spent token. For 30 seconds the server remembers which token replaced each one it spent, and trades the newest instead, which ticketmesh has not seen spent (found by the lapse e2e on 2026-12-10). It keeps that in the process's memory, so on several instances it helps only when the browser's next request reaches the same one; since 2026-12-11 ticketmesh applies the same rule itself ([its ADR 0011](https://github.com/listerineh/ticketmesh/blob/main/docs/adr/0011-a-lost-refresh-answer.md)): a spent token whose successor has never been used gets that successor again, from any instance. The BFF's memory now only saves a round trip.
+The access token lasts 15 minutes; the refresh token, 30 days. Before each request the hook looks at the access token: gone, or under a minute left, it trades the refresh token once. Requests that arrive together share that one trade, because ticketmesh answers a token spent twice within 5 s with the same pair; later, it answers the same successor only while that successor is unused, and otherwise revokes the family. A trade's answer can also be lost: the browser drops the response of a request from a page it is leaving, so the rotated cookie never arrives and the browser comes back later with the spent token. For 30 seconds the server remembers which token replaced each one it spent, and trades the newest instead, which ticketmesh has not seen spent (found by the lapse e2e on 2026-12-10). It keeps that in the process's memory, so on several instances it helps only when the browser's next request reaches the same one; since 2026-12-11 ticketmesh applies the same rule itself ([its ADR 0011](https://github.com/listerineh/ticketmesh/blob/main/docs/adr/0011-a-lost-refresh-answer.md)): a spent token whose successor has never been used gets that successor again, from any instance. The BFF's memory now only saves a round trip.
 
 ```mermaid
 sequenceDiagram

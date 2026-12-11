@@ -1,8 +1,9 @@
 flowchart TB
     buyer(["<b>Buyer</b><br/><sub>[Person]</sub>"])
+    member(["<b>Business member</b><br/><sub>[Person]</sub>"])
 
     subgraph ts["TicketStudio [Software system]"]
-        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>seat map, pick, hold bar, countdown,<br/>live map and order status</sub>"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard</sub>"]
         edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
         bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway</sub>"]
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
@@ -14,6 +15,7 @@ flowchart TB
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
 
     buyer -->|uses| client
+    member -->|uses| client
     client -->|HTTPS: pages, form actions, fetch| edge
     edge -->|HTTPS, on a miss or never cached| bff
     bff -->|HTTPS, JSON, bearer token from the cookie| tm

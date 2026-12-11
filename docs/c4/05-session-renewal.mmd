@@ -1,0 +1,16 @@
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant H as hooks + session
+    participant A as ticketmesh auth
+    B->>H: GET /studio (ts_refresh, ts_session gone or about to expire)
+    H->>A: POST /v1/auth/refresh (one trade per token, shared)
+    alt refresh token valid
+        A-->>H: new access + refresh token
+        H-->>B: page, with both cookies set again
+    else refused (spent late, revoked, expired)
+        A-->>H: 401 invalid_refresh
+        H-->>B: both cookies deleted, then the guard sends the visitor to log in
+    else gateway down
+        H-->>B: the access token is kept while it lasts
+    end

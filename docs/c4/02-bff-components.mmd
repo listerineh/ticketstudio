@@ -12,16 +12,16 @@ flowchart LR
             checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
-            studio["<b>/studio</b><br/><sub>organizers only (phase F3)</sub>"]
+            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
-        session["<b>session</b><br/><sub>[Component]<br/>httpOnly cookie, claims for the UI</sub>"]
+        session["<b>session</b><br/><sub>[Component: session.ts, refresh.ts]<br/>httpOnly cookies, claims for the UI,<br/>one refresh per token, shared;<br/>a lost answer's successor, 30 s</sub>"]
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
-        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C7</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues and C11's list</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
@@ -29,7 +29,7 @@ flowchart LR
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
     hooks --> routes
-    home & authr & event & avail & checkout & orders & ticket --> gateway
+    home & authr & event & avail & checkout & orders & ticket & studio --> gateway
     event --> holdkey
     event & ticket --> notifier
     gateway --> schemas
