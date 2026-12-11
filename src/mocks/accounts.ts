@@ -2,8 +2,10 @@
  * The mock's identity (ticketmesh auth, B11): accounts, businesses and refresh tokens.
  * - Access tokens are unsigned JWTs (`mockJwt`) that last `accessTtlSeconds` (900, as auth).
  * - A refresh token is spent on use and answered with the next one, in the same family. Spent
- *   again within `graceMs` (two tabs, two requests at once), it answers again; later, the
- *   family is revoked and every token in it refused, as a stolen token would be.
+ *   again within `graceMs` (two tabs, two requests at once), it answers again. Later, it still
+ *   answers the same successor while that one has never been used (the answer was lost on the
+ *   way, ADR 0011); once the successor is used, the family is revoked and every token in it
+ *   refused, as a stolen token would be.
  * - An admin creates a business and its first member, who logs in with `business` and a
  *   `business_id` claim (C8).
  */
@@ -162,8 +164,18 @@ export function refresh(token: string, now = Date.now()): TokenPair | null {
 	if (entry.expiresAt <= now) return refused('expired', entry, now);
 	if (entry.spentAt !== undefined) {
 		if (now - entry.spentAt <= graceMs && entry.answer) return entry.answer;
+		const next = entry.answer && refreshTokens.get(entry.answer.refresh_token);
+		if (entry.answer && next && next.spentAt === undefined) {
+			// A lost answer (ADR 0011): the same successor, with an access token minted now.
+			const user = users.get(entry.userEmail)!;
+			const extra = user.businessId ? { business_id: user.businessId } : {};
+			return {
+				...entry.answer,
+				access_token: mockJwt(user.id, user.roles, accessTtlSeconds, now, extra)
+			};
+		}
 		revokedFamilies.add(entry.family);
-		return refused('reused after the grace, family revoked', entry, now);
+		return refused('reused after its successor was used, family revoked', entry, now);
 	}
 	entry.spentAt = now;
 	entry.answer = issueTokens(entry.userEmail, entry.family, now);

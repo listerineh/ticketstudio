@@ -35,7 +35,7 @@ describe('gateway client: happy paths against the mock', () => {
 		expect(result.ok && result.value).toMatchObject({ token_type: 'Bearer', expires_in: 900 });
 	});
 
-	it('rotates the refresh token: the next pair once, then the spent one is refused', async () => {
+	it('rotates the refresh token; a spent one is a lost answer until its successor is used', async () => {
 		const gw = gateway();
 		const first = await gw.token(sample.credentials);
 		const spent = first.ok ? first.value.refresh_token! : '';
@@ -44,8 +44,14 @@ describe('gateway client: happy paths against the mock', () => {
 		resetAccounts({ graceMs: 0 });
 		const again = await gw.token(sample.credentials);
 		const token = again.ok ? again.value.refresh_token! : '';
-		expect((await gw.refresh(token)).ok).toBe(true);
+		const successor = await gw.refresh(token);
+		const nextToken = successor.ok ? successor.value.refresh_token! : '';
 		await new Promise((r) => setTimeout(r, 5));
+		// Past the grace, the successor unused: the same successor again (ADR 0011).
+		const lost = await gw.refresh(token);
+		expect(lost.ok && lost.value.refresh_token).toBe(nextToken);
+		// The successor is used: the spent token is now a copy, and the family goes.
+		expect((await gw.refresh(nextToken)).ok).toBe(true);
 		const reused = await gw.refresh(token);
 		expect(!reused.ok && reused.error).toMatchObject({
 			kind: 'unauthorized',
