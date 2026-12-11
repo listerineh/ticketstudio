@@ -305,8 +305,10 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 	await registerBuyer(buyer);
 	await buyer.goto(publicHref!);
 	await expect(buyer.getByRole('heading', { level: 1 })).toHaveText(name);
-	const sectionHref = await buyer.getByRole('link', { name: /^Section/ }).getAttribute('href');
-	await buyer.goto(sectionHref!);
+	// The plan's link ends in "#section" (it scrolls to the map): the pick goes before it.
+	const sectionLink = await buyer.getByRole('link', { name: /^Section/ }).getAttribute('href');
+	const sectionHref = sectionLink!.split('#')[0];
+	await buyer.goto(sectionHref);
 	await expect(buyer.locator('[data-state="unknown"]')).toHaveCount(0);
 	const seat = await buyer
 		.locator('[role="gridcell"][data-state="available"]')
