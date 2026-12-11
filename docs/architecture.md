@@ -78,7 +78,7 @@ flowchart LR
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
-        session["<b>session</b><br/><sub>[Component: session.ts, refresh.ts]<br/>httpOnly cookies, claims for the UI,<br/>one refresh per token, shared</sub>"]
+        session["<b>session</b><br/><sub>[Component: session.ts, refresh.ts]<br/>httpOnly cookies, claims for the UI,<br/>one refresh per token, shared;<br/>a lost answer's successor, 30 s</sub>"]
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
@@ -101,7 +101,7 @@ flowchart LR
 
 ## Dynamic view: a session that renews (C9)
 
-The access token lasts 15 minutes; the refresh token, 30 days. Before each request the hook looks at the access token: gone, or under a minute left, it trades the refresh token once. Requests that arrive together share that one trade, because ticketmesh answers a token spent twice within 5 s with the same pair and revokes the family after that.
+The access token lasts 15 minutes; the refresh token, 30 days. Before each request the hook looks at the access token: gone, or under a minute left, it trades the refresh token once. Requests that arrive together share that one trade, because ticketmesh answers a token spent twice within 5 s with the same pair and revokes the family after that. A trade's answer can also be lost: the browser drops the response of a request from a page it is leaving, so the rotated cookie never arrives and the browser comes back later with the spent token. For 30 seconds the server remembers which token replaced each one it spent, and trades the newest instead, which ticketmesh has not seen spent (found by the lapse e2e on 2026-12-10). It keeps that in the process's memory: a server with several instances would need it shared.
 
 ```mermaid
 sequenceDiagram

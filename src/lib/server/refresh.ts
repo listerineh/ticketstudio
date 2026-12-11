@@ -3,6 +3,12 @@
  * under a minute left is traded for a new pair with the refresh token. Each refresh token is
  * spent once: requests that arrive together (a page and its data, two tabs on this server) share
  * one trade instead of racing to spend it, which ticketmesh would take for a stolen token.
+ *
+ * A trade's answer can also be lost: the browser drops a response it no longer wants (a request
+ * from a page it is leaving), so the rotated cookie never reaches it and it comes back with the
+ * spent token, too late for ticketmesh's grace, which then revokes the session. So this server
+ * remembers, for a short while, which token replaced each one it spent, and trades the newest
+ * instead: that one the browser never received, and ticketmesh never saw spent.
  */
 import type { Cookies } from '@sveltejs/kit';
 import type { AccessToken } from '#lib/api/schemas.js';
@@ -22,13 +28,45 @@ type Trade = (refreshToken: string) => Promise<Result<AccessToken>>;
 /** Trades in progress, by refresh token. A finished one leaves at once. */
 const trading = new Map<string, Promise<Result<AccessToken>>>();
 
-function tradeOnce(refreshToken: string, trade: Trade): Promise<Result<AccessToken>> {
+/** How long a spent refresh token still leads to the one that replaced it. */
+export const SUCCESSOR_SECONDS = 30;
+
+/** Spent refresh token → the token its trade answered, and when. */
+const successors = new Map<string, { next: string; at: number }>();
+
+/** The newest token known to follow this one; forgets the links that are too old. */
+function newest(refreshToken: string, nowSeconds: number): string {
+	for (const [token, link] of successors) {
+		if (nowSeconds - link.at > SUCCESSOR_SECONDS) successors.delete(token);
+	}
+	let token = refreshToken;
+	for (let link = successors.get(token); link; link = successors.get(token)) token = link.next;
+	return token;
+}
+
+function tradeOnce(
+	refreshToken: string,
+	trade: Trade,
+	nowSeconds: number
+): Promise<Result<AccessToken>> {
 	let pending = trading.get(refreshToken);
 	if (!pending) {
-		pending = trade(refreshToken).finally(() => trading.delete(refreshToken));
+		pending = trade(refreshToken)
+			.then((result) => {
+				if (result.ok && result.value.refresh_token) {
+					successors.set(refreshToken, { next: result.value.refresh_token, at: nowSeconds });
+				}
+				return result;
+			})
+			.finally(() => trading.delete(refreshToken));
 		trading.set(refreshToken, pending);
 	}
 	return pending;
+}
+
+/** For tests: forget every trade. */
+export function forgetTrades(): void {
+	successors.clear();
 }
 
 /**
@@ -48,7 +86,7 @@ export async function resumeSession(
 		if (raw && !session) endSession(cookies);
 		return session;
 	}
-	const result = await tradeOnce(refreshToken!, trade);
+	const result = await tradeOnce(newest(refreshToken!, nowSeconds), trade, nowSeconds);
 	if (result.ok) {
 		const renewed = startSession(cookies, result.value, nowSeconds);
 		if (!renewed)

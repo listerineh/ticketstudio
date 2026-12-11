@@ -1,9 +1,9 @@
 import type { Cookies } from '@sveltejs/kit';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockJwt } from '../../mocks/fixtures.js';
 import { type Result, fail, ok } from '#lib/api/result.js';
 import type { AccessToken } from '#lib/api/schemas.js';
-import { resumeSession } from './refresh.js';
+import { SUCCESSOR_SECONDS, forgetTrades, resumeSession } from './refresh.js';
 import { REFRESH_COOKIE, SESSION_COOKIE } from './session.js';
 
 const NOW = 1_800_000_000;
@@ -31,6 +31,8 @@ const pair = (sub = 'user-1'): AccessToken => ({
 const trader = (answer: Result<AccessToken>) => vi.fn(async () => answer);
 
 describe('resumeSession', () => {
+	beforeEach(() => forgetTrades());
+
 	it('leaves a token with time left alone', async () => {
 		const token = mockJwt('user-1', ['buyer'], 900, at(NOW));
 		const cookies = jar({ [SESSION_COOKIE]: token, [REFRESH_COOKIE]: 'refresh-1' });
@@ -95,6 +97,45 @@ describe('resumeSession', () => {
 		const sessions = await Promise.all(requests);
 		expect(trade).toHaveBeenCalledTimes(1);
 		expect(sessions.every((s) => s?.expiresAt === NOW + 900)).toBe(true);
+	});
+
+	it('a spent token whose answer the browser lost trades its successor, for a while', async () => {
+		const stale = mockJwt('user-1', ['buyer'], 900, at(NOW - 850));
+		let n = 1;
+		const trade = vi.fn(async () => ok({ ...pair(), refresh_token: `refresh-${++n}` }));
+		const visit = (token: string, now: number) =>
+			resumeSession(jar({ [SESSION_COOKIE]: stale, [REFRESH_COOKIE]: token }), trade, now);
+
+		await visit('refresh-1', NOW); // answered refresh-2, which never reached the browser
+		const back = jar({ [SESSION_COOKIE]: stale, [REFRESH_COOKIE]: 'refresh-1' });
+		expect(await resumeSession(back, trade, NOW + 7)).not.toBeNull();
+		expect(trade).toHaveBeenLastCalledWith('refresh-2');
+		expect(back.values.get(REFRESH_COOKIE)).toBe('refresh-3');
+
+		// The chain is followed, and a link older than the window is forgotten.
+		await visit('refresh-1', NOW + 8);
+		expect(trade).toHaveBeenLastCalledWith('refresh-3');
+		await visit('refresh-1', NOW + 8 + SUCCESSOR_SECONDS + 1);
+		expect(trade).toHaveBeenLastCalledWith('refresh-1');
+	});
+
+	it('a refused trade leaves no successor behind', async () => {
+		const stale = mockJwt('user-1', ['buyer'], 900, at(NOW - 850));
+		const refused = trader(
+			fail({ kind: 'unauthorized', status: 401, code: 'invalid_refresh', message: 'no' })
+		);
+		await resumeSession(
+			jar({ [SESSION_COOKIE]: stale, [REFRESH_COOKIE]: 'refresh-1' }),
+			refused,
+			NOW
+		);
+		const trade = trader(ok(pair()));
+		await resumeSession(
+			jar({ [SESSION_COOKIE]: stale, [REFRESH_COOKIE]: 'refresh-1' }),
+			trade,
+			NOW + 1
+		);
+		expect(trade).toHaveBeenCalledWith('refresh-1');
 	});
 
 	it('without a refresh token (ticketmesh before B11), ends with the access token', async () => {

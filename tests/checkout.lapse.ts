@@ -45,13 +45,14 @@ test('without JavaScript, paying a hold that ran out says so, and no order is pl
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();
 	const finder = await browser.newPage();
-	// Availability loads in the browser: find a free seat with JavaScript, hold it without.
+	// Availability loads in the browser: find a free seat with JavaScript, hold it without. The
+	// last one, so the test beside it (which takes the first) never races it for the same seat.
 	await finder.goto(platea);
 	await expect(finder.locator('[data-state="unknown"]')).toHaveCount(0);
 	const id =
 		(await finder
 			.locator('[role="gridcell"][data-state="available"]')
-			.first()
+			.last()
 			.getAttribute('data-seat')) ?? '';
 	await finder.close();
 
