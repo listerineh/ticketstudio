@@ -43,6 +43,9 @@ export const QUIET_MEMBER_ID = 'o0000000-0000-4000-8000-000000000002';
 /** A third sample business for the event wizard's e2e, so its drafts stay off the others' lists. */
 export const WORKSHOP_BUSINESS_ID = 'c0000000-0000-4000-8000-000000000003';
 export const WORKSHOP_MEMBER_ID = 'o0000000-0000-4000-8000-000000000003';
+/** A fourth, with no events, for the 3-minute walkthrough's first-time business (F3 e4). */
+export const DEBUT_BUSINESS_ID = 'c0000000-0000-4000-8000-000000000004';
+export const DEBUT_MEMBER_ID = 'o0000000-0000-4000-8000-000000000004';
 
 export const sample = {
 	credentials: { email: 'buyer@sample.test', password: 'sample-password-1' },

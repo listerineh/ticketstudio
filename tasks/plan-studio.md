@@ -178,6 +178,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [ ] **Task e4: the 3-minute walkthrough (TicketStudio).**
   - The e2e above, timed; a buyer then holds and pays for a seat of the new event; the time is recorded in verified-facts.
   - Acceptance: passes on the mock and on ticketmesh, ≤ 3 minutes each. Size: S.
+  - Built (sandbox, 2026-12-10; e2e pending, owner): `tests/walkthrough.e2e.ts`. The clock runs from the login page to the published event's page; the business is new (against ticketmesh made through the admin endpoint, against the mock a fourth seeded business, `debut@sample.test`, so the empty `quiet` one stays empty); a section at $25 and a standing zone at $12, one per account. The buyer's part (register, pick, hold, pay, "Paid") is timed apart and logged; only the business's part has the 3-minute limit.
 - [ ] Checkpoint (e): T7 passes e2e on both; budgets and axe recorded; docs in both repos; both CIs green. Then Checkpoint F3.
 
 ### Checkpoint F3

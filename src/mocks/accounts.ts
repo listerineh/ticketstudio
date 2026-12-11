@@ -10,6 +10,8 @@
 import {
 	ADMIN_ID,
 	BUYER_ID,
+	DEBUT_BUSINESS_ID,
+	DEBUT_MEMBER_ID,
 	ORGANIZER_ID,
 	QUIET_BUSINESS_ID,
 	QUIET_MEMBER_ID,
@@ -57,11 +59,14 @@ export const admin = { email: 'admin@sample.test', password: 'sample-password-1'
 export const quietMember = { email: 'quiet@sample.test', password: 'sample-password-1' };
 /** The member of a third business, where the wizard's e2e makes its drafts. */
 export const workshopMember = { email: 'workshop@sample.test', password: 'sample-password-1' };
+/** The member of a fourth business with no events: the 3-minute walkthrough's first-timer. */
+export const debutMember = { email: 'debut@sample.test', password: 'sample-password-1' };
 
 /**
  * Seeded accounts: a buyer, an admin, the organizer, who is the member of the sample business
  * (as ticketmesh's dev seed is since B11), the member of a second business with no events, and
- * the member of a third, where the wizard's e2e makes its drafts.
+ * the member of a third, where the wizard's e2e makes its drafts, and of a fourth, where the
+ * 3-minute walkthrough publishes its first event.
  */
 export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
 	users.clear();
@@ -99,6 +104,13 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 		id: WORKSHOP_BUSINESS_ID,
 		name: 'Draft workshop (sample data)'
 	});
+	users.set(debutMember.email, {
+		id: DEBUT_MEMBER_ID,
+		password: debutMember.password,
+		roles: ['business'],
+		businessId: DEBUT_BUSINESS_ID
+	});
+	businesses.set(DEBUT_BUSINESS_ID, { id: DEBUT_BUSINESS_ID, name: 'First night (sample data)' });
 	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
 }
 resetAccounts();
