@@ -131,14 +131,27 @@ export function issueTokens(email: string, family: string = crypto.randomUUID(),
 	} satisfies TokenPair;
 }
 
+/**
+ * Why the mock refused a refresh token, in the server's log: a lapse test that loses its session
+ * then says which rule ended it (a rare CI failure, 2026-12-10). Mock tokens only, never real ones.
+ */
+function refused(reason: string, entry?: RefreshToken, now = Date.now()): null {
+	const family = entry ? `, family ${entry.family.slice(0, 8)}` : '';
+	const spent = entry?.spentAt === undefined ? '' : `, spent ${now - entry.spentAt} ms ago`;
+	console.warn(`mock auth: refresh refused (${reason}${family}${spent})`);
+	return null;
+}
+
 /** Spends a refresh token: the next pair, or null (unknown, expired, revoked, reused late). */
 export function refresh(token: string, now = Date.now()): TokenPair | null {
 	const entry = refreshTokens.get(token);
-	if (!entry || revokedFamilies.has(entry.family) || entry.expiresAt <= now) return null;
+	if (!entry) return refused('unknown token');
+	if (revokedFamilies.has(entry.family)) return refused('family revoked', entry, now);
+	if (entry.expiresAt <= now) return refused('expired', entry, now);
 	if (entry.spentAt !== undefined) {
 		if (now - entry.spentAt <= graceMs && entry.answer) return entry.answer;
 		revokedFamilies.add(entry.family);
-		return null;
+		return refused('reused after the grace, family revoked', entry, now);
 	}
 	entry.spentAt = now;
 	entry.answer = issueTokens(entry.userEmail, entry.family, now);
