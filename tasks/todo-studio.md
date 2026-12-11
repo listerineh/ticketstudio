@@ -44,7 +44,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 
 - [x] e1. Name, date and description stay editable after publishing; nothing else (ticketmesh)
 - [x] e2. Publish from the review, with a checkbox that names what locks (TicketStudio)
-- [ ] e3. The event's Studio page: status, tickets left, link, copy, share, details form (TicketStudio)
+- [ ] e3. The event's Studio page: status, tickets left, link, copy, share, details form (TicketStudio); sandbox done, e2e pending (owner)
 - [ ] e4. The 3-minute walkthrough, timed, then a buyer buys a ticket of the new event (TicketStudio)
 - [ ] Checkpoint (e)
 

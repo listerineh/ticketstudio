@@ -6,7 +6,8 @@ import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
 // F3 slice (d): the event wizard (T5, C11). Each step saves the draft and goes on (d3a, d3b); a
 // stale save is "changed elsewhere"; without JavaScript each step is a plain form. With it, a
 // step saves itself after a pause and a draft resumes at its first unfinished step (d4). Slice
-// (e): the review publishes, and the event sells. Mock and real: each run makes its own drafts.
+// (e): the review publishes, the event sells, and its Studio page shares it and edits its
+// details. Mock and real: each run makes its own drafts.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 /**
@@ -324,6 +325,103 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 	await buyer.getByRole('button', { name: /^Pay / }).click();
 	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 	await context.close();
+});
+
+/** Builds a draft through the wizard (5 rows of 10 at $20, one per account) and publishes it. */
+async function publishNew(page: Page, name: string): Promise<string> {
+	const id = await createDraft(page, name);
+	await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
+	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
+	await page.getByRole('button', { name: 'Save the layout and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
+	await page.getByRole('textbox', { name: 'Section', exact: true }).fill('20');
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/limit$`));
+	await page.getByRole('radio', { name: 'One per account' }).check();
+	await page.getByRole('button', { name: 'Save and continue' }).click();
+	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
+	await page.getByRole('checkbox', { name: /I understand/ }).check();
+	await page.getByRole('button', { name: 'Publish and open sales' }).click();
+	await expect(page).toHaveURL(new RegExp(`/studio/events/${id}$`));
+	return id;
+}
+
+/** axe's violations on the page as it is now. */
+async function axeViolations(page: Page): Promise<string[]> {
+	await page.addScriptTag({ path: axePath });
+	return page.evaluate(async () => {
+		const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+		const results = await axe.run(document, { resultTypes: ['violations'] });
+		return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+	});
+}
+
+test.describe('e3: a published event’s page in the Studio', () => {
+	// axe is added as a script tag, which the CSP would refuse.
+	test.use({ bypassCSP: true });
+
+	test('the list opens it; tickets left, the link copied, details that save themselves', async ({
+		page,
+		context
+	}) => {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+		await logInAs(page);
+		const name = unique('Page');
+		const id = await publishNew(page, name);
+
+		// Other tests publish in parallel, so this event may be off the list's first page: check
+		// that an event on sale links to its Studio page.
+		await page.goto('/studio');
+		await expect(
+			page.locator('li[data-status="published"]').first().getByRole('link')
+		).toHaveAttribute('href', /\/studio\/events\/[0-9a-f-]{36}$/);
+
+		await page.goto(`/studio/events/${id}`);
+		const main = page.getByRole('main');
+		await expect(main).toContainText('Casa de la Música, Quito');
+		await expect(main).toContainText(/\d+ of 50 left/);
+		const url = (await page.locator('[data-public-url]').textContent())!.trim();
+		expect(url).toMatch(/^https?:\/\/[^/]+\/events\/[a-z0-9-]+$/);
+		await page.getByRole('button', { name: 'Copy link' }).click();
+		await expect(page.getByText('Link copied')).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+
+		// The details save themselves after a pause; the public page shows the change at once.
+		await page.getByRole('textbox', { name: 'Event name' }).fill(`${name} renamed`);
+		await expect(saveState(page)).toHaveAttribute('data-save-state', 'saved');
+		await page.goto(new URL(url).pathname);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${name} renamed`);
+
+		// axe at 0, both languages and both themes.
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme });
+			for (const path of [`/studio/events/${id}`, `/es/studio/events/${id}`]) {
+				await page.goto(path);
+				expect(await axeViolations(page), `${path} ${colorScheme}`).toEqual([]);
+			}
+		}
+	});
+
+	test('without JavaScript the link is there to select and the details save with the button', async ({
+		page,
+		browser
+	}) => {
+		await logInAs(page);
+		const id = await publishNew(page, unique('No JS page'));
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const plain = await context.newPage();
+		await logInAs(plain);
+		await plain.goto(`/studio/events/${id}`);
+		await expect(plain.locator('[data-public-url]')).toContainText('/events/');
+		await expect(plain.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+		await plain.getByRole('textbox', { name: 'Description' }).fill('Doors at 19:00.');
+		await plain.getByRole('button', { name: 'Save the details' }).click();
+		await expect(plain.getByRole('status').filter({ hasText: 'Saved' }).first()).toBeVisible();
+		const url = (await plain.locator('[data-public-url]').textContent())!.trim();
+		await plain.goto(new URL(url).pathname);
+		await expect(plain.getByRole('main')).toContainText('Doors at 19:00.');
+		await context.close();
+	});
 });
 
 test('without JavaScript every step is a plain form', async ({ browser }) => {

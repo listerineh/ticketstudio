@@ -137,3 +137,11 @@ test('a new event ships at most 60 KB of JavaScript, gzipped (SPEC-studio budget
 	console.log(`new event JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(60);
 });
+
+test('an event’s Studio page ships at most 65 KB of JavaScript, gzipped (owner, F3 e3)', () => {
+	// Status, tickets left, copy and share, and the details that save themselves (autosave and
+	// the toaster are about 2 KB of it). Raised from 60 KB by the owner on 2026-12-10.
+	const kb = routeJsGzip('/studio/events/[id]') / 1024;
+	console.log(`event studio page JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(65);
+});

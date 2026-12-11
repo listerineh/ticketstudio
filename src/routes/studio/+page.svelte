@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The Studio's list (T2): my business's events, newest first, drafts included. Each row says
 	// its status in a badge whose text and shape differ (outlined draft, filled on sale), never
-	// by colour alone, and its tickets left; a draft is not on sale yet. "Show more" is a plain
+	// by colour alone, and its tickets left; a draft is not on sale yet. Each row opens the
+	// event's page in the Studio (F3 slice e), where a draft resumes. "Show more" is a plain
 	// link with catalog's cursor, so the list pages without JavaScript.
 	import type { Path } from '$app/types';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
@@ -87,18 +88,12 @@
 						<div class="min-w-0 flex-1">
 							<p class="text-sm font-semibold">{eventDate(e.startsAt, locale)}</p>
 							<h3 class="text-lg font-bold">
-								{#if e.status === 'published'}
-									<a href={link(`/events/${e.slug}`)} class="underline-offset-4 hover:underline"
-										>{e.name}</a
-									>
-								{:else if e.status === 'draft'}
-									<!-- A draft opens where it was left: its first unfinished step (d4). -->
-									<a
-										href={link(`/studio/events/${e.id}`)}
-										data-sveltekit-preload-data="off"
-										class="underline-offset-4 hover:underline">{e.name}</a
-									>
-								{:else}{e.name}{/if}
+								<!-- Each event opens its page in the Studio; a draft resumes where it was left (d4). -->
+								<a
+									href={link(`/studio/events/${e.id}`)}
+									data-sveltekit-preload-data="off"
+									class="underline-offset-4 hover:underline">{e.name}</a
+								>
 							</h3>
 							{#if e.venue}<p class="text-sm text-muted">{e.venue}, {e.city}</p>{/if}
 						</div>

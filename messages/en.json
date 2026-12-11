@@ -32,6 +32,17 @@
 	"studio_back": "Back to your events",
 	"studio_event_on_sale": "Published. Buyers find it on the home page and can buy tickets now.",
 	"studio_event_public_page": "Open the public page",
+	"studio_event_cancelled": "Cancelled. It is off sale and nothing about it changes.",
+	"studio_event_left": "Tickets left",
+	"studio_event_share": "Share",
+	"studio_event_share_hint": "The public page's address, in this language. Anyone with it can buy tickets.",
+	"studio_event_copy": "Copy link",
+	"studio_event_copied": "Link copied",
+	"studio_event_copy_failed": "We couldn't copy the link. Select it and copy it yourself.",
+	"studio_event_share_button": "Share…",
+	"studio_event_details": "Details",
+	"studio_event_details_hint": "The name, the date and time, and the description still change; buyers see the change at once. Changing the date does not tell buyers yet.",
+	"studio_event_save": "Save the details",
 	"error_code": "Error {status}",
 	"error_404_title": "Not on the bill",
 	"error_404_message": "This page doesn't exist or has moved. The show goes on at the home page.",
@@ -349,5 +360,6 @@
 	"wizard_prices_places": "{n} places",
 	"wizard_prices_issue": "Write a price like 15 or 15.50, up to 100000.",
 	"wizard_prices_no_layout": "Prices go on the layout's blocks, and this event has no layout yet.",
-	"wizard_prices_to_layout": "Go to Venue and layout"
+	"wizard_prices_to_layout": "Go to Venue and layout",
+	"toast_dismiss": "Dismiss"
 }

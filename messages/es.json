@@ -32,6 +32,17 @@
 	"studio_back": "Volver a tus eventos",
 	"studio_event_on_sale": "Publicado. Los compradores lo encuentran en la página de inicio y ya pueden comprar entradas.",
 	"studio_event_public_page": "Abrir la página pública",
+	"studio_event_cancelled": "Cancelado. No está a la venta y ya no cambia nada.",
+	"studio_event_left": "Entradas restantes",
+	"studio_event_share": "Compartir",
+	"studio_event_share_hint": "La dirección de la página pública, en este idioma. Cualquiera que la tenga puede comprar entradas.",
+	"studio_event_copy": "Copiar enlace",
+	"studio_event_copied": "Enlace copiado",
+	"studio_event_copy_failed": "No pudimos copiar el enlace. Selecciónalo y cópialo tú.",
+	"studio_event_share_button": "Compartir…",
+	"studio_event_details": "Detalles",
+	"studio_event_details_hint": "El nombre, la fecha y hora y la descripción todavía se pueden cambiar; los compradores ven el cambio al instante. Cambiar la fecha todavía no avisa a los compradores.",
+	"studio_event_save": "Guardar los detalles",
 	"error_code": "Error {status}",
 	"error_404_title": "No está en cartel",
 	"error_404_message": "Esta página no existe o cambió de lugar. La función sigue en el inicio.",
@@ -349,5 +360,6 @@
 	"wizard_prices_places": "{n} lugares",
 	"wizard_prices_issue": "Escribe un precio como 15 o 15,50, hasta 100000.",
 	"wizard_prices_no_layout": "Los precios van en los bloques del plano, y este evento todavía no tiene plano.",
-	"wizard_prices_to_layout": "Ir a Lugar y plano"
+	"wizard_prices_to_layout": "Ir a Lugar y plano",
+	"toast_dismiss": "Cerrar"
 }

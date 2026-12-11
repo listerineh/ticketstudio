@@ -7,7 +7,7 @@ The SvelteKit frontend for ticketmesh (`~/code/personal/ticketmesh`): the buyer'
 - **Docs:** `SPEC.md` and `SPEC-<module>.md` (with the contract tables C1…), `tasks/plan.md` and `tasks/todo.md` (phase 1, and the follow-ups), `tasks/plan-<module>.md` and `tasks/todo-<module>.md`, `docs/architecture.md`, `docs/c4/`, `docs/verified-facts.md`, `PRODUCT.md`, `README.md` + `README.es.md`.
 - **Commit scopes:** design-system, platform, storefront, studio, i18n, deps, ci, repo.
 - **Before a commit:** `npm run check`, `npm run lint`, `npx prettier --check .`, `npx vitest run --project server`; measure the JavaScript budgets from the build manifest when a route's code changes.
-- **Budgets** (SPEC and the module specs, changed only by the owner): Studio ≤ 90 KB gzip for the wizard and block editor, ≤ 60 KB for the other Studio pages; the storefront's own route budgets; INP ≤ 200 ms.
+- **Budgets** (SPEC and the module specs, changed only by the owner): Studio ≤ 90 KB gzip for the wizard and block editor, ≤ 65 KB for an event's Studio page, ≤ 60 KB for the other Studio pages; the storefront's own route budgets; INP ≤ 200 ms.
 - **The mock** (`src/mocks/`, MSW in the server process with `MOCK_GATEWAY=1`) follows the contracts and ticketmesh's rules; a contract change updates the mock and its tests in the same task. `playwright.lapse.config.ts` runs the short-expiry tests.
 - **UI:** use the design system's components, not bare native controls; both languages and both themes; axe at 0 in e2e.
 
