@@ -46,7 +46,7 @@ Decisions in the plan, confirmed by the owner on 2026-12-10.
 - [x] e2. Publish from the review, with a checkbox that names what locks (TicketStudio)
 - [x] e3. The event's Studio page: status, tickets left, link, copy, share, details form (TicketStudio); e2e on the mock and ticketmesh 2026-12-10
 - [x] e4. The 3-minute walkthrough, timed, then a buyer buys a ticket of the new event (TicketStudio); e2e on the mock and ticketmesh 2026-12-10
-- [ ] Checkpoint (e)
+- [x] Checkpoint (e), 2026-12-11: CI, contracts, e2e on both stacks, docs, review (see plan-studio)
 
 ## Later
 

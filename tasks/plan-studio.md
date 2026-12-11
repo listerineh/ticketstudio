@@ -179,7 +179,7 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
   - The e2e above, timed; a buyer then holds and pays for a seat of the new event; the time is recorded in verified-facts.
   - Acceptance: passes on the mock and on ticketmesh, ≤ 3 minutes each. Size: S.
   - Built: `tests/walkthrough.e2e.ts`. The clock runs from the login page to the published event's page; the business is new (against ticketmesh made through the admin endpoint, against the mock a fourth seeded business, `debut@sample.test`, so the empty `quiet` one stays empty); a section at $25 and a standing zone at $12, one per account. The buyer's part (register, pick, hold, pay, "Paid") is timed apart and logged; only the business's part has the 3-minute limit.
-- [ ] Checkpoint (e): T7 passes e2e on both; budgets and axe recorded; docs in both repos; both CIs green. Then Checkpoint F3.
+- [x] Checkpoint (e), 2026-12-11: both CIs green (TicketStudio `0af16d0`, ticketmesh `14c16d5`); the 50 shared contract files byte-identical; e2e on the mock 127 passed (1 skipped) and the lapse config 3 of 3, against ticketmesh 124 passed (4 mock-only skipped); ticketmesh's `make e2e` from e1 still stands (no code change since); budgets and the walkthrough in verified-facts; READMEs en/es updated in both repos. Review: the slice's design matches SPEC-studio and C11; two follow-ups in tasks/todo.md (the refresh guards live in one process's memory, which matters on Vercel; the walkthrough is a script's time, not a person's). The lapse flake's cause was found and fixed in this slice. Then Checkpoint F3.
 
 ### Checkpoint F3
 
@@ -187,6 +187,15 @@ Decisions for this slice (confirmed by the owner on 2026-12-10):
 - [ ] C8–C11 contract tests pass on both sides; C4 views updated in both repos (businesses, venues, refresh).
 - [ ] Docs improved in both repos: README en/es, architecture, specs, plans, ADRs, contracts and verified-facts.
 - [ ] ticketmesh B11 and the venue library pass their unit, integration, e2e and k6 checks (a k6 run on the refresh and the business's event list).
+
+**The plan for Checkpoint F3 (proposed, 2026-12-11; nothing is built until the owner confirms):**
+
+- [ ] **F3-1, refresh across instances (both repos; decision first).** The BFF's guards (one trade per token, a spent token's successor for 30 s) live in one process's memory, which on Vercel is one function instance. **Proposed:** move the rule to ticketmesh, where every instance asks: a spent refresh token used again while its successor has never been used answers that same successor pair, whatever the time since (up to the successor's own expiry); once the successor has been used, a reuse still revokes the family as today. The BFF keeps its in-process guards as a cheap first line. This changes C9's rules in words (no schema change), with unit and integration tests in auth and a case in ticketmesh's e2e; ADR 0011 in ticketmesh records it. Alternative: a shared store for the BFF (Redis or Vercel KV), which adds a service to run. Size: M.
+- [ ] **F3-2, k6 on the Studio's reads (ticketmesh).** `load/studio.js`, `make load-studio`: 50 businesses log in, then each refreshes its session and lists its events (`GET /v1/businesses/me/events`) for 60 s. **Proposed thresholds:** refresh p95 ≤ 150 ms, list p95 ≤ 200 ms, no errors, no family revoked. Owner runs it; numbers in ticketmesh's verified-facts. Size: S.
+- [ ] **F3-3, INP on the wizard (TicketStudio).** The editor's 2,000-seat preview was measured in c4; the wizard's steps were not. A Chromium component test (Vitest browser) of the prices step on a 2,000-seat layout, typing a price, must stay ≤ 200 ms. Owner runs it. Size: S.
+- [ ] **F3-4, docs and C4 (both repos).** C4 views checked against the code (businesses, venues, drafts, the refresh rule after F3-1), contracts READMEs, SPEC-studio's success measure with the walkthrough's numbers, ADR index; one `docs(...)` commit per repo.
+- [ ] **F3-5, the checkpoint's runs (owner).** Both CIs green; e2e on both stacks; `make e2e`, the k6 run, the INP test; contracts byte-identical.
+- Open question for the owner: what an admin (no business) sees on `/studio` (today the designed error state after a 403). **Proposed:** keep it for F3 and give admins their own area in F6.
 
 **Every checkpoint (owner, 2026-12-08):** besides its checks, improve the READMEs (en and es) and all the docs of both repos, not only the lines the slice touched; one `docs(...)` commit per repo.
 
