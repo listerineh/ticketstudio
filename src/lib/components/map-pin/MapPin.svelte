@@ -191,7 +191,7 @@
 			aria-describedby="{id}-help"
 			aria-busy={loading || undefined}
 			{onkeydown}
-			class="h-72 w-full border-[length:var(--border-width)] border-line-strong bg-ground-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text sm:h-96"
+			class="pin-map h-72 w-full border-[length:var(--border-width)] border-line-strong bg-ground-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text sm:h-96"
 		>
 			{#if loading}<p class="p-4 text-sm text-muted">{m.map_pin_loading()}</p>{/if}
 		</div>
@@ -204,12 +204,13 @@
 
 <style>
 	/* OpenStreetMap's credit, which its licence asks for: Leaflet draws its link in blue without an
-	   underline, which axe refuses (link-in-text-block); here it is the theme's text, underlined. */
-	:global(.leaflet-container .leaflet-control-attribution) {
+	   underline, which axe refuses (link-in-text-block); here it is the theme's text, underlined.
+	   Scoped under the map so these win over Leaflet's own rules, whose stylesheet loads later. */
+	.pin-map :global(.leaflet-control-attribution) {
 		background: var(--ground-raised);
 		color: var(--text);
 	}
-	:global(.leaflet-container .leaflet-control-attribution a) {
+	.pin-map :global(.leaflet-control-attribution a) {
 		color: inherit;
 		text-decoration: underline;
 	}
