@@ -78,3 +78,44 @@ What a business gets: the venue form has a location. They can drop or move a pin
 | A map is hard to use by keyboard and screen reader                         | The number fields are always there and are the source of truth; the map is an aid. Keyboard moves are announced.                   |
 | A pin exposes where a venue is                                             | Venues are public places; the pin is rounded to about 1 m and shown only once an event there is published.                         |
 | Leaflet's chunk grows the venue editor past its budget if imported eagerly | Dynamic import only, and the manifest test of decision 1 fails the build otherwise.                                                |
+
+## Slice (c): near me (D3, D7; C14)
+
+What a buyer gets: on the home page, "Near me" asks the browser for their position only when tapped, and the list turns to the events within 25 km, nearest first, each card saying how far it is. Refused, unavailable or slow, the list stays by city and says why. With no events near, or none in the city, the empty state offers the nearest cities that have events (D7, from C13's `center`). Without JavaScript there is no "Near me" (the browser's position needs it); the city list works as today. Spec decisions 2, 3, 6 and 9 already hold; the ones below are for this slice.
+
+### Decisions this slice needs (proposed, 2026-12-14; nothing is built until the owner confirms them)
+
+1. **C14's shape:** `GET /v1/events/near?lat=&lng=&radiusKm=&offset=` returns `catalog.event-near-page` v1: `{items, nextOffset}`, each item the C12 card plus `distanceMetres` (an integer). `radiusKm` 1 to 100, default 25; pages of 20 by `offset`, over at most 100 results (`nextOffset` is absent past them), since a distance order has no stable cursor. Published events from 3 hours before now, as C12; events without a pin are not in it. A point out of range or a bad radius is 400 `validation_failed`.
+2. **Catalog uses `$geoNear`** (an aggregation stage, which gives the distance) on a `2dsphere` index on the stored `location`, filtered by status and the 3-hour window, then skip and limit. The index needs no migration: b2 already stores `location` on pinned events. Firestore's support for `$geoNear` is checked at the first GCP apply, with the bounding-box fallback of the spec's risks.
+3. **The point is rounded twice.** The browser rounds to 2 decimals (about 1 km) before it leaves the page (`/?near=-0.18,-78.48`, spec decision 2), and the BFF rounds again and refuses anything else, so a hand-made URL cannot ask for a finer cell. Nothing stores it: no cookie, no log line with it.
+4. **Distances as people say them,** from the rounded point, so the same for everyone in a cell and cacheable: under 1 km, to the nearest 100 m ("800 m"); then km with one decimal up to 10 km ("3.2 km"), whole km beyond ("14 km"), in each language's number format. A card's distance is approximate, since the point is (about 1 km); the list says "about".
+5. **The permission flow:** the button asks once per tap (`enableHighAccuracy: false`, a 10 s timeout, a position up to 10 minutes old is fine). Refused: "Location is off for this site", with the city list kept. Unavailable or timed out: "Could not find where you are", with a retry. A "Back to {city}" link leaves near mode. The choice is not remembered: a new visit starts by city again (decision 3 keeps no point).
+6. **Empty near me, then wider, then cities.** No events within 25 km: one link widens to 100 km; none within 100 km: the nearest cities that have events, by their `center` (C13) from the buyer's point. An empty city list (D7) offers the cities nearest the city's own centre, or all cities when it has none.
+7. **Cache headers on the public reads (B14) in this slice,** as ticketmesh's own task: C12, C13, C14 and the public event read answer `Cache-Control: public, max-age=0, s-maxage=60, stale-while-revalidate=300` with an `ETag`, and the gateway passes both through. The home's edge cache per `near` cell (spec decision 6) then matches the gateway's.
+8. **The mock's events get pins** (a few venues in Quito, Guayaquil and Cuenca), with C14 computed by haversine, so dev and the e2e have distances; the e2e sets the browser's position with Playwright's geolocation, never a real one.
+9. **Budgets unchanged:** home JS ≤ 60 KB gzip (55.7 KB today), discovery list LCP ≤ 1.5 s, k6 for C14 at 200 reads/s with p95 ≤ 200 ms (spec decision 9, added to `make load-discovery`).
+
+### Tasks
+
+- [ ] **c1, contract and mock (TicketStudio).** `catalog.event-near-page` v1 as JSON Schema with an example; the gateway client's `eventsNear`; the mock's pinned events and C14 by haversine (radius, order, offset pages, 100 at most); contract tests; the export to ticketmesh. Size: S.
+- [ ] **c2, C14 in catalog (ticketmesh).** `GET /v1/events/near` with `$geoNear` on a `2dsphere` index, validation, the 3-hour window, offset pages; the gateway's public route; unit, integration (distance order against venues with known coordinates, the radius edge, no pin left out) and the gateway e2e; `http-compat` green; C14 in `make load-discovery`. Size: M.
+- [ ] **c3, cache headers on public reads (ticketmesh).** `Cache-Control` and `ETag` on C12–C14 and the public event read, `If-None-Match` answered 304; the gateway passes them through; tests on both. Size: S.
+- [ ] **c4, near me on the home (TicketStudio).** `src/lib/discovery/near.ts` (rounding, parsing, the distance's wording; unit-tested); the home's load with `near`; the button and its permission flow, the distance on the cards, en/es; the edge cache per cell; e2e on both stacks (Playwright geolocation; refused; timed out; widen to 100 km); axe; the home's budget. Size: M.
+- [ ] **c5, the nearest cities (TicketStudio).** D7's empty states from C13's `center` (decision 6), with and without a point; e2e and axe. Size: S.
+
+### Checkpoint (c)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks; ticketmesh's `make e2e`, `make test-catalog-it` and `make load-discovery` with C14; the home's JS and LCP recorded; axe at 0 with near me on, in both languages and themes.
+- [ ] Docs improved in both repos (README en/es, architecture and C4: C14 and the cache headers; SPEC-discovery's C14 and D3 marked built; contracts README).
+- [ ] Architecture and process review, then slice (d), sharing, planned in detail with its decisions proposed.
+
+## Risks for slice (c)
+
+| Risk                                                                     | Mitigation                                                                                                                                               |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Firestore's MongoDB compatibility may not run `$geoNear` as MongoDB does | Checked at the first GCP apply; the fallback is a bounding box on `lat`/`lng` with the distance computed in catalog, behind the same C14.                |
+| A buyer's position is personal data                                      | Rounded to about 1 km in the browser and again in the BFF; never in a cookie, a log or ticketmesh's storage; asked for only on a tap.                    |
+| Few events have pins, so near me looks empty                             | Only events from a pinned venue are in C14; the venue list's "No location" nudges businesses (b3), and the empty state falls back to the nearest cities. |
+| One cached page per 1 km cell fragments the edge cache                   | 60 s pages with `stale-while-revalidate`; cells near the same events still share the gateway's cached answer (decision 7).                               |
+| Browsers answer geolocation slowly or not at all on desktop              | A 10 s timeout and an old position accepted; the city list never waits for it.                                                                           |
