@@ -87,9 +87,15 @@ test.describe('D7: an empty city', () => {
 			const offers = picker(page);
 			await expect(offers).toHaveCount(1);
 			await expect(offers.getByRole('button', { pressed: true })).toHaveCount(0);
-			await offers.getByRole('button', { name: /^Cuenca: \d+ on sale$/ }).click();
-			await expect(page).toHaveURL(/\/\?city=cuenca$/);
-			await expect(page.getByRole('heading', { name: 'On sale in Cuenca' })).toBeVisible();
+			// The busiest cities are offered, so which ones depends on the data: against ticketmesh,
+			// `make load-discovery` leaves ten cities of 30 events each. Take the first one offered.
+			const first = offers.getByRole('button', { name: /: \d+ on sale$/ }).first();
+			const city = ((await first.getAttribute('aria-label')) ?? '').replace(/: \d+ on sale$/, '');
+			expect(city).not.toBe('');
+			await first.click();
+			await expect(page).toHaveURL(/\/\?city=[^&]+$/);
+			await expect(page).not.toHaveURL(/city=no-such-city/);
+			await expect(page.getByRole('heading', { name: `On sale in ${city}` })).toBeVisible();
 			await context.close();
 		});
 	}
