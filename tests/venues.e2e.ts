@@ -183,6 +183,62 @@ test.describe('F4 b3: a venue’s location', () => {
 	});
 });
 
+// F4 b5: the address search, through the BFF. Only against the mock: the e2e never calls
+// OpenStreetMap's Nominatim, whose usage policy forbids automated traffic like a test run.
+/** The picker's own announcements. */
+const said = (page: Page) => page.locator('#location').getByRole('status');
+
+test.describe('F4 b5: an address search drops the pin', () => {
+	test.skip(REAL, 'the BFF would call the real Nominatim; the mock answers instead');
+
+	test('a search lists places; choosing one fills the pin, which saves', async ({ page }) => {
+		await logInAs(page);
+		await createVenue(page, unique('Search'));
+		const search = page.getByRole('searchbox', { name: 'Search an address' });
+		await search.fill('ab');
+		await search.press('Enter');
+		await expect(said(page)).toHaveText('Type at least 3 characters.');
+		// Enter searches and does not submit the venue form.
+		await search.fill('carlos cueva');
+		await search.press('Enter');
+		await expect(said(page)).toHaveText('Places found: 1. Choose one to drop the pin.');
+		const results = page.getByRole('list', { name: 'Places found' });
+		await results.getByRole('button', { name: /Teatro Carlos Cueva Tamariz/ }).click();
+		await expect(results).toHaveCount(0);
+		await expect(said(page)).toHaveText('Pin at -2.89723, -79.0045.');
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('-2.89723');
+		await expect(page.getByRole('textbox', { name: 'Longitude' })).toHaveValue('-79.0045');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('-2.89723');
+	});
+
+	test('nothing found and the search down are said, and the pin still works', async ({ page }) => {
+		await logInAs(page);
+		await page.goto('/studio/venues/new');
+		const search = page.getByRole('searchbox', { name: 'Search an address' });
+		await search.fill('nowhere at all');
+		await page.getByRole('button', { name: 'Search', exact: true }).click();
+		await expect(said(page)).toHaveText(/^Nothing found\./);
+		await search.fill('unavailable');
+		await search.press('Enter');
+		await expect(said(page)).toHaveText(/^The address search is unavailable\./);
+		await page.getByRole('textbox', { name: 'Latitude' }).fill('-0.21289');
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('-0.21289');
+	});
+
+	test('only a business member reaches the search', async ({ playwright, baseURL }) => {
+		const anonymous = await playwright.request.newContext({
+			baseURL,
+			maxRedirects: 0
+		});
+		const res = await anonymous.get('/studio/geocode?q=carlos+cueva');
+		expect(res.status()).not.toBe(200);
+		await anonymous.dispose();
+	});
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
 	test.describe(`axe on the venue pages, ${colorScheme} theme`, () => {
 		test.use({ colorScheme, bypassCSP: true });

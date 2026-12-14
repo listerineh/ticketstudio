@@ -19,6 +19,8 @@ import {
 	VenueUpdate
 } from '#lib/api/schemas.js';
 import { createVenue, listVenues, putVenue, venueOf } from './venue-library.js';
+import { mockSearch } from './geocoder.js';
+import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
 import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
@@ -465,5 +467,12 @@ export const handlers = [
 				status: 201,
 				headers: { 'cache-control': 'no-store' }
 			})
-	)
+	),
+	// Not the gateway: Nominatim, which the BFF's address search calls (F4 b5).
+	http.get(NOMINATIM_SEARCH, ({ request }) => {
+		const found = mockSearch(new URL(request.url).searchParams.get('q') ?? '');
+		return found.status === 200
+			? HttpResponse.json(found.body)
+			: new HttpResponse(found.body, { status: found.status });
+	})
 ];

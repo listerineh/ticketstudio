@@ -4,14 +4,17 @@
 	// (Leaflet, loaded only when opened) drops and drags the pin and fills the fields; the arrow
 	// keys move it about 10 m (100 m with Shift) and Enter drops it in the middle, each move said
 	// aloud. "Use my location" asks the browser only when pressed. Everything is kept to 5
-	// decimals, about 1 m (decision 4).
+	// decimals, about 1 m (decision 4). An address search (b5) asks the BFF, which asks
+	// OpenStreetMap's Nominatim; it runs only when asked (a button or Enter), never as one types,
+	// as Nominatim's usage policy requires.
 	import { onMount, tick } from 'svelte';
-	import { LocateFixed, Map as MapIcon, Trash2 } from '@lucide/svelte';
+	import { LocateFixed, Map as MapIcon, MapPin as PlaceIcon, Search, Trash2 } from '@lucide/svelte';
 	import type { Coordinates } from '#lib/api/schemas.js';
 	import { Button } from '#lib/components/button/index.js';
 	import Field from '#lib/components/field/Field.svelte';
 	import { TextInput } from '#lib/components/text-input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { localizeHref } from '#lib/paraglide/runtime.js';
 	import { OSM_TILES, moved, readPin, rounded } from './geo.js';
 	import type { PinMap } from './leaflet-map.js';
 
@@ -122,6 +125,54 @@
 		put(moved(pin ?? rounded(map.center()), arrow[0] * metres, arrow[1] * metres));
 	}
 
+	type Place = Coordinates & { label: string };
+	let query = $state('');
+	let searching = $state(false);
+	let places: Place[] = $state([]);
+	let asked = 0;
+
+	async function search() {
+		const q = query.trim();
+		places = [];
+		if (q.length < 3) {
+			said = m.map_pin_search_short();
+			return;
+		}
+		const mine = ++asked;
+		searching = true;
+		let next: string;
+		try {
+			const res = await fetch(`${localizeHref('/studio/geocode')}?${new URLSearchParams({ q })}`);
+			const body = await res.json().catch(() => null);
+			if (mine !== asked) return;
+			if (res.ok && Array.isArray(body?.places)) {
+				places = body.places;
+				next = places.length
+					? m.map_pin_search_found({ count: String(places.length) })
+					: m.map_pin_search_none();
+			} else if (res.status === 429) next = m.map_pin_search_busy();
+			else if (res.status === 400) next = m.map_pin_search_short();
+			else next = m.map_pin_search_unavailable();
+		} catch {
+			if (mine !== asked) return;
+			next = m.map_pin_search_unavailable();
+		}
+		searching = false;
+		said = next;
+	}
+
+	function onsearchkey(e: KeyboardEvent) {
+		// Enter searches; it must not submit the venue form around the picker.
+		if (e.key !== 'Enter') return;
+		e.preventDefault();
+		void search();
+	}
+
+	function choose(place: Place) {
+		places = [];
+		put({ lat: place.lat, lng: place.lng });
+	}
+
 	function locate() {
 		said = m.map_pin_locating();
 		navigator.geolocation.getCurrentPosition(
@@ -175,6 +226,50 @@
 					>{m.map_pin_remove()}</Button
 				>
 			{/if}
+		</div>
+	{/if}
+
+	{#if js}
+		<div class="flex flex-col gap-3">
+			<div class="flex flex-wrap items-end gap-2">
+				<div class="min-w-0 flex-1">
+					<Field label={m.map_pin_search()} hint={m.map_pin_search_hint()}>
+						{#snippet children(control)}
+							<TextInput
+								{control}
+								type="search"
+								bind:value={query}
+								onkeydown={onsearchkey}
+								autocomplete="off"
+								maxlength={200}
+							/>
+						{/snippet}
+					</Field>
+				</div>
+				<Button
+					type="button"
+					variant="outline"
+					icon={Search}
+					loading={searching}
+					onclick={() => void search()}>{m.map_pin_search_go()}</Button
+				>
+			</div>
+			{#if places.length}
+				<ul aria-label={m.map_pin_search_results()} class="flex flex-col">
+					{#each places as place (`${place.lat},${place.lng},${place.label}`)}
+						<li>
+							<Button
+								type="button"
+								variant="ghost"
+								icon={PlaceIcon}
+								class="w-full !justify-start text-left"
+								onclick={() => choose(place)}>{place.label}</Button
+							>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<p class="text-xs text-muted">{m.map_pin_search_credit()}</p>
 		</div>
 	{/if}
 
