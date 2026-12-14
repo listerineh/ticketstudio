@@ -43,7 +43,7 @@ What a buyer gets: the home page lists the upcoming events of one city, soonest 
 
 What a business gets: the venue form has a location. They can drop or move a pin on an OpenStreetMap map, use their device's location, or search an address. The pin is kept with the venue (C10 already stores `coordinates`; today the form only carries them through). An event created from a venue copies its pin, and a published event keeps it. Venues without a pin still sell and are listed by city. Slice (c) then lists events by distance from this pin.
 
-### Decisions this slice needs (proposed, for the owner to confirm)
+### Decisions this slice needs (confirmed by the owner on 2026-12-14, all eight as proposed)
 
 1. **Leaflet 1.9.4 with `@types/leaflet` 1.9 (dev), pinned, under the 14-day cooldown.** Decision 4 chose Leaflet; this is the exact version, the last stable 1.x. Leaflet 2 is still an alpha. Leaflet and its stylesheet load in their own chunk only when the location field opens, and the venue editor's first load stays under 90 KB (69.9 KB today). A test reads the manifest and fails if Leaflet is on the editor's first load. The chunk's size is recorded.
 2. **Tiles from `tile.openstreetmap.org`, with the attribution shown.** The Studio's traffic is small, within OSM's tile usage policy. The CSP gains that host in `img-src`, in the Studio's pages only. The public pages keep today's policy. A tile provider with a key waits until there is real traffic.
