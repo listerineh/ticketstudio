@@ -513,9 +513,17 @@ test.describe('b4: holding the pick', () => {
 			const aWon = (await holds(buyers[0].page)) === 1;
 			const [winner, loser] = aWon ? buyers : [buyers[1], buyers[0]];
 			await expect(bar(winner.page)).toContainText(name(shared));
-			if ((await bar(loser.page).count()) === 0) {
-				await loser.page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
-			}
+			// Its first tap may still be holding the rest (the button busy, then gone once it lands):
+			// tap again only when the button is free and nothing is held yet.
+			const holdRest = loser.page.getByRole('button', { name: 'Hold 1 for 10 minutes' });
+			await expect
+				.poll(async () => {
+					if ((await bar(loser.page).count()) > 0) return 'held';
+					if (await holdRest.isEnabled({ timeout: 200 }).catch(() => false))
+						await holdRest.click({ timeout: 1_000 }).catch(() => undefined);
+					return 'holding';
+				})
+				.toBe('held');
 			await expect(bar(loser.page)).toContainText(name(loser.own));
 			await expect(bar(loser.page)).not.toContainText(name(shared));
 			for (const b of buyers) await b.context.close();
