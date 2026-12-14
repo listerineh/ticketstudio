@@ -83,7 +83,7 @@ What a business gets: the venue form has a location. They can drop or move a pin
 
 What a buyer gets: on the home page, "Near me" asks the browser for their position only when tapped, and the list turns to the events within 25 km, nearest first, each card saying how far it is. Refused, unavailable or slow, the list stays by city and says why. With no events near, or none in the city, the empty state offers the nearest cities that have events (D7, from C13's `center`). Without JavaScript there is no "Near me" (the browser's position needs it); the city list works as today. Spec decisions 2, 3, 6 and 9 already hold; the ones below are for this slice.
 
-### Decisions this slice needs (proposed, 2026-12-14; nothing is built until the owner confirms them)
+### Decisions this slice needs (proposed 2026-12-14; all nine confirmed by the owner on 2026-12-14)
 
 1. **C14's shape:** `GET /v1/events/near?lat=&lng=&radiusKm=&offset=` returns `catalog.event-near-page` v1: `{items, nextOffset}`, each item the C12 card plus `distanceMetres` (an integer). `radiusKm` 1 to 100, default 25; pages of 20 by `offset`, over at most 100 results (`nextOffset` is absent past them), since a distance order has no stable cursor. Published events from 3 hours before now, as C12; events without a pin are not in it. A point out of range or a bad radius is 400 `validation_failed`.
 2. **Catalog uses `$geoNear`** (an aggregation stage, which gives the distance) on a `2dsphere` index on the stored `location`, filtered by status and the 3-hour window, then skip and limit. The index needs no migration: b2 already stores `location` on pinned events. Firestore's support for `$geoNear` is checked at the first GCP apply, with the bounding-box fallback of the spec's risks.
