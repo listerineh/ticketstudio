@@ -61,7 +61,7 @@ As in SPEC.md. New: `make load-discovery` in ticketmesh, the k6 run for C12–C1
 
 ```
 src/routes/+page.svelte            the discovery list: city, near me, cursor (D1–D3, D7)
-src/routes/cities/                 the city picker without JavaScript (D2)
+src/routes/city/                   POST: the city picker's form, which works without JavaScript (D2)
 src/routes/events/[slug]/og.png    the event's preview image, if decision 7 is accepted (D5)
 src/lib/discovery/                 city key, cookie, rounding, the "near" query (pure, unit-tested)
 src/lib/components/share/          share and copy, from the Studio's event page (D4)

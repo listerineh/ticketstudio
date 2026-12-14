@@ -61,6 +61,13 @@ function routeJsGzip(page: string): number {
 		.reduce((sum, f) => sum + gzipSync(readFileSync(join(CLIENT, f)), { level: 9 }).length, 0);
 }
 
+test('the home page ships at most 60 KB of JavaScript, gzipped (SPEC-discovery budget, F4 a3)', () => {
+	// The discovery list: the cards, the city picker (a plain form) and the empty state.
+	const kb = routeJsGzip('/') / 1024;
+	console.log(`home JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(60);
+});
+
 test('the event page ships at most 63 KB of JavaScript, gzipped (SPEC budget)', () => {
 	// 60 KB until f4 (2026-12-08): following the event's live channel added 1.37 KB. 61 KB until
 	// F3 c5 (2026-12-10): the Studio's venue editor shares the seat map, and the shared code splits

@@ -32,6 +32,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		test('pages anyone can open', async ({ page }) => {
 			for (const path of [
 				'/',
+				'/?city=cuenca',
+				'/?city=no-such-city',
 				event,
 				`${event}/platea`,
 				`${event}/pista?zones=pista:2`,

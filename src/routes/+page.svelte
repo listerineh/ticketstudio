@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { Ticket } from '@lucide/svelte';
 	import { Button } from '#lib/components/button/index.js';
+	import { CityPicker } from '#lib/components/city-picker/index.js';
 	import { EmptyState } from '#lib/components/empty-state/index.js';
 	import { type CardInk, EventCard } from '#lib/components/event-card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -14,6 +15,7 @@
 	const inks: CardInk[] = ['hook', 'venue', 'action', 'date'];
 	const eventHref = (slug: string) => resolve(localizeHref(`/events/${slug}`) as Path);
 	const fromLabel = (price: string) => m.home_from({ price });
+	const home = $derived(localizeHref('/'));
 </script>
 
 <!--
@@ -35,8 +37,14 @@
 
 	<section aria-labelledby="on-sale" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
 		<h2 id="on-sale" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-			{m.home_on_sale()}
+			{data.city.name ? m.home_on_sale_in({ city: data.city.name }) : m.home_on_sale()}
 		</h2>
+		<!-- An empty city offers other cities in its own empty state instead (D7). -->
+		{#if data.cities.length > 0 && !(data.events?.length === 0 && data.city.name)}
+			<div class="mt-4">
+				<CityPicker cities={data.cities} current={data.city.key} returnTo={home} />
+			</div>
+		{/if}
 		{#if data.events === null}
 			<div class="mt-4">
 				<EmptyState title={m.home_error_title()} body={m.home_error_body()}>
@@ -46,6 +54,18 @@
 							variant="outline"
 							data-sveltekit-reload>{m.home_retry()}</Button
 						>
+					{/snippet}
+				</EmptyState>
+			</div>
+		{:else if data.events.length === 0 && data.city.name}
+			<div class="mt-4">
+				<EmptyState
+					icon={Ticket}
+					title={m.home_city_empty_title({ city: data.city.name })}
+					body={m.home_city_empty_body()}
+				>
+					{#snippet action()}
+						<CityPicker cities={data.suggestions} current={data.city.key} returnTo={home} />
 					{/snippet}
 				</EmptyState>
 			</div>
@@ -70,6 +90,11 @@
 					</li>
 				{/each}
 			</ul>
+			{#if data.more}
+				<div class="mt-8">
+					<Button href={data.more} variant="outline">{m.home_more()}</Button>
+				</div>
+			{/if}
 		{/if}
 	</section>
 </div>
