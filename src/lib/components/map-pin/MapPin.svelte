@@ -142,12 +142,11 @@
 		<Field label={m.map_pin_lng()}>
 			{#snippet children(control)}
 				<TextInput
-					{control}
+					control={{ ...control, invalid: control.invalid || Boolean(error) }}
 					name="lng"
 					bind:value={lng}
 					autocomplete="off"
 					spellcheck={false}
-					aria-invalid={error ? true : undefined}
 				/>
 			{/snippet}
 		</Field>
