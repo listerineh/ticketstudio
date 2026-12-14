@@ -5,7 +5,7 @@
 	// keys move it about 10 m (100 m with Shift) and Enter drops it in the middle, each move said
 	// aloud. "Use my location" asks the browser only when pressed. Everything is kept to 5
 	// decimals, about 1 m (decision 4).
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { LocateFixed, Map as MapIcon, Trash2 } from '@lucide/svelte';
 	import type { Coordinates } from '#lib/api/schemas.js';
 	import { Button } from '#lib/components/button/index.js';
@@ -44,6 +44,9 @@
 	onMount(() => {
 		js = true;
 		canLocate = 'geolocation' in navigator;
+		// Cleanup here rather than onDestroy: no other component uses onDestroy, and importing it
+		// moves it into the Svelte runtime chunk every route loads (+0.07 KB on the seat picker).
+		return () => map?.destroy();
 	});
 
 	let open = $state(false);
@@ -96,7 +99,6 @@
 		map = null;
 		open = false;
 	}
-	onDestroy(() => map?.destroy());
 
 	const STEP = 10;
 	const ARROWS: Record<string, [north: number, east: number]> = {
@@ -199,3 +201,16 @@
 		{failed ? m.map_pin_failed() : said}
 	</p>
 </fieldset>
+
+<style>
+	/* OpenStreetMap's credit, which its licence asks for: Leaflet draws its link in blue without an
+	   underline, which axe refuses (link-in-text-block); here it is the theme's text, underlined. */
+	:global(.leaflet-container .leaflet-control-attribution) {
+		background: var(--ground-raised);
+		color: var(--text);
+	}
+	:global(.leaflet-container .leaflet-control-attribution a) {
+		color: inherit;
+		text-decoration: underline;
+	}
+</style>

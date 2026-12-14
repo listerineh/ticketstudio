@@ -172,6 +172,8 @@ test.describe('F4 b3: a venue’s location', () => {
 		await page.getByRole('button', { name: 'Show the map' }).click();
 		const map = page.getByRole('application', { name: "Map of the venue's location" });
 		await expect(map).toBeVisible();
+		// Leaflet loads on demand: the map takes keys once it is no longer busy.
+		await expect(map).not.toHaveAttribute('aria-busy');
 		await map.focus();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('status').filter({ hasText: /^Pin at / })).toHaveCount(1);
@@ -197,6 +199,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				if (url.endsWith(venue)) {
 					await showMap.click();
 					await expect(page.getByRole('application')).toBeVisible();
+					await expect(page.getByRole('application')).not.toHaveAttribute('aria-busy');
 				}
 				await page.addScriptTag({ path: axePath });
 				const found = await page.evaluate(async () => {
