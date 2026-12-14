@@ -99,9 +99,12 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			'POST /v1/events/{id}/publish → 200'
 		],
 		description:
-			'One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document. `description` is optional plain text (slice d).',
+			"One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document. `description` is optional plain text (slice d). `venue.coordinates` is optional (C15): its venue's pin, copied when the event is made from the venue library, set on a draft and locked once published.",
 		schema: CatalogEvent,
-		example: mixedEvent
+		example: {
+			...mixedEvent,
+			venue: { ...mixedEvent.venue, coordinates: { lat: -0.21289, lng: -78.49428 } }
+		}
 	},
 	{
 		name: 'catalog.event-page',
@@ -117,11 +120,11 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C13',
 		sentBy: ['GET /v1/events/cities → 200'],
 		description:
-			'Each city with upcoming published events (from now minus 3 hours): its key, which `GET /v1/events?city=` takes; its name as its soonest event writes it; and how many such events it has. Most events first, then by key. Public.',
+			"Each city with upcoming published events (from now minus 3 hours): its key, which `GET /v1/events?city=` takes; its name as its soonest event writes it; and how many such events it has; `center` is the mean of those events' pins, absent when none has one (C15). Most events first, then by key. Public.",
 		schema: CityList,
 		example: {
 			items: [
-				{ key: 'quito', name: 'Quito', events: 2 },
+				{ key: 'quito', name: 'Quito', events: 2, center: { lat: -0.20317, lng: -78.49134 } },
 				{ key: 'cuenca', name: 'Cuenca', events: 1 }
 			]
 		}

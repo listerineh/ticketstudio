@@ -228,6 +228,26 @@ describe('drafts (C11, slice d)', () => {
 			code: 'version_conflict'
 		});
 	});
+
+	it('a pin set on a draft is published with it, then locked like the venue (C15)', () => {
+		const pin = { lat: -0.21289, lng: -78.49428 };
+		const created = createEvent(input('pinned-show'), member);
+		if (!created.ok) throw new Error('create');
+		const id = created.event.id;
+		const venue = { name: 'Hall', city: 'Quito', coordinates: pin };
+		expect(patchDraft(id, { version: 1, venue }, BIZ)).toMatchObject({
+			ok: true,
+			event: { version: 2, venue: { coordinates: pin } }
+		});
+		publishEvent(id, member);
+		expect(publicEvent(id)?.venue).toEqual({ name: 'Hall', city: 'Quito', coordinates: pin });
+		const moved = { ...venue, coordinates: { lat: -0.2, lng: -78.5 } };
+		expect(patchDraft(id, { version: 3, venue: moved }, BIZ)).toMatchObject({
+			status: 409,
+			code: 'event_not_draft'
+		});
+		expect(publicEvent(id)?.venue.coordinates).toEqual(pin);
+	});
 });
 
 describe('upcoming events by city (C12)', () => {
@@ -300,6 +320,28 @@ describe('cities with events on sale (C13)', () => {
 		);
 		expect(publishEvent(later.ok ? later.event.id : '', member, NOW).ok).toBe(true);
 		expect(citiesOnSale(NOW).items[0]).toEqual({ key: 'quito', name: 'Quito', events: 2 });
+	});
+
+	it('centres a city on the mean of its events’ pins, to 5 decimals, leaving out the unpinned (C15)', () => {
+		const pinned = (slug: string, coordinates: { lat: number; lng: number }) => {
+			const made = createEvent(
+				{ ...input(slug), venue: { name: 'Hall', city: 'Quito', coordinates } },
+				member
+			);
+			expect(publishEvent(made.ok ? made.event.id : '', member, NOW).ok).toBe(true);
+		};
+		pinned('north', { lat: -0.1, lng: -78.4 });
+		pinned('south', { lat: -0.200004, lng: -78.5 });
+		expect(citiesOnSale(NOW).items[0]).toEqual({
+			key: 'quito',
+			name: 'Quito',
+			events: 3,
+			center: { lat: -0.15, lng: -78.45 }
+		});
+	});
+
+	it('gives no centre to a city whose events have no pin', () => {
+		for (const city of citiesOnSale(NOW).items) expect(city).not.toHaveProperty('center');
 	});
 
 	it('leaves out a city whose events are all past', () => {

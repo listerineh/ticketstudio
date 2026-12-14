@@ -141,6 +141,16 @@ export type Limits = z.infer<typeof Limits>;
 export const EventStatus = z.enum(['draft', 'published', 'cancelled']);
 export type EventStatus = z.infer<typeof EventStatus>;
 
+/**
+ * A point on the map (WGS 84 degrees): a venue's pin (C10) and, copied from it, its events' (C15,
+ * F4 slice b). The BFF rounds it to 5 decimals, about 1 m, before saving.
+ */
+export const Coordinates = z.object({
+	lat: z.number().min(-90).max(90),
+	lng: z.number().min(-180).max(180)
+});
+export type Coordinates = z.infer<typeof Coordinates>;
+
 export const EventInput = z.object({
 	slug: z
 		.string()
@@ -149,7 +159,9 @@ export const EventInput = z.object({
 	name: z.string().trim().min(1).max(200),
 	venue: z.object({
 		name: z.string().trim().min(1).max(200),
-		city: z.string().trim().min(1).max(100)
+		city: z.string().trim().min(1).max(100),
+		/** Its venue's pin (C15): optional; set on a draft, then locked once published. */
+		coordinates: Coordinates.optional()
 	}),
 	startsAt: timestamp,
 	currency,
@@ -187,7 +199,9 @@ export const City = z.object({
 	/** As its soonest upcoming event writes it. */
 	name: z.string().min(1).max(100),
 	/** Upcoming published events in the city, at least one. */
-	events: z.number().int().min(1)
+	events: z.number().int().min(1),
+	/** The mean of those events' pins (C13, F4 slice b); absent when none has one. */
+	center: Coordinates.optional()
 });
 export type City = z.infer<typeof City>;
 
@@ -336,9 +350,7 @@ const venueFields = z.object({
 	name: z.string().trim().min(1).max(200),
 	address: z.string().trim().min(1).max(200),
 	city: z.string().trim().min(1).max(100),
-	coordinates: z
-		.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) })
-		.optional(),
+	coordinates: Coordinates.optional(),
 	layouts: z.array(VenueLayout).max(VENUE_LAYOUTS_MAX)
 });
 

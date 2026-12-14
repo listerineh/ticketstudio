@@ -14,6 +14,7 @@
 import {
 	CatalogEvent,
 	type City,
+	type Coordinates,
 	type DraftPart,
 	type DraftSeatMap,
 	EventDraft,
@@ -360,17 +361,32 @@ export function upcomingEvents(
 
 /**
  * `GET /v1/events/cities` (C13): each city with upcoming published events, by its key, named as
- * its soonest event writes it, with how many it has; most events first, then by key.
+ * its soonest event writes it, with how many it has; most events first, then by key. `center` is
+ * the mean of the pins those events have (F4 slice b), to 5 decimals; absent when none has one.
  */
 export function citiesOnSale(now = new Date()): { items: City[] } {
-	const cities = new Map<string, City>();
+	const cities = new Map<string, City & { pins: Coordinates[] }>();
 	for (const e of upcoming(windowStart(now))) {
 		const key = cityKey(e.venue.city);
-		const city = cities.get(key);
-		if (city) city.events += 1;
-		else cities.set(key, { key, name: e.venue.city.trim(), events: 1 });
+		const city = cities.get(key) ?? { key, name: e.venue.city.trim(), events: 0, pins: [] };
+		city.events += 1;
+		if (e.venue.coordinates) city.pins.push(e.venue.coordinates);
+		cities.set(key, city);
 	}
 	return {
-		items: [...cities.values()].sort((a, b) => b.events - a.events || a.key.localeCompare(b.key))
+		items: [...cities.values()]
+			.sort((a, b) => b.events - a.events || a.key.localeCompare(b.key))
+			.map(({ pins, ...city }) => (pins.length ? { ...city, center: meanOf(pins) } : city))
 	};
+}
+
+const round5 = (n: number) => Math.round(n * 1e5) / 1e5;
+
+/** The plain mean of the pins: a city's events lie within a few kilometres of each other. */
+function meanOf(pins: Coordinates[]): Coordinates {
+	const sum = pins.reduce((s, p) => ({ lat: s.lat + p.lat, lng: s.lng + p.lng }), {
+		lat: 0,
+		lng: 0
+	});
+	return { lat: round5(sum.lat / pins.length), lng: round5(sum.lng / pins.length) };
 }
