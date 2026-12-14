@@ -17,6 +17,7 @@ import { loginRedirect, sessionRejected } from '#lib/server/session.js';
 import { firstLayout } from '#lib/server/venue-form.js';
 import {
 	copyLayout,
+	venueOf,
 	editableLayout,
 	priceItems,
 	priced,
@@ -222,7 +223,8 @@ export const actions: Actions = {
 		const now = await current(event, version, kept);
 		if (!now.ok) return now.failure;
 		const seatMap = { blocks: priced(read.layout.blocks, now.draft.seatMap) };
-		return save(event, form, { venue: read.venue, seatMap }, 'layout', kept);
+		const venue = venueOf(read.venue, now.draft.venue);
+		return save(event, form, { venue, seatMap }, 'layout', kept);
 	},
 
 	/** A price per block of the draft's layout, read again so the prices go on what is saved. */

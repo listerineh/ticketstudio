@@ -263,7 +263,7 @@ describe('a wizard step (T5, C11)', () => {
 		expect(copied).toEqual({ redirect: `/studio/events/${draft.id}/edit/prices` });
 		const reread = await gateway.getDraft(member(BUSINESS_ID), draft.id);
 		expect(reread.ok && reread.value).toMatchObject({
-			venue: { name: 'Sample theatre', city: 'Cuenca' },
+			venue: { name: 'Sample theatre', city: 'Cuenca', coordinates: sampleVenue.coordinates },
 			venueRef: { venueId: SAMPLE_VENUE_ID, layoutId: 'concert' },
 			seatMap: { blocks: sampleVenue.layouts[0].blocks }
 		});

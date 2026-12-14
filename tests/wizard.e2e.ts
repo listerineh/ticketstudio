@@ -163,6 +163,62 @@ test('a venue’s layout is copied into the event, with and without JavaScript (
 	await context.close();
 });
 
+test('an event copies its venue’s pin: typed without JavaScript, or dropped on the map (F4 b4)', async ({
+	page,
+	browser
+}) => {
+	await logInAs(page);
+	// The tests never fetch OpenStreetMap's tiles.
+	await page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+
+	// Without JavaScript: the coordinates typed on the venue's page, then a draft copies it.
+	const typed = unique('Pinned by hand');
+	await createVenue(page, typed);
+	const typedUrl = page.url();
+	const context = await browser.newContext({ javaScriptEnabled: false });
+	const plain = await context.newPage();
+	await logInAs(plain);
+	await plain.goto(typedUrl);
+	await plain.getByRole('textbox', { name: 'Latitude' }).fill('-2.8972345');
+	await plain.getByRole('textbox', { name: 'Longitude' }).fill('-79,0045');
+	await plain.getByRole('button', { name: 'Save changes' }).click();
+	await expect(plain.getByText('Saved.')).toBeVisible();
+	const byHand = await createDraft(plain, unique('Pin no JS'));
+	await plain.getByRole('radio', { name: new RegExp(`^${typed} · Main`) }).check();
+	await plain.getByRole('button', { name: 'Use this layout' }).click();
+	await expect(plain).toHaveURL(new RegExp(`${byHand}/edit/prices$`));
+	await plain.goto(`/studio/events/${byHand}/edit/review`);
+	await expect(plain.getByRole('main')).toContainText(
+		'Pinned at -2.89723, -79.0045, from the venue'
+	);
+	await context.close();
+
+	// With JavaScript: the pin dropped on the map with the keyboard, then copied.
+	const mapped = unique('Pinned on the map');
+	await createVenue(page, mapped);
+	await page.getByRole('button', { name: 'Show the map' }).click();
+	const map = page.getByRole('application', { name: "Map of the venue's location" });
+	await expect(map).not.toHaveAttribute('aria-busy');
+	await map.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('status').filter({ hasText: /^Pin at / })).toHaveCount(1);
+	const lat = await page.getByRole('textbox', { name: 'Latitude' }).inputValue();
+	const lng = await page.getByRole('textbox', { name: 'Longitude' }).inputValue();
+	expect(lat).not.toBe('');
+	await page.getByRole('button', { name: 'Save changes' }).click();
+	await expect(page.getByText('Saved.')).toBeVisible();
+	const onMap = await createDraft(page, unique('Pin on map'));
+	await page.getByRole('radio', { name: new RegExp(`^${mapped} · Main`) }).check();
+	await page.getByRole('button', { name: 'Use this layout' }).click();
+	await expect(page).toHaveURL(new RegExp(`${onMap}/edit/prices$`));
+	await page.goto(`/studio/events/${onMap}/edit/review`);
+	await expect(page.getByRole('main')).toContainText(`Pinned at ${lat}, ${lng}, from the venue`);
+
+	// A layout of the event's own, never copied, has no pin.
+	await page.goto(`/studio/events/${await createDraft(page, unique('No pin'))}/edit/review`);
+	await expect(page.getByRole('main')).toContainText('No pin. Buyers still find the event');
+});
+
 test('a step saved in another tab first says it changed elsewhere and keeps the edit', async ({
 	page
 }) => {

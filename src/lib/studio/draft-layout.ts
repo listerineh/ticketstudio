@@ -4,12 +4,20 @@
  * edited here, and a price per block. A block keeps its price across a new copy or an edit when
  * its id and kind are the same, so going back to the layout step does not lose the prices.
  */
-import type { DraftBlock, DraftSeatMap, Venue, VenueBlock, VenueLayout } from '#lib/api/schemas.js';
+import type {
+	Coordinates,
+	DraftBlock,
+	DraftSeatMap,
+	Venue,
+	VenueBlock,
+	VenueLayout
+} from '#lib/api/schemas.js';
 import { placesOf } from './layout.js';
 
 /** What the event's patch sets for its layout (C11). */
 export type LayoutPatch = {
-	venue: { name: string; city: string };
+	/** The whole venue: a patch without `coordinates` leaves the event without a pin. */
+	venue: { name: string; city: string; coordinates?: Coordinates };
 	venueRef?: { venueId: string; layoutId: string };
 	seatMap: { blocks: DraftBlock[] };
 };
@@ -31,7 +39,10 @@ export function priced(blocks: VenueBlock[], previous: DraftSeatMap | undefined)
 	});
 }
 
-/** A venue's saved layout copied into the event; null if the venue has no such layout. */
+/**
+ * A venue's saved layout copied into the event, with the venue's pin if it has one (C15, F4 b4);
+ * null if the venue has no such layout. A copy from a venue without a pin drops an earlier one.
+ */
 export function copyLayout(
 	venue: Venue,
 	layoutId: string,
@@ -40,10 +51,27 @@ export function copyLayout(
 	const layout = venue.layouts.find((l) => l.id === layoutId);
 	if (!layout) return null;
 	return {
-		venue: { name: venue.name, city: venue.city },
+		venue: {
+			name: venue.name,
+			city: venue.city,
+			...(venue.coordinates ? { coordinates: venue.coordinates } : {})
+		},
 		venueRef: { venueId: venue.id, layoutId: layout.id },
 		seatMap: { blocks: priced(layout.blocks, previous) }
 	};
+}
+
+/**
+ * Where the event is, as the layout built or edited in the wizard says: its name and city, with
+ * the pin it already had while those stay the same (edit a copied layout, keep the venue's pin).
+ * A venue renamed or moved to another city here has no pin: the pin is the library venue's.
+ */
+export function venueOf(
+	typed: { name: string; city: string },
+	saved: LayoutPatch['venue'] | undefined
+): LayoutPatch['venue'] {
+	const same = saved && saved.name === typed.name && saved.city === typed.city;
+	return same && saved.coordinates ? { ...typed, coordinates: saved.coordinates } : typed;
 }
 
 /** The event's own layout as the block editor edits it: its blocks without prices. */

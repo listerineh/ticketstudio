@@ -68,6 +68,13 @@
 		<dd>{eventDate(draft.startsAt, locale)}</dd>
 		<dt class="font-semibold">{m.wizard_review_where()}</dt>
 		<dd>{draft.venue ? `${draft.venue.name}, ${draft.venue.city}` : '—'}</dd>
+		<dt class="font-semibold">{m.wizard_review_location()}</dt>
+		<dd>
+			{#if draft.venue?.coordinates}{m.wizard_review_location_at({
+					lat: String(draft.venue.coordinates.lat),
+					lng: String(draft.venue.coordinates.lng)
+				})}{:else}{m.wizard_review_location_none()}{/if}
+		</dd>
 		<dt class="font-semibold">{m.wizard_review_about()}</dt>
 		<dd class="whitespace-pre-line">{draft.description || m.wizard_review_no_description()}</dd>
 		<dt class="font-semibold">{m.wizard_review_tickets()}</dt>

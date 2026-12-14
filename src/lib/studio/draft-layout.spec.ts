@@ -6,6 +6,7 @@ import {
 	dollarsOf,
 	editableLayout,
 	priceItems,
+	venueOf,
 	withPrices
 } from './draft-layout.js';
 
@@ -42,6 +43,32 @@ describe('the layout step (R9)', () => {
 			seatMap: { blocks: venue.layouts[0].blocks }
 		});
 		expect(copyLayout(venue, 'nope', undefined)).toBeNull();
+	});
+
+	it('copies the venue’s pin with it (C15, F4 b4)', () => {
+		const pin = { lat: -0.21289, lng: -78.49428 };
+		expect(copyLayout({ ...venue, coordinates: pin }, 'main', undefined)?.venue).toEqual({
+			name: 'Teatro Sucre',
+			city: 'Quito',
+			coordinates: pin
+		});
+	});
+
+	it('a layout edited here keeps the pin while the venue’s name and city stay', () => {
+		const saved = { name: 'Teatro Sucre', city: 'Quito', coordinates: { lat: -0.2, lng: -78.5 } };
+		expect(venueOf({ name: 'Teatro Sucre', city: 'Quito' }, saved)).toEqual(saved);
+		expect(venueOf({ name: 'Teatro Bolívar', city: 'Quito' }, saved)).toEqual({
+			name: 'Teatro Bolívar',
+			city: 'Quito'
+		});
+		expect(venueOf({ name: 'Teatro Sucre', city: 'Cuenca' }, saved)).toEqual({
+			name: 'Teatro Sucre',
+			city: 'Cuenca'
+		});
+		expect(venueOf({ name: 'Teatro Sucre', city: 'Quito' }, undefined)).toEqual({
+			name: 'Teatro Sucre',
+			city: 'Quito'
+		});
 	});
 
 	it('a block keeps its price when its id and kind are the same, and only then', () => {
