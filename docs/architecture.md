@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-11 (Checkpoint F3: the business member, the Studio's calls, the refresh rule of ticketmesh ADR 0011); the SVG and PNG exports were rendered again with Mermaid 11 the same day. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-14 (F4 slice a: the home page by city, `/city`, C12 and C13 in the BFF's view). The SVG and PNG exports were rendered with Mermaid 11 on 2026-12-11; the BFF's view (`02-bff-components`) waits to be rendered again with this change. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -72,7 +72,7 @@ flowchart LR
         hooks["<b>hooks</b><br/><sub>[Component]<br/>security headers and CSP, session,<br/>theme, language, guard</sub>"]
 
         subgraph routes["routes [Components]"]
-            home["<b>/</b><br/><sub>events on sale</sub>"]
+            home["<b>/</b><br/><sub>events on sale in one city (C12),<br/>the cities on sale (C13); the city from<br/>the URL, the ts_city cookie or the IP city</sub>"]
             authr["<b>/auth</b><br/><sub>login, register, logout</sub>"]
             event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar;<br/>/{section}: hold, release</sub>"]
             avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
@@ -81,6 +81,7 @@ flowchart LR
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
             studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
+            city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
@@ -88,7 +89,7 @@ flowchart LR
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
-        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues and C11's list</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues, C11's list,<br/>C12 by city and C13 cities</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
