@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-14 (F4 slice a: the home page by city, `/city`, C12 and C13 in the BFF's view). The BFF's view (`02-bff-components`) was rendered again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-14 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view). The containers and BFF views need exporting again (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -24,16 +24,17 @@ flowchart TB
     member(["<b>Business member</b><br/><sub>[Person]</sub>"])
 
     subgraph ts["TicketStudio [Software system]"]
-        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard</sub>"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard,<br/>venue pin picker (Leaflet, on demand)</sub>"]
         edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
-        bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway</sub>"]
+        bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway<br/>and of Nominatim</sub>"]
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
-            msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data</sub>"]
+            msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data;<br/>a few places for the address search</sub>"]
             mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
         end
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
+    osm["<b>OpenStreetMap</b><br/><sub>[External system]<br/>map tiles; Nominatim's address search</sub>"]
 
     buyer -->|uses| client
     member -->|uses| client
@@ -41,11 +42,13 @@ flowchart TB
     edge -->|HTTPS, on a miss or never cached| bff
     bff -->|HTTPS, JSON, bearer token from the cookie| tm
     client -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| tm
+    client -.->|HTTPS, images: map tiles,<br/>venue pages only, when the map opens| osm
+    bff -.->|HTTPS, JSON: address search, Studio only,<br/>1 call a second, cached a day| osm
     bff -.->|in process, instead of HTTPS| msw
     client -.->|WebSocket, instead of the gateway's| mockws
 ```
 
-The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened.
+The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened. The BFF calls one origin besides the gateway: OpenStreetMap's Nominatim, for the picker's address search (F4 b5), from `/studio/geocode` only. Its usage policy asks for at most one request a second, an identifying User-Agent, answers cached on our side and no autocomplete, so the BFF keeps one call a second per server instance (on Vercel each instance keeps its own; accepted at a portfolio's traffic), caches answers for a day, and the picker searches only on a button or Enter. The e2e never calls it: the mock answers instead, and the search tests skip against ticketmesh.
 
 **The edge-cache boundary:**
 
@@ -79,7 +82,8 @@ flowchart LR
             checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
-            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft</sub>"]
+            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4)</sub>"]
+            geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
         end
@@ -89,10 +93,12 @@ flowchart LR
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
+        geocoder["<b>geocoder</b><br/><sub>[Component: geocode.ts]<br/>Nominatim: 1 call a second per instance,<br/>a day's cache, TicketStudio's User-Agent</sub>"]
         schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues, C11's list,<br/>C12 by city and C13 cities</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
+    osm["<b>OpenStreetMap's Nominatim</b><br/><sub>[External system]</sub>"]
 
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
@@ -102,6 +108,8 @@ flowchart LR
     event & ticket --> notifier
     gateway --> schemas
     gateway -->|HTTPS, JSON| tm
+    geocode --> geocoder
+    geocoder -->|HTTPS, JSON| osm
 ```
 
 `gateway-instance.ts` and `notifier-instance.ts` pick the real gateway or the mock for the current request. Browser-side, `LiveAvailability` with `followAvailability` (the live map) and `followOrder` (an order's status) open the sockets the BFF names.

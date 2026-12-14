@@ -12,7 +12,8 @@ flowchart LR
             checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
-            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft</sub>"]
+            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4)</sub>"]
+            geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
         end
@@ -22,10 +23,12 @@ flowchart LR
         guards["<b>guards</b><br/><sub>[Component]<br/>who may use which area</sub>"]
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
+        geocoder["<b>geocoder</b><br/><sub>[Component: geocode.ts]<br/>Nominatim: 1 call a second per instance,<br/>a day's cache, TicketStudio's User-Agent</sub>"]
         schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues, C11's list,<br/>C12 by city and C13 cities</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
+    osm["<b>OpenStreetMap's Nominatim</b><br/><sub>[External system]</sub>"]
 
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
@@ -35,3 +38,5 @@ flowchart LR
     event & ticket --> notifier
     gateway --> schemas
     gateway -->|HTTPS, JSON| tm
+    geocode --> geocoder
+    geocoder -->|HTTPS, JSON| osm

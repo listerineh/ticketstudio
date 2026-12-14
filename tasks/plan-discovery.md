@@ -64,9 +64,9 @@ What a business gets: the venue form has a location. They can drop or move a pin
 
 ### Checkpoint (b)
 
-- [ ] Both CIs green; the contract files byte-identical.
+- [ ] Both CIs green; the contract files byte-identical (`contracts/http` identical, 2026-12-14).
 - [ ] TicketStudio's e2e on both stacks; ticketmesh's `make e2e` and `make test-catalog-it`; the venue editor's first-load JS and Leaflet's chunk recorded; axe at 0 on the venue form with the map open, in both languages and themes.
-- [ ] Docs improved in both repos (README en/es, architecture and C4: the BFF's geocode route and OSM as an external system; SPEC-discovery's C15 marked built; contracts README).
+- [ ] Docs improved in both repos (README en/es, architecture and C4: the BFF's geocode route and OSM as an external system; SPEC-discovery's C15 marked built; contracts README). TicketStudio done 2026-12-14 (the C4 exports wait for the owner).
 - [ ] Architecture and process review, then slice (c) planned in detail with its decisions proposed.
 
 ## Risks for slice (b)
