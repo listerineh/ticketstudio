@@ -66,7 +66,7 @@ What a business gets: the venue form has a location. They can drop or move a pin
 
 - [x] Both CIs green (TicketStudio `dc41b39`, ticketmesh `9d4c7cc`; its later docs-only runs pending when this was written); the contract files byte-identical (`contracts/http`, 2026-12-14).
 - [x] TicketStudio's e2e on both stacks; ticketmesh's `make e2e` and `make test-catalog-it` (2026-12-14, verified-facts in both repos); the venue editor's first-load JS and Leaflet's chunk recorded; axe at 0 on the venue form with the map open, in both languages and themes.
-- [x] Docs improved in both repos (README en/es, architecture and C4: the BFF's geocode route and OSM as an external system; SPEC-discovery's C15 marked built; contracts README). Done in both repos 2026-12-14 (the containers and BFF C4 exports wait for the owner).
+- [x] Docs improved in both repos (README en/es, architecture and C4: the BFF's geocode route and OSM as an external system; SPEC-discovery's C15 marked built; contracts README). Done in both repos 2026-12-14 (the containers and BFF C4 views exported again by the owner the same day).
 - [x] Architecture and process review (two follow-ups in `tasks/todo.md`; ticketmesh's container images in its ADR 0012, proposed), then slice (c) planned in detail with its decisions proposed (2026-12-14).
 
 ## Risks for slice (b)
