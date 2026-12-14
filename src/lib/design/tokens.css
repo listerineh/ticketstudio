@@ -51,7 +51,7 @@
 	--live: var(--ink-orange); /* reserved for what is live: a running hold, a sale opening */
 
 	/* Type */
-	--font-display: 'Anton', 'Arial Narrow', sans-serif;
+	--font-display: 'Anton', 'Anton Fallback', 'Anton Fallback Arial', sans-serif;
 	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
 	--font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
@@ -88,4 +88,30 @@
 		--duration-base: 0ms;
 		--duration-slow: 0ms;
 	}
+}
+
+/*
+ * Anton's fallbacks, sized to its width so the swap moves nothing (CLS; F4 slice a). Anton is
+ * narrower than Arial Narrow: unscaled, the posters' uppercase lines wrapped more and the page
+ * below them moved by 0.072 when Anton arrived (Lighthouse, mobile, 2026-12-14). size-adjust is
+ * Anton's average advance over the home page's display text, English and Spanish, divided by the
+ * fallback's (from the font files: Anton 77.63 em, Arial Narrow 92.04, Arial 112.24); the
+ * overrides are Anton's ascent 1.1763 and descent 0.3291 per em, divided by size-adjust.
+ */
+@font-face {
+	font-family: 'Anton Fallback';
+	src: local('Arial Narrow'), local('ArialNarrow');
+	size-adjust: 84.34%;
+	ascent-override: 139.47%;
+	descent-override: 39.02%;
+	line-gap-override: 0%;
+}
+
+@font-face {
+	font-family: 'Anton Fallback Arial';
+	src: local('Arial'), local('ArialMT');
+	size-adjust: 69.16%;
+	ascent-override: 170.08%;
+	descent-override: 47.59%;
+	line-gap-override: 0%;
 }
