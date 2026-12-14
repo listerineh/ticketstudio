@@ -182,7 +182,7 @@ test('an event copies its venue’s pin: typed without JavaScript, or dropped on
 	await plain.getByRole('textbox', { name: 'Latitude' }).fill('-2.8972345');
 	await plain.getByRole('textbox', { name: 'Longitude' }).fill('-79,0045');
 	await plain.getByRole('button', { name: 'Save changes' }).click();
-	await expect(plain.getByText('Saved.')).toBeVisible();
+	await expect(plain.getByText('Saved.', { exact: true })).toBeVisible();
 	const byHand = await createDraft(plain, unique('Pin no JS'));
 	await plain.getByRole('radio', { name: new RegExp(`^${typed} · Main`) }).check();
 	await plain.getByRole('button', { name: 'Use this layout' }).click();
@@ -206,7 +206,7 @@ test('an event copies its venue’s pin: typed without JavaScript, or dropped on
 	const lng = await page.getByRole('textbox', { name: 'Longitude' }).inputValue();
 	expect(lat).not.toBe('');
 	await page.getByRole('button', { name: 'Save changes' }).click();
-	await expect(page.getByText('Saved.')).toBeVisible();
+	await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 	const onMap = await createDraft(page, unique('Pin on map'));
 	await page.getByRole('radio', { name: new RegExp(`^${mapped} · Main`) }).check();
 	await page.getByRole('button', { name: 'Use this layout' }).click();
@@ -329,7 +329,7 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 
 	// What locks and what stays is said before the button; the box must be ticked.
 	const publish = page.getByRole('form', { name: 'Publish' });
-	await expect(publish).toContainText('the venue and its layout');
+	await expect(publish).toContainText('the venue, its pin on the map and its layout');
 	await expect(publish).toContainText('stay editable');
 	await publish.getByRole('button', { name: 'Publish and open sales' }).click();
 	await expect(publish.getByText('Tick the box to publish.')).toBeVisible();
