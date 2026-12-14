@@ -14,7 +14,8 @@ import { loginRedirect } from '#lib/server/session.js';
 import { resumeSession } from '#lib/server/refresh.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { notifierOriginFor } from '#lib/server/notifier-instance.js';
-import { allowConnect } from '#lib/server/notifier-url.js';
+import { allowConnect, allowSource, showsMap } from '#lib/server/notifier-url.js';
+import { OSM_TILE_ORIGIN } from '#lib/components/map-pin/geo.js';
 
 // MOCK_GATEWAY=1 (Playwright, demos) answers ticketmesh calls with the MSW mock in this
 // process, so the whole app runs without the backend. Never set in production.
@@ -114,12 +115,16 @@ const handleGuard: Handle = ({ event, resolve }) => {
 const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
 	// Pages may open the notifier's socket (the order page, c4): its origin joins connect-src.
+	// The venue pages' map shows OpenStreetMap's tiles (F4 b3): only there, that origin joins
+	// img-src; every other page keeps the static policy's images.
 	const csp = response.headers.get('content-security-policy');
-	if (csp)
+	if (csp) {
+		const connect = allowConnect(csp, notifierOriginFor(event.url));
 		response.headers.set(
 			'content-security-policy',
-			allowConnect(csp, notifierOriginFor(event.url))
+			showsMap(event.route.id) ? allowSource(connect, 'img-src', OSM_TILE_ORIGIN) : connect
 		);
+	}
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
 	response.headers.set('x-content-type-options', 'nosniff');
 	// Location stays possible for "near me" (phase 2), only from this site; the rest is off.

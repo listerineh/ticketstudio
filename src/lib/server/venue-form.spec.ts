@@ -25,10 +25,27 @@ describe('readVenueForm', () => {
 		});
 	});
 
-	it('has no version for a new venue, and keeps coordinates when they come', () => {
-		const result = readVenueForm(form({ ...good, coordinates: '{"lat":-2.9,"lng":-79}' }));
+	it('has no version for a new venue, and reads the pin to 5 decimals (F4 b3)', () => {
+		const result = readVenueForm(form({ ...good, lat: ' -2.9000049 ', lng: '-79,0001' }));
 		expect(result.ok && result.version).toBeNull();
-		expect(result.ok && result.venue.coordinates).toEqual({ lat: -2.9, lng: -79 });
+		expect(result.ok && result.venue.coordinates).toEqual({ lat: -2.9, lng: -79.0001 });
+	});
+
+	it('two empty coordinates are no pin, so a save removes the venue’s', () => {
+		const result = readVenueForm(form({ ...good, lat: '', lng: '' }));
+		expect(result.ok && 'coordinates' in result.venue).toBe(false);
+	});
+
+	it.each([
+		['-2.9', ''],
+		['north', '-79'],
+		['-91', '-79']
+	])('refuses the pin %j, %j as the location, keeping what was typed', (lat, lng) => {
+		expect(readVenueForm(form({ ...good, lat, lng }))).toEqual({
+			ok: false,
+			fields: ['location'],
+			values: { name: 'Teatro Sucre', address: 'Calle 1', city: 'Cuenca', lat, lng }
+		});
 	});
 
 	it('names the fields to fix and gives the typed values back', () => {
@@ -36,7 +53,7 @@ describe('readVenueForm', () => {
 		expect(result).toEqual({
 			ok: false,
 			fields: ['name', 'city'],
-			values: { name: '  ', address: 'Calle 1', city: 'x'.repeat(101) }
+			values: { name: '  ', address: 'Calle 1', city: 'x'.repeat(101), lat: '', lng: '' }
 		});
 	});
 

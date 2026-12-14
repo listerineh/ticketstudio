@@ -9,6 +9,8 @@ export type VenueRow = {
 	name: string;
 	city: string;
 	layouts: number;
+	/** Whether it has a pin (F4 b3); one without says so, with a link to add it. */
+	located: boolean;
 	updatedAt: string;
 };
 
@@ -38,6 +40,7 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 		name: v.name,
 		city: v.city,
 		layouts: v.layouts.length,
+		located: Boolean(v.coordinates),
 		updatedAt: v.updatedAt
 	}));
 	return { venues, nextCursor: page.value.nextCursor, more: Boolean(cursor) };

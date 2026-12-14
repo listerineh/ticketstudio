@@ -45,7 +45,7 @@ flowchart TB
     client -.->|WebSocket, instead of the gateway's| mockws
 ```
 
-The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`.
+The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened.
 
 **The edge-cache boundary:**
 

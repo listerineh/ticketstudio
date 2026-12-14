@@ -1,15 +1,22 @@
 /**
- * What the venue pages post (F3 c5): the details as plain fields, the layouts and the version
- * as hidden JSON the block editor keeps current. Read here, checked against C10's own schema,
+ * What the venue pages post (F3 c5): the details as plain fields, the location as two typed
+ * coordinates (F4 b3), the layouts and the version as hidden JSON the block editor keeps current. Read here, checked against C10's own schema,
  * so a post the editor would never send is refused before the gateway.
  */
 import { z } from 'zod';
 import { VenueInput, type VenueLayout } from '#lib/api/schemas.js';
+import { readPin } from '#lib/components/map-pin/geo.js';
 
-/** Fields the page marks: the details by name, a layout problem as `layouts`. */
-export type VenueFormField = 'name' | 'address' | 'city' | 'layouts';
+/** Fields the page marks: the details by name, the pin as `location`, a layout as `layouts`. */
+export type VenueFormField = 'name' | 'address' | 'city' | 'location' | 'layouts';
 
-export type VenueFormValues = { name: string; address: string; city: string };
+export type VenueFormValues = {
+	name: string;
+	address: string;
+	city: string;
+	lat: string;
+	lng: string;
+};
 
 export type VenueFormResult =
 	| { ok: true; venue: VenueInput; version: number | null }
@@ -40,19 +47,29 @@ const Version = z.coerce.number().int().min(1);
 
 export function readVenueForm(form: FormData): VenueFormResult {
 	const text = (key: string) => form.get(key)?.toString() ?? '';
-	const values = { name: text('name'), address: text('address'), city: text('city') };
-	const coordinates = json(text('coordinates'));
+	const values = {
+		name: text('name'),
+		address: text('address'),
+		city: text('city'),
+		lat: text('lat'),
+		lng: text('lng')
+	};
+	// Both empty is no pin: a save without one removes the venue's (C10's PUT is the whole venue).
+	const pin = readPin(values.lat, values.lng);
 	const candidate = {
-		...values,
-		...(coordinates ? { coordinates } : {}),
+		name: values.name,
+		address: values.address,
+		city: values.city,
+		...(pin.ok && pin.pin ? { coordinates: pin.pin } : {}),
 		layouts: json(text('layouts'))
 	};
 	const parsed = VenueInput.safeParse(candidate);
-	if (!parsed.success) {
-		const fields = new Set<VenueFormField>();
-		for (const issue of parsed.error.issues) {
+	if (!parsed.success || !pin.ok) {
+		const fields = new Set<VenueFormField>(pin.ok ? [] : ['location']);
+		for (const issue of parsed.success ? [] : parsed.error.issues) {
 			const head = issue.path[0];
 			if (head === 'name' || head === 'address' || head === 'city') fields.add(head);
+			else if (head === 'coordinates') fields.add('location');
 			else fields.add('layouts');
 		}
 		return { ok: false, fields: [...fields], values };

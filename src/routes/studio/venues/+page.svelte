@@ -66,6 +66,13 @@
 								>
 							</h3>
 							<p class="text-sm text-muted">{v.city}</p>
+							{#if !v.located}
+								<a
+									href={link(`/studio/venues/${v.id}#location`)}
+									class="text-sm font-semibold underline underline-offset-4"
+									>{m.venues_row_no_location()}</a
+								>
+							{/if}
 						</div>
 						<div class="text-right text-sm">
 							<p class="font-semibold">{m.venues_row_layouts({ count: v.layouts })}</p>

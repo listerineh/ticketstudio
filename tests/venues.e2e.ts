@@ -111,16 +111,93 @@ test('another business gets the designed 404 for my venue, and never lists it', 
 	});
 });
 
+// F4 b3: a venue's location. The typed coordinates are the pin; the map is an aid, loaded on
+// demand. The tests never fetch OpenStreetMap's tiles: the CSP is checked, the tiles are refused.
+const noTiles = (page: Page) =>
+	page.route('https://tile.openstreetmap.org/**', (route) => route.abort());
+
+test.describe('F4 b3: a venue’s location', () => {
+	test('a venue without a pin says so in the list; typed coordinates save, to 5 decimals', async ({
+		page
+	}) => {
+		await logInAs(page);
+		const name = unique('Pin');
+		const venue = await createVenue(page, name);
+		await page.goto('/studio/venues');
+		const row = page.getByRole('listitem').filter({ hasText: name });
+		await row.getByRole('link', { name: 'No location: add one' }).click();
+		await expect(page).toHaveURL(new RegExp(`${new URL(venue).pathname}#location$`));
+		await page.getByRole('textbox', { name: 'Latitude' }).fill('-2.8972345');
+		await page.getByRole('textbox', { name: 'Longitude' }).fill('-79,0045');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Saved.')).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('-2.89723');
+		await expect(page.getByRole('textbox', { name: 'Longitude' })).toHaveValue('-79.0045');
+		await page.goto('/studio/venues');
+		await expect(
+			page
+				.getByRole('listitem')
+				.filter({ hasText: name })
+				.getByRole('link', { name: /No location/ })
+		).toHaveCount(0);
+	});
+
+	test('half a pin is refused and kept on screen to fix', async ({ page }) => {
+		await logInAs(page);
+		await createVenue(page, unique('Half pin'));
+		await page.getByRole('textbox', { name: 'Latitude' }).fill('-2.9');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
+		await expect(page.getByText(/Give both or neither/)).toBeVisible();
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).toHaveValue('-2.9');
+	});
+
+	test('only the venue pages allow the map’s tiles; the map drops a pin by keyboard', async ({
+		page
+	}) => {
+		await logInAs(page);
+		await noTiles(page);
+		const home = await page.goto('/');
+		expect(home!.headers()['content-security-policy']).not.toContain('tile.openstreetmap.org');
+		const list = await page.goto('/studio/venues');
+		expect(list!.headers()['content-security-policy']).not.toContain('tile.openstreetmap.org');
+		const form = await page.goto('/studio/venues/new');
+		expect(form!.headers()['content-security-policy']).toMatch(
+			/img-src [^;]*https:\/\/tile\.openstreetmap\.org/
+		);
+		await page.getByRole('button', { name: 'Show the map' }).click();
+		const map = page.getByRole('application', { name: "Map of the venue's location" });
+		await expect(map).toBeVisible();
+		await map.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('status').filter({ hasText: /^Pin at / })).toHaveCount(1);
+		await expect(page.getByRole('textbox', { name: 'Latitude' })).not.toHaveValue('');
+		await page.keyboard.press('ArrowUp');
+		await expect(map).toBeFocused();
+	});
+});
+
 for (const colorScheme of ['light', 'dark'] as const) {
 	test.describe(`axe on the venue pages, ${colorScheme} theme`, () => {
 		test.use({ colorScheme, bypassCSP: true });
 
 		test('both languages', async ({ page }) => {
 			await logInAs(page);
+			await noTiles(page);
 			const venue = new URL(await createVenue(page, unique('Axe'))).pathname;
 			const urls = ['/studio/venues', '/studio/venues/new', venue];
 			for (const url of [...urls, ...urls.map((u) => `/es${u}`)]) {
 				await page.goto(url);
+				// The venue's own page is checked with its map open too (F4 b3).
+				const showMap = page.getByRole('button', { name: /^(Show the map|Mostrar el mapa)$/ });
+				if (url.endsWith(venue)) {
+					await showMap.click();
+					await expect(page.getByRole('application')).toBeVisible();
+				}
 				await page.addScriptTag({ path: axePath });
 				const found = await page.evaluate(async () => {
 					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;

@@ -48,7 +48,7 @@ export default defineConfig({
 		})
 	],
 	// Pre-bundled up front: discovered mid-run, Vite reloads the browser tests (flaky runs).
-	optimizeDeps: { include: ['zod'] },
+	optimizeDeps: { include: ['zod', 'leaflet/dist/leaflet-src.esm.js'] },
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

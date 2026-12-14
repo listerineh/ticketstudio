@@ -65,7 +65,7 @@ src/routes/city/                   POST: the city picker's form, which works wit
 src/routes/events/[slug]/og.png    the event's preview image, if decision 7 is accepted (D5)
 src/lib/discovery/                 city key, cookie, rounding, the "near" query (pure, unit-tested)
 src/lib/components/share/          share and copy, from the Studio's event page (D4)
-src/lib/components/map-pin/        the pin picker, loaded on demand (D6, decision 4)
+src/lib/components/map-pin/        the pin picker, loaded on demand (D6, decision 4; built in b3)
 ```
 
 ## Testing strategy

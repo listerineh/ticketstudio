@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { allowConnect, notifierOrigin, notifierSocketUrl } from './notifier-url.js';
+import {
+	allowConnect,
+	allowSource,
+	notifierOrigin,
+	notifierSocketUrl,
+	showsMap
+} from './notifier-url.js';
 
 describe('notifierOrigin', () => {
 	it('is the gateway with the WebSocket scheme', () => {
@@ -40,5 +46,24 @@ describe('allowConnect', () => {
 
 	it('leaves a policy without connect-src alone', () => {
 		expect(allowConnect("default-src 'self'", 'ws://x')).toBe("default-src 'self'");
+	});
+});
+
+describe('allowSource and showsMap (F4 b3)', () => {
+	const policy = "default-src 'self'; img-src 'self' data:; connect-src 'self'";
+
+	it('adds the tile origin to img-src only, once', () => {
+		const once = allowSource(policy, 'img-src', 'https://tile.openstreetmap.org');
+		expect(once).toBe(
+			"default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'"
+		);
+		expect(allowSource(once, 'img-src', 'https://tile.openstreetmap.org')).toBe(once);
+	});
+
+	it('is only the venue pages, new and saved', () => {
+		expect(showsMap('/studio/venues/new')).toBe(true);
+		expect(showsMap('/studio/venues/[id]')).toBe(true);
+		for (const id of ['/studio/venues', '/', '/events/[slug]', '/studio/events/[id]', null])
+			expect(showsMap(id)).toBe(false);
 	});
 });

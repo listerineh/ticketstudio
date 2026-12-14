@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A venue's form (T3, F3 c5), for a new venue and for an existing one: the details as plain
-	// fields, the layouts in the block editor, kept in hidden JSON fields the action reads. Without
+	// fields, the location as two typed coordinates with a map on demand (F4 b3), the layouts in
+	// the block editor, kept in hidden JSON fields the action reads. Without
 	// JavaScript the details still post and the layouts go back as they came (the editor needs
 	// JavaScript; the page says so). With it, the post stays on the page: a refusal keeps every
 	// edit on screen, and a save reloads the venue at its new version.
@@ -12,14 +13,16 @@
 	import type { VenueLayout } from '#lib/api/schemas.js';
 	import { BlockEditor } from '#lib/components/block-editor/index.js';
 	import { Button } from '#lib/components/button/index.js';
+	import { MapPin } from '#lib/components/map-pin/index.js';
 	import Field from '#lib/components/field/Field.svelte';
 	import { TextInput } from '#lib/components/text-input/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { validateLayout } from '#lib/studio/layout.js';
 
-	type Details = { name: string; address: string; city: string };
+	/** The details; `lat` and `lng` only when a refused post gives back what was typed. */
+	type Details = { name: string; address: string; city: string; lat?: string; lng?: string };
 	/** As `#lib/server/venue-form.js` names them. */
-	type VenueFormField = 'name' | 'address' | 'city' | 'layouts';
+	type VenueFormField = 'name' | 'address' | 'city' | 'location' | 'layouts';
 	/** The page's `form`: what the action answered, in any of its shapes. */
 	type Result =
 		| {
@@ -138,6 +141,12 @@
 		</Field>
 	</section>
 
+	<MapPin
+		lat={details.lat ?? (coordinates ? String(coordinates.lat) : '')}
+		lng={details.lng ?? (coordinates ? String(coordinates.lng) : '')}
+		error={fields.has('location') ? m.map_pin_invalid() : undefined}
+	/>
+
 	<section aria-labelledby="{uid}-layouts" class="flex flex-col gap-5">
 		<div class="flex flex-col gap-1">
 			<h2 id="{uid}-layouts" class="font-display text-2xl uppercase">{m.venue_layouts()}</h2>
@@ -191,11 +200,6 @@
 
 	<input type="hidden" name="layouts" value={JSON.stringify(layouts)} />
 	{#if version !== null}<input type="hidden" name="version" value={version} />{/if}
-	{#if coordinates}<input
-			type="hidden"
-			name="coordinates"
-			value={JSON.stringify(coordinates)}
-		/>{/if}
 
 	<div class="flex flex-col gap-3" aria-live="polite">
 		{#if result?.failure}

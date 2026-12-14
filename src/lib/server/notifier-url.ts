@@ -27,14 +27,25 @@ export const eventChannelUrl = (origin: string, eventId: string) =>
  * while the gateway's address is known only at run time. Adds the origin to `connect-src` and
  * nothing else; a policy without that directive is left alone.
  */
-export function allowConnect(policy: string, origin: string): string {
+export const allowConnect = (policy: string, origin: string): string =>
+	allowSource(policy, 'connect-src', origin);
+
+/**
+ * Adds an origin to one directive of a CSP, once; a policy without that directive is left
+ * alone. The Studio's venue pages use it for OpenStreetMap's tiles in `img-src` (F4 b3).
+ */
+export function allowSource(policy: string, name: string, origin: string): string {
 	return policy
 		.split(';')
 		.map((d) => {
 			const directive = d.trim();
-			return directive.startsWith('connect-src ') && !directive.split(' ').includes(origin)
+			return directive.startsWith(`${name} `) && !directive.split(' ').includes(origin)
 				? `${directive} ${origin}`
 				: directive;
 		})
 		.join('; ');
 }
+
+/** The pages that may show the pin picker's map (F4 b3): a venue, new or saved. */
+export const showsMap = (routeId: string | null) =>
+	routeId === '/studio/venues/new' || routeId === '/studio/venues/[id]';

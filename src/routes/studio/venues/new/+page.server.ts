@@ -24,10 +24,19 @@ export const actions: Actions = {
 		const e = created.error;
 		if (e.kind === 'unauthorized')
 			sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
-		const { name, address, city } = form.venue;
+		const { name, address, city, coordinates: c } = form.venue;
 		console.error(`venue not created (${e.code}, ${e.requestId})`);
 		if (e.code === 'validation_failed')
-			return fail(400, invalid(['layouts'], { name, address, city }));
+			return fail(
+				400,
+				invalid(['layouts'], {
+					name,
+					address,
+					city,
+					lat: c ? String(c.lat) : '',
+					lng: c ? String(c.lng) : ''
+				})
+			);
 		return fail(503, { failure: 'unavailable' } as VenueFailure);
 	}
 };

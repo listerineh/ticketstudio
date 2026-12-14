@@ -27,13 +27,28 @@ test('no server-only code reaches the browser bundle', () => {
  * the root layout and the route's page, with every static import and the startup's dynamic
  * ones (the client router is a dynamic import of the entry; leaving it out undercounted every
  * page by about 16 KB until 2026-11-30). The route's own layouts count too. Other routes'
- * nodes, loaded only on navigation, stay out. Read from the Vite manifest.
+ * nodes, loaded only on navigation, stay out. So do the modules a page imports only when the
+ * visitor asks for them (ON_DEMAND): the pin picker's map (F4 b3). Read from the Vite manifest.
  */
 function routeJsGzip(page: string): number {
-	const manifest = JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8')) as Record<
-		string,
-		{ file: string; imports?: string[]; dynamicImports?: string[]; isEntry?: boolean }
-	>;
+	return [...firstLoad(page)].filter((f) => f.endsWith('.js')).reduce((sum, f) => sum + gzip(f), 0);
+}
+
+const gzip = (file: string) => gzipSync(readFileSync(join(CLIENT, file)), { level: 9 }).length;
+
+type Manifest = Record<
+	string,
+	{ file: string; imports?: string[]; dynamicImports?: string[]; isEntry?: boolean }
+>;
+const manifest = (): Manifest =>
+	JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8')) as Manifest;
+
+/** Imported only when the visitor asks: Leaflet behind "Show the map" (decision 1 of F4 b). */
+const ON_DEMAND = ['src/lib/components/map-pin/leaflet-map.ts'];
+
+/** The files a first visit to a route downloads (see routeJsGzip). */
+function firstLoad(page: string): Set<string> {
+	const manifest_ = manifest();
 	const generated = readFileSync('.svelte-kit/generated/build/client-optimized/app.js', 'utf8');
 	// `"/events/[slug]": [~8,[3]]`: the page's node, then its layouts' (0, the root, is implied).
 	const route = new RegExp(
@@ -43,22 +58,22 @@ function routeJsGzip(page: string): number {
 	const nodes = ['0', route[1], ...(route[2] ? route[2].split(',') : [])].join('|');
 	const files = new Set<string>();
 	const walk = (key: string) => {
-		const entry = manifest[key];
+		const entry = manifest_[key];
 		if (!entry || files.has(entry.file)) return;
 		files.add(entry.file);
 		entry.imports?.forEach(walk);
-		entry.dynamicImports?.filter((k) => !k.includes('/nodes/')).forEach(walk);
+		entry.dynamicImports
+			?.filter((k) => !k.includes('/nodes/') && !ON_DEMAND.includes(k))
+			.forEach(walk);
 	};
-	Object.keys(manifest)
+	Object.keys(manifest_)
 		.filter(
 			(k) =>
-				manifest[k].isEntry &&
+				manifest_[k].isEntry &&
 				new RegExp(`(entry|payload|app)\\.js$|nodes/(${nodes})\\.js$`).test(k)
 		)
 		.forEach(walk);
-	return [...files]
-		.filter((f) => f.endsWith('.js'))
-		.reduce((sum, f) => sum + gzipSync(readFileSync(join(CLIENT, f)), { level: 9 }).length, 0);
+	return files;
 }
 
 test('the home page ships at most 60 KB of JavaScript, gzipped (SPEC-discovery budget, F4 a3)', () => {
@@ -130,6 +145,20 @@ test('the venue editor ships at most 90 KB of JavaScript, gzipped (budget set in
 	const kb = routeJsGzip('/studio/venues/[id]') / 1024;
 	console.log(`venue editor JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(90);
+});
+
+test('the venue editor loads Leaflet only when the map opens (F4 b3, decision 1)', () => {
+	const all = manifest();
+	const map = all[ON_DEMAND[0]];
+	expect(map, 'the map module is its own chunk').toBeDefined();
+	// Leaflet's code and the map module's chunk: what "Show the map" downloads.
+	const leaflet = Object.entries(all).find(([k]) => k.includes('node_modules/leaflet/'))?.[1];
+	const chunks = new Set([map.file, ...(leaflet ? [leaflet.file] : [])]);
+	for (const page of ['/studio/venues/[id]', '/studio/venues/new'])
+		for (const f of chunks) expect(firstLoad(page), `${page} loads ${f} first`).not.toContain(f);
+	const kb = [...chunks].reduce((sum, f) => sum + gzip(f), 0) / 1024;
+	console.log(`map on demand (Leaflet and the picker's map): ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeGreaterThan(0);
 });
 
 test('the wizard ships at most 90 KB of JavaScript, gzipped (SPEC-studio budget, F3 d3)', () => {
