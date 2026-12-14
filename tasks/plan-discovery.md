@@ -26,7 +26,7 @@ What a buyer gets: the home page lists the upcoming events of one city, soonest 
 
 ### Checkpoint (a)
 
-- [ ] Both CIs green; the contract files byte-identical.
+- [x] Both CIs green; the contract files byte-identical. Done 2026-12-14: TicketStudio `1b9ba49` and `160d63a`, ticketmesh `78356e5`, every job green; 52 contract files identical.
 - [x] TicketStudio's e2e on the mock and against ticketmesh, ticketmesh's `make e2e`, the catalog integration tests and `make load-discovery`, all by the owner; budgets and axe recorded in verified-facts. Done 2026-12-14 (the D7 test's data assumption fixed in `6583492`); ticketmesh's e2e runs in its CI.
 - [x] Docs improved in both repos (2026-12-14): README en/es, architecture and C4 (the discovery list in the BFF view, the cities route), SPEC-discovery's C12 and C13 marked built, the contracts README, plans and todos. Both C4 exports rendered again by the owner.
 - [x] Architecture and process review, then slice (b) planned in detail with its decisions proposed (2026-12-14; the review found the home page's CLS over budget, fixed in a4, and a flaky race test, fixed in `0da8f4c`).
