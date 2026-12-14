@@ -9,6 +9,7 @@ import { addUser, createBusiness, findUser, issueTokens, refresh } from './accou
 import type { z } from 'zod';
 import {
 	EVENT_PAGE,
+	NEAR,
 	Timestamp,
 	EventDraftCreate,
 	EventDraftPatch,
@@ -33,6 +34,7 @@ import {
 	createEvent,
 	draftOf,
 	eventById,
+	eventsNear,
 	publicEvent,
 	publicEventBySlug,
 	patchDraft,
@@ -180,6 +182,31 @@ export const handlers = [
 	}),
 	// C13: the cities with upcoming published events. Before `/v1/events/:id`, as in catalog.
 	http.get(`${GATEWAY}/v1/events/cities`, () => HttpResponse.json(citiesOnSale())),
+	// C14: published events with a pin near a point, nearest first. Before `/v1/events/:id` too.
+	http.get(`${GATEWAY}/v1/events/near`, ({ request }) => {
+		const query = new URL(request.url).searchParams;
+		const number = (name: string) => {
+			const raw = query.get(name);
+			return raw === null || raw.trim() === '' ? undefined : Number(raw);
+		};
+		const lat = number('lat');
+		const lng = number('lng');
+		if (lat === undefined || !Number.isFinite(lat) || lat < -90 || lat > 90)
+			return errorResponse(400, 'validation_failed', 'lat: -90 to 90');
+		if (lng === undefined || !Number.isFinite(lng) || lng < -180 || lng > 180)
+			return errorResponse(400, 'validation_failed', 'lng: -180 to 180');
+		const radiusKm = number('radiusKm') ?? NEAR.radiusKm.default;
+		if (!Number.isFinite(radiusKm) || radiusKm < NEAR.radiusKm.min || radiusKm > NEAR.radiusKm.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`radiusKm: ${NEAR.radiusKm.min} to ${NEAR.radiusKm.max}`
+			);
+		const offset = number('offset') ?? 0;
+		if (!Number.isInteger(offset) || offset < 0 || offset >= NEAR.results)
+			return errorResponse(400, 'validation_failed', `offset: 0 to ${NEAR.results - 1}`);
+		return HttpResponse.json(eventsNear({ point: { lat, lng }, radiusKm, offset }));
+	}),
 	http.get(`${GATEWAY}/v1/events/slug/:slug`, ({ params }) => {
 		const event = publicEventBySlug(String(params.slug));
 		return event

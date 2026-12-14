@@ -71,7 +71,7 @@ export const sample = {
 		id: EVENT_ID,
 		slug: 'sample-night',
 		name: 'Sample night (sample data)',
-		venue: { name: 'Sample hall', city: 'Quito' },
+		venue: { name: 'Sample hall', city: 'Quito', coordinates: { lat: -0.21289, lng: -78.49428 } },
 		startsAt: '2027-02-12T21:00:00-05:00',
 		currency: 'USD',
 		seatMap: {

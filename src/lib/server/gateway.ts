@@ -16,6 +16,7 @@ import {
 	Availability,
 	CatalogEvent,
 	CityList,
+	EventNearPage,
 	EventDraft,
 	type EventDraftCreate,
 	type EventDraftPatch,
@@ -225,6 +226,16 @@ export function createGateway(options: GatewayOptions) {
 		},
 		/** The cities with upcoming published events, most events first (C13). */
 		cities: () => call({ method: 'GET', path: '/v1/events/cities', schema: CityList }),
+		/**
+		 * Published events with a pin within `radiusKm` of a point (catalog's default: 25 km), nearest
+		 * first, 20 a page from `offset` (C14). The caller rounds the point first (F4 slice c).
+		 */
+		eventsNear: (q: { lat: number; lng: number; radiusKm?: number; offset?: number }) => {
+			const params = new URLSearchParams({ lat: String(q.lat), lng: String(q.lng) });
+			if (q.radiusKm !== undefined) params.set('radiusKm', String(q.radiusKm));
+			if (q.offset) params.set('offset', String(q.offset));
+			return call({ method: 'GET', path: `/v1/events/near?${params}`, schema: EventNearPage });
+		},
 		getEventBySlug: (slug: string) =>
 			call({ method: 'GET', path: `/v1/events/slug/${seg(slug)}`, schema: CatalogEvent }),
 		getEvent: (id: string) =>

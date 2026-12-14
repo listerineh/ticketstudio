@@ -8,6 +8,8 @@ import {
 	citiesOnSale,
 	createEvent,
 	draftOf,
+	eventsNear,
+	metresBetween,
 	patchDraft,
 	publicEvent,
 	publicEventBySlug,
@@ -307,9 +309,9 @@ describe('cities with events on sale (C13)', () => {
 
 	it('counts each city’s upcoming published events, most first, then by name', () => {
 		expect(citiesOnSale(NOW).items).toEqual([
-			{ key: 'cuenca', name: 'Cuenca', events: 1 },
-			{ key: 'guayaquil', name: 'Guayaquil', events: 1 },
-			{ key: 'quito', name: 'Quito', events: 1 }
+			{ key: 'cuenca', name: 'Cuenca', events: 1, center: { lat: -2.89993, lng: -79.00453 } },
+			{ key: 'guayaquil', name: 'Guayaquil', events: 1, center: { lat: -2.18961, lng: -79.88621 } },
+			{ key: 'quito', name: 'Quito', events: 1, center: { lat: -0.21289, lng: -78.49428 } }
 		]);
 	});
 
@@ -319,7 +321,12 @@ describe('cities with events on sale (C13)', () => {
 			member
 		);
 		expect(publishEvent(later.ok ? later.event.id : '', member, NOW).ok).toBe(true);
-		expect(citiesOnSale(NOW).items[0]).toEqual({ key: 'quito', name: 'Quito', events: 2 });
+		expect(citiesOnSale(NOW).items[0]).toEqual({
+			key: 'quito',
+			name: 'Quito',
+			events: 2,
+			center: { lat: -0.21289, lng: -78.49428 }
+		});
 	});
 
 	it('centres a city on the mean of its events’ pins, to 5 decimals, leaving out the unpinned (C15)', () => {
@@ -336,16 +343,81 @@ describe('cities with events on sale (C13)', () => {
 			key: 'quito',
 			name: 'Quito',
 			events: 3,
-			center: { lat: -0.15, lng: -78.45 }
+			center: { lat: -0.17096, lng: -78.46476 }
 		});
 	});
 
 	it('gives no centre to a city whose events have no pin', () => {
-		for (const city of citiesOnSale(NOW).items) expect(city).not.toHaveProperty('center');
+		const made = createEvent(
+			{ ...input('loja-show'), venue: { name: 'Hall', city: 'Loja' } },
+			member
+		);
+		expect(publishEvent(made.ok ? made.event.id : '', member, NOW).ok).toBe(true);
+		const loja = citiesOnSale(NOW).items.find((c) => c.key === 'loja');
+		expect(loja).toEqual({ key: 'loja', name: 'Loja', events: 1 });
 	});
 
 	it('leaves out a city whose events are all past', () => {
 		const after = new Date('2027-03-10T00:00:00Z');
 		expect(citiesOnSale(after).items.map((c) => c.key)).toEqual(['guayaquil']);
+	});
+});
+
+describe('events near a point (C14, F4 slice c)', () => {
+	const NOW = new Date('2026-12-11T12:00:00Z');
+	const QUITO = { lat: -0.21289, lng: -78.49428 };
+	/** Between Cuenca and Guayaquil: 35 km from Cuenca's sample theatre, 91 km from Guayaquil's hall. */
+	const BETWEEN = { lat: -2.7, lng: -79.25 };
+	const near = (point: { lat: number; lng: number }, radiusKm = 25, offset = 0) =>
+		eventsNear({ point, radiusKm, offset }, NOW);
+
+	it('measures great-circle metres as `$geoNear` does', () => {
+		expect(metresBetween(QUITO, QUITO)).toBe(0);
+		// One degree of latitude on a sphere of radius 6,378,100 m.
+		expect(metresBetween({ lat: 0, lng: 0 }, { lat: 1, lng: 0 })).toBe(111_319);
+	});
+
+	it('lists the pinned events within the radius, nearest first, with their distance', () => {
+		const page = near(BETWEEN, 100);
+		expect(page.items.map((e) => e.id)).toEqual([MIXED_EVENT_ID, LARGE_EVENT_ID]);
+		const [first, second] = page.items.map((e) => e.distanceMetres);
+		expect(first).toBeLessThan(second);
+		expect(first).toBe(metresBetween(BETWEEN, page.items[0].venue.coordinates!));
+		expect(page.nextOffset).toBeUndefined();
+		expect(page.items.map((e) => e.distanceMetres)).toEqual([35_217, 90_745]);
+		expect(near(BETWEEN, 25).items).toEqual([]);
+		expect(near(QUITO).items.map((e) => [e.id, e.distanceMetres])).toEqual([[sample.event.id, 0]]);
+	});
+
+	it('leaves out events without a pin, and ones that started over 3 hours ago', () => {
+		const bare = createEvent(input('no-pin-show'), member);
+		const id = bare.ok ? bare.event.id : '';
+		expect(publishEvent(id, member, NOW).ok).toBe(true);
+		expect(near(QUITO, 100).items.map((e) => e.id)).not.toContain(id);
+		const later = new Date(Date.parse(sample.event.startsAt) + 3.1 * 3_600_000);
+		expect(eventsNear({ point: QUITO, radiusKm: 25, offset: 0 }, later).items).toEqual([]);
+	});
+
+	it('pages 20 at a time by offset, over the 100 nearest at most', () => {
+		for (let i = 1; i <= 110; i += 1) {
+			const made = createEvent(
+				{
+					...input(`near-show-${i}`),
+					venue: {
+						name: 'Hall',
+						city: 'Quito',
+						coordinates: { lat: QUITO.lat, lng: QUITO.lng + i * 1e-4 }
+					}
+				},
+				member
+			);
+			expect(made.ok && publishEvent(made.event.id, member, NOW).ok).toBe(true);
+		}
+		const pages = [0, 20, 40, 60, 80].map((offset) => near(QUITO, 25, offset));
+		expect(pages.map((p) => p.items.length)).toEqual([20, 20, 20, 20, 20]);
+		expect(pages.map((p) => p.nextOffset)).toEqual([20, 40, 60, 80, undefined]);
+		const metres = pages.flatMap((p) => p.items.map((e) => e.distanceMetres));
+		expect(metres).toEqual([...metres].sort((a, b) => a - b));
+		expect(new Set(pages.flatMap((p) => p.items.map((e) => e.id))).size).toBe(100);
 	});
 });

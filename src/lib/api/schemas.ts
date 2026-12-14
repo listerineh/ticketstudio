@@ -208,6 +208,34 @@ export type City = z.infer<typeof City>;
 export const CityList = z.object({ items: z.array(City) });
 export type CityList = z.infer<typeof CityList>;
 
+/**
+ * C14's limits (F4 slice c): the radius in km, 1 to 100, 25 by default; pages of 20 by offset,
+ * over the 100 nearest at most, since a distance order has no stable cursor.
+ */
+export const NEAR = {
+	radiusKm: { min: 1, max: 100, default: 25 },
+	page: 20,
+	results: 100
+} as const;
+
+/** A published event with a pin, and how far it is from the asked point, in metres (C14). */
+export const NearEvent = CatalogEvent.extend({
+	distanceMetres: z.number().int().min(0)
+});
+export type NearEvent = z.infer<typeof NearEvent>;
+
+/** The events near a point, nearest first; `nextOffset` is absent on the last page (C14). */
+export const EventNearPage = z.object({
+	items: z.array(NearEvent).max(NEAR.page),
+	nextOffset: z
+		.number()
+		.int()
+		.min(NEAR.page)
+		.max(NEAR.results - 1)
+		.optional()
+});
+export type EventNearPage = z.infer<typeof EventNearPage>;
+
 /** How many events a page of `GET /v1/business/events` holds: `limit` is 1 to 100, 20 by default. */
 export const EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
 

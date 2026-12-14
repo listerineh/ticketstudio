@@ -20,7 +20,9 @@ import {
 	EventDraft,
 	type EventDraftCreate,
 	type EventDraftPatch,
-	LISTED_AFTER_START_HOURS
+	type EventNearPage,
+	LISTED_AFTER_START_HOURS,
+	NEAR
 } from '#lib/api/schemas.js';
 import { cityKey } from '#lib/discovery/city-key.js';
 import { BUSINESS_ID, sample } from './fixtures.js';
@@ -389,4 +391,43 @@ function meanOf(pins: Coordinates[]): Coordinates {
 		lng: 0
 	});
 	return { lat: round5(sum.lat / pins.length), lng: round5(sum.lng / pins.length) };
+}
+
+/** The Earth's radius MongoDB's `$geoNear` uses on a `2dsphere` index, so the mock's metres match. */
+const EARTH_RADIUS_METRES = 6_378_100;
+
+/** The great-circle distance between two points, in whole metres (haversine). */
+export function metresBetween(a: Coordinates, b: Coordinates): number {
+	const rad = (deg: number) => (deg * Math.PI) / 180;
+	const dLat = rad(b.lat - a.lat);
+	const dLng = rad(b.lng - a.lng);
+	const h =
+		Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+	return Math.round(2 * EARTH_RADIUS_METRES * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+
+export interface NearQuery {
+	point: Coordinates;
+	radiusKm: number;
+	offset: number;
+}
+
+/**
+ * `GET /v1/events/near` (C14): published events with a pin, from now minus 3 hours, within
+ * `radiusKm` of the point, nearest first (then soonest, then by id), 20 from `offset`, over the
+ * 100 nearest at most; `nextOffset` is absent on the last page.
+ */
+export function eventsNear(q: NearQuery, now = new Date()): EventNearPage {
+	const near = upcoming(windowStart(now))
+		.flatMap((e) =>
+			e.venue.coordinates
+				? [{ ...e, distanceMetres: metresBetween(q.point, e.venue.coordinates) }]
+				: []
+		)
+		.filter((e) => e.distanceMetres <= q.radiusKm * 1000)
+		.sort((a, b) => a.distanceMetres - b.distanceMetres || soonerFirst(a, b))
+		.slice(0, NEAR.results);
+	const items = near.slice(q.offset, q.offset + NEAR.page);
+	const next = q.offset + NEAR.page;
+	return next < near.length ? { items, nextOffset: next } : { items };
 }

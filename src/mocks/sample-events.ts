@@ -14,7 +14,7 @@ export const mixedEventData = {
 	id: MIXED_EVENT_ID,
 	slug: 'sample-band-live',
 	name: 'Sample band live (sample data)',
-	venue: { name: 'Sample theatre', city: 'Cuenca' },
+	venue: { name: 'Sample theatre', city: 'Cuenca', coordinates: { lat: -2.89993, lng: -79.00453 } },
 	startsAt: '2027-03-06T20:30:00-05:00',
 	currency: 'USD',
 	seatMap: {
@@ -50,7 +50,11 @@ export const largeEventData = {
 	id: LARGE_EVENT_ID,
 	slug: 'sample-large-hall',
 	name: 'Sample orchestra (sample data)',
-	venue: { name: 'Sample hall', city: 'Guayaquil' },
+	venue: {
+		name: 'Sample hall',
+		city: 'Guayaquil',
+		coordinates: { lat: -2.18961, lng: -79.88621 }
+	},
 	startsAt: '2027-04-10T19:00:00-05:00',
 	currency: 'USD',
 	seatMap: {

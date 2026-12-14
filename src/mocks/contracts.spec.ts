@@ -93,6 +93,11 @@ describe('the mock keeps the contract', () => {
 		expectContract('catalog.event-page', (await call('GET', '/v1/events')).body);
 		expectContract('catalog.event-page', (await call('GET', '/v1/events?city=quito&limit=1')).body);
 		expectContract('catalog.city-list', (await call('GET', '/v1/events/cities')).body);
+		expectContract(
+			'catalog.event-near-page',
+			(await call('GET', '/v1/events/near?lat=-2.7&lng=-79.25&radiusKm=100')).body
+		);
+		expectContract('error', (await call('GET', '/v1/events/near?lat=0')).body);
 		expectContract('error', (await call('GET', '/v1/events?limit=0')).body);
 		expectContract('catalog.event', (await call('GET', `/v1/events/${MIXED_EVENT_ID}`)).body);
 		expectContract('catalog.event', (await call('GET', '/v1/events/slug/sample-band-live')).body);

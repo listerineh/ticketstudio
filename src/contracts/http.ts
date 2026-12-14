@@ -25,6 +25,7 @@ import {
 	EventIncomplete,
 	ErrorEnvelope,
 	EventChannelMessage,
+	EventNearPage,
 	EventPage,
 	Hold,
 	LimitExceeded,
@@ -128,6 +129,15 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 				{ key: 'cuenca', name: 'Cuenca', events: 1 }
 			]
 		}
+	},
+	{
+		name: 'catalog.event-near-page',
+		contract: 'C14',
+		sentBy: ['GET /v1/events/near → 200'],
+		description:
+			'Published events with a pin (C15) within `radiusKm` of a point, nearest first, each the C12 card plus `distanceMetres` (whole metres, on a sphere of radius 6,378,100 m, as `$geoNear` measures). Like C12, only events from now minus 3 hours. `lat` -90 to 90 and `lng` -180 to 180 are required; `radiusKm` is 1 to 100, 25 by default; pages of 20 by `offset` (0 to 99) over the 100 nearest at most, and `nextOffset` is absent on the last page, since a distance order has no stable cursor. Events without a pin are not listed. A bad query is 400 `validation_failed`. Public; TicketStudio rounds the point to about 1 km before asking (F4 slice c).',
+		schema: EventNearPage,
+		example: { items: [{ ...sample.event, distanceMetres: 1240 }] }
 	},
 	{
 		name: 'catalog.event-draft',

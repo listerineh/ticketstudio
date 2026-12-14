@@ -121,6 +121,33 @@ describe('gateway client: happy paths against the mock', () => {
 		]);
 	});
 
+	it('lists the pinned events near a point, nearest first, with their distance (C14)', async () => {
+		const gw = gateway({ strict: true });
+		const quito = await gw.eventsNear({ lat: -0.21, lng: -78.49 });
+		expect(quito.ok && quito.value.items.map((e) => e.id)).toEqual([EVENT_ID]);
+		expect(quito.ok && quito.value.items[0].distanceMetres).toBeGreaterThan(0);
+		expect(quito.ok && quito.value.nextOffset).toBeUndefined();
+		const wide = await gw.eventsNear({ lat: -2.7, lng: -79.25, radiusKm: 100 });
+		expect(wide.ok && wide.value.items.map((e) => e.id)).toEqual([MIXED_EVENT_ID, LARGE_EVENT_ID]);
+		const none = await gw.eventsNear({ lat: 40.4, lng: -3.7 });
+		expect(none.ok && none.value.items).toEqual([]);
+	});
+
+	it('a point out of range, a bad radius or offset is a validation error (C14)', async () => {
+		const gw = gateway();
+		for (const q of [
+			{ lat: 91, lng: 0 },
+			{ lat: 0, lng: -181 },
+			{ lat: 0, lng: 0, radiusKm: 0 },
+			{ lat: 0, lng: 0, radiusKm: 101 },
+			{ lat: 0, lng: 0, offset: 100 },
+			{ lat: 0, lng: 0, offset: 2.5 }
+		]) {
+			const result = await gw.eventsNear(q);
+			expect(!result.ok && result.error.status, JSON.stringify(q)).toBe(400);
+		}
+	});
+
 	it('a bad list query is a validation error, a foreign cursor too', async () => {
 		const gw = gateway();
 		for (const q of [{ limit: 101 }, { from: 'tomorrow' }, { cursor: 'nope' }]) {
