@@ -416,6 +416,6 @@
 	"near_empty_body": "Look a little further, or browse by city.",
 	"near_wider": "Look within {radius} km",
 	"near_more": "More nearby",
-	"city_option_far": "{city}, about {distance} away: {count} on sale",
+	"city_option_far": "{city} · {distance}: {count} on sale",
 	"near_none_body": "Nothing within 100 km either. These cities are the nearest with events on sale."
 }
