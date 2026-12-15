@@ -10,7 +10,13 @@ import { resetOrders, settleOrders } from '../../mocks/orders.js';
 import { LARGE_EVENT_ID, MIXED_EVENT_ID } from '../../mocks/venues.js';
 import { DRAFT_EVENT_ID, resetCatalog } from '../../mocks/catalog.js';
 import { resetVenues } from '../../mocks/venue-library.js';
-import { BUSINESS_ID, mockJwt } from '../../mocks/fixtures.js';
+import {
+	markReferralUsed,
+	plainReferral,
+	resetReferrals,
+	sampleReferral
+} from '../../mocks/referrals.js';
+import { BUSINESS_ID, QUIET_BUSINESS_ID, mockJwt } from '../../mocks/fixtures.js';
 import { HoldInput, OrderInput } from '#lib/api/schemas.js';
 import { ContractError, createGateway } from './gateway.js';
 
@@ -23,6 +29,7 @@ afterEach(() => {
 	resetAccounts();
 	resetCatalog();
 	resetVenues();
+	resetReferrals();
 });
 afterAll(() => mockGateway.close());
 
@@ -1168,5 +1175,66 @@ describe('gateway client: the venue library (C10)', () => {
 		expect(!wrong.ok && wrong.error.details).toEqual([
 			{ path: 'layouts.0.blocks.1.id', message: 'duplicate block id' }
 		]);
+	});
+});
+
+describe('gateway client: referral codes (C16)', () => {
+	const owner = () =>
+		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+	const input = { code: 'SPEC-1', label: 'Spec', discount: null, maxTickets: null };
+
+	it('lists an event’s codes newest first, page by page', async () => {
+		const gw = gateway();
+		const first = await gw.referrals(owner(), EVENT_ID, { limit: 1 });
+		if (!first.ok) throw new Error('list');
+		expect(first.value.items).toEqual([sampleReferral]);
+		expect(first.value.nextCursor).not.toBeNull();
+		const second = await gw.referrals(owner(), EVENT_ID, {
+			limit: 1,
+			cursor: first.value.nextCursor!
+		});
+		expect(second.ok && second.value).toEqual({ items: [plainReferral], nextCursor: null });
+		const bad = await gw.referrals(owner(), EVENT_ID, { cursor: 'not-a-cursor' });
+		expect(!bad.ok && [bad.error.status, bad.error.code]).toEqual([400, 'invalid_cursor']);
+	});
+
+	it('creates a code, then a taken one is conflict code_taken', async () => {
+		const gw = gateway();
+		const created = await gw.createReferral(owner(), EVENT_ID, input);
+		if (!created.ok) throw new Error('create');
+		expect(created.status).toBe(201);
+		expect(created.value).toMatchObject({ ...input, eventId: EVENT_ID, active: true, used: false });
+		const again = await gw.createReferral(owner(), EVENT_ID, input);
+		expect(!again.ok && [again.error.kind, again.error.code]).toEqual(['conflict', 'code_taken']);
+	});
+
+	it('a draft or another business’s event is not_found', async () => {
+		const gw = gateway();
+		const draft = await gw.createReferral(owner(), DRAFT_EVENT_ID, input);
+		expect(!draft.ok && draft.error.kind).toBe('not_found');
+		const rival = mockJwt('member-2', ['business'], 900, Date.now(), {
+			business_id: QUIET_BUSINESS_ID
+		});
+		const theirs = await gw.referrals(rival, EVENT_ID);
+		expect(!theirs.ok && theirs.error.kind).toBe('not_found');
+	});
+
+	it('a used code keeps its discount (conflict referral_used) but still turns off', async () => {
+		const gw = gateway();
+		markReferralUsed(sampleReferral.code);
+		const discount = await gw.patchReferral(owner(), EVENT_ID, sampleReferral.code, {
+			discount: { kind: 'fixed', amountCents: 500 }
+		});
+		expect(!discount.ok && [discount.error.kind, discount.error.code]).toEqual([
+			'conflict',
+			'referral_used'
+		]);
+		const off = await gw.patchReferral(owner(), EVENT_ID, sampleReferral.code, { active: false });
+		expect(off.ok && [off.value.active, off.value.used]).toEqual([false, true]);
+	});
+
+	it('a buyer is refused', async () => {
+		const buyer = await gateway().referrals(mockJwt('buyer-1', ['buyer']), EVENT_ID);
+		expect(!buyer.ok && [buyer.error.status, buyer.error.code]).toEqual([403, 'insufficient_role']);
 	});
 });

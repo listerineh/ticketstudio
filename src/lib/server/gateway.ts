@@ -34,6 +34,10 @@ import {
 	Order,
 	OrderPage,
 	type OrderInput,
+	Referral,
+	type ReferralInput,
+	ReferralPage,
+	type ReferralPatch,
 	Registered,
 	SeatSummary,
 	WsTicket
@@ -307,6 +311,45 @@ export function createGateway(options: GatewayOptions) {
 		/** The whole venue, with the version it was read at; `conflict` (409) when it moved on. */
 		putVenue: (token: string, id: string, body: VenueUpdate) =>
 			call({ method: 'PUT', path: `/v1/business/venues/${seg(id)}`, schema: Venue, token, body }),
+
+		// promotions: an event's referral codes (C16)
+		/**
+		 * One of the caller's business's published events' codes, the newest first: one page and
+		 * the next cursor. A draft, another business's event or an unknown one is `not_found`.
+		 */
+		referrals: (token: string, eventId: string, q: { limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({
+				method: 'GET',
+				path: `/v1/business/events/${seg(eventId)}/referrals${qs}`,
+				schema: ReferralPage,
+				token
+			});
+		},
+		/** `conflict` with code `code_taken` (409) when any event on the platform has the code. */
+		createReferral: (token: string, eventId: string, body: ReferralInput) =>
+			call({
+				method: 'POST',
+				path: `/v1/business/events/${seg(eventId)}/referrals`,
+				schema: Referral,
+				token,
+				body
+			}),
+		/**
+		 * A merge patch of one code. A new discount on a code an order used is `conflict` with code
+		 * `referral_used` (409); the label, the cap and on or off always change.
+		 */
+		patchReferral: (token: string, eventId: string, code: string, body: ReferralPatch) =>
+			call({
+				method: 'PATCH',
+				path: `/v1/business/events/${seg(eventId)}/referrals/${seg(code)}`,
+				schema: Referral,
+				token,
+				body
+			}),
 
 		// inventory
 		seats: (eventId: string) =>
