@@ -28,6 +28,9 @@ async function openReferrals(page: Page, lang = '') {
 }
 
 const codeRow = (page: Page, code: string) => page.locator(`li[data-code="${code}"]`);
+/** The page's "Code … created" line; each code's share component has a status of its own. */
+const createdLine = (page: Page) =>
+	page.getByRole('status').filter({ hasText: /^Code .* created/ });
 
 test('a business creates a code with a suggested name, shares its link and turns it off', async ({
 	page
@@ -36,9 +39,9 @@ test('a business creates a code with a suggested name, shares its link and turns
 	await page.getByRole('link', { name: 'Referral codes' }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Referral codes');
 
-	await page.getByLabel(/^Who it is for/).fill(`E2E radio ${run}`);
+	await page.getByLabel(/^Who it is for/).fill(`Radio ${run}`);
 	const code = page.getByRole('textbox', { name: 'Code', exact: true });
-	await expect(code).toHaveValue(new RegExp(`^E2E-RADIO-${run}-[A-HJ-NP-Z2-9]{3}$`));
+	await expect(code).toHaveValue(new RegExp(`^RADIO-${run}-[A-HJ-NP-Z2-9]{3}$`));
 	const created = await code.inputValue();
 	await page.getByRole('radio', { name: 'A fixed amount' }).check();
 	await expect(page.getByLabel(/^Percentage off/)).toBeHidden();
@@ -46,9 +49,7 @@ test('a business creates a code with a suggested name, shares its link and turns
 	await page.getByLabel(/^Ticket cap/).fill('10');
 	await page.getByRole('button', { name: 'Create the code' }).click();
 
-	await expect(page.getByRole('status')).toHaveText(
-		`Code ${created} created. Its link is in the list.`
-	);
+	await expect(createdLine(page)).toHaveText(`Code ${created} created. Its link is in the list.`);
 	const row = codeRow(page, created);
 	await expect(row).toContainText('$2.50 off each ticket');
 	await expect(row).toContainText('Up to 10 tickets');
@@ -76,19 +77,19 @@ test.describe('without JavaScript', () => {
 	test('the code is made from the name, and a wrong percentage is named', async ({ page }) => {
 		await openReferrals(page);
 		await page.goto(`/studio/events/${await eventId()}/referrals`);
-		await page.getByLabel(/^Who it is for/).fill(`E2E nojs ${run}`);
+		await page.getByLabel(/^Who it is for/).fill(`Nojs ${run}`);
 		await page.getByRole('radio', { name: 'A percentage' }).check();
 		// Both kinds' fields show, each saying which kind it is for.
 		await expect(page.getByLabel(/^Amount off each ticket/)).toBeVisible();
 		await page.getByLabel(/^Percentage off/).fill('101');
 		await page.getByRole('button', { name: 'Create the code' }).click();
 		await expect(page.getByText('Type a whole number from 1 to 100.')).toBeVisible();
-		await expect(page.getByLabel(/^Who it is for/)).toHaveValue(`E2E nojs ${run}`);
+		await expect(page.getByLabel(/^Who it is for/)).toHaveValue(`Nojs ${run}`);
 
 		await page.getByLabel(/^Percentage off/).fill('100');
 		await page.getByRole('button', { name: 'Create the code' }).click();
-		const status = page.getByRole('status');
-		await expect(status).toHaveText(new RegExp(`^Code E2E-NOJS-${run}-[A-HJ-NP-Z2-9]{3} created`));
+		const status = createdLine(page);
+		await expect(status).toHaveText(new RegExp(`^Code NOJS-${run}-[A-HJ-NP-Z2-9]{3} created`));
 		const created = (await status.textContent())!.split(' ')[1];
 		await expect(codeRow(page, created)).toContainText('100% off the order');
 	});
@@ -105,9 +106,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				await page.goto(url);
 				if (!lang) {
 					// At least one code in the list, whatever the other tests have made so far.
-					await page.getByLabel(/^Who it is for/).fill(`E2E axe ${colorScheme} ${run}`);
+					await page.getByLabel(/^Who it is for/).fill(`Axe ${colorScheme} ${run}`);
 					await page.getByRole('button', { name: 'Create the code' }).click();
-					await expect(page.getByRole('status')).toContainText('created');
+					await expect(createdLine(page)).toContainText('created');
 				}
 				await expect(page.locator('li[data-code]').first()).toBeVisible();
 				await page.addScriptTag({ path: axePath });
