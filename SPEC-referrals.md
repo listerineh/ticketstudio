@@ -62,7 +62,7 @@ src/mocks/                                 C16–C19 in the mock, with its tests
 
 ## Testing strategy
 
-- Server unit tests: the cookie (signing, 7 days, last wins, per event), the link route (unknown code, code off, rate limit).
+- Server unit tests: the cookie (7 days, last wins, per event, at most 20 events), the link route (unknown code, code off, rate limit).
 - The mock prices orders with codes exactly as decision 3 says, tested against ticketmesh's examples.
 - e2e on both stacks: a link discounts an order and shows in the Studio's results; a 100% code gives a paid, free ticket with no card; a stopped code gives no discount; without JavaScript every form still works; axe at 0.
 - ticketmesh: unit tests of the price with every discount kind, an integration test that a paid order counts once per code, and its e2e.
@@ -71,7 +71,7 @@ src/mocks/                                 C16–C19 in the mock, with its tests
 
 - Always: the price and the discount come from ticketmesh, never computed in the browser; the event page stays cacheable.
 - Ask first: a new dependency, a contract change beyond C16–C19, a budget change.
-- Never: put the code or the buyer's identity in an analytics URL; trust a cookie value that is not signed.
+- Never: put the code or the buyer's identity in an analytics URL; trust the referral cookie for anything but naming a code, which ticketmesh checks (the cookie is not signed since slice b's decision 2).
 
 ## Order of work (vertical slices)
 

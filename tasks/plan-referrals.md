@@ -64,8 +64,13 @@ A buyer opens `/r/{code}` from a promoter's post and lands on the event's own pa
 
 - [ ] Both CIs green; the contract files byte-identical.
 - [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on the 404. (2026-12-15: mock 168 passed, ticketmesh 162 passed, lapse 3 of 3 on both; ticketmesh `make e2e` at `e348e26`; the event page's JS at 64.0 KB of 64; verified-facts.)
-- [ ] Docs improved in both repos (C17 in the spec and contracts READMEs, `/r` in the C4 BFF diagram, the gateway's public route in ticketmesh's architecture).
-- [ ] Architecture and process review, then slice (c) planned with its decisions proposed.
+- [x] Docs improved in both repos (C17 in the spec and contracts READMEs, `/r` in the C4 BFF diagram, the gateway's public route in ticketmesh's architecture). (2026-12-15: both READMEs en/es rewritten for slices a and b, with the link in each repo's status and roadmap, the buyer's and the business's lists, `promotions` in TicketStudio's diagram and a "Referral links" note on the cookies; the spec's boundaries no longer ask for a signed cookie.)
+- [x] Architecture and process review, then slice (c) planned with its decisions proposed. (2026-12-15, below.) Review:
+  - The design matches the spec and ADR 0013, with one amendment the owner made during b3 (decision 4: previews share one fixed hash, at most one visit per code and day). C17 answers where a code leads only by recording a visit; slice (d)'s results should say that previews may add one a day.
+  - `/r` is a page with server code only (no `+page.svelte`): SvelteKit answers GET and HEAD and renders the root error page for 404 and 429, with words of their own. Simpler than a `+server.ts`, which cannot render the designed error page.
+  - The event page's JavaScript is at 64.0 KB of 64 (the root error page's two new messages; 63.9 before). Nothing in slice (c) touches it, but the next byte breaks the budget: a follow-up in `tasks/todo.md`.
+  - The `/r` limit and the visitor id live per server instance and per browser, as decided (6 and 3). Noted for the first deploy, beside the existing per-instance follow-ups.
+  - Nothing flaky this slice: every e2e passed on its first run on both stacks, twice against ticketmesh.
 
 ## Risks for slice (b)
 
@@ -74,3 +79,40 @@ A buyer opens `/r/{code}` from a promoter's post and lands on the event's own pa
 | A link preview bot is not on the list and counts a visit | Visits are counted per visitor id, which a crawler never keeps, so each crawl counts at most once a day per code; the list grows from what the logs show. |
 | A buyer with cookies off is never attributed             | Accepted: the link still opens the event, and the visit counts each time.                                                                                 |
 | `promotions` is down when a link is opened               | Decision 5: a redirect to the home page and a log line, never a 500; the visit is lost, the buyer is not.                                                 |
+
+## Slice (c): the discount (F4, F5; C18)
+
+A buyer who opened a link sees the discount at checkout, before paying, and on the order. A 100% code ends in a paid order of 0 with no card. ticketmesh prices every order; TicketStudio never computes a price. Results per code are slice (d).
+
+### Decisions this slice needs (proposed 2026-12-15, for the owner to confirm)
+
+1. **Checkout shows a quote from `orders`.** Today checkout shows the hold's own total (C3). With a code, the price depends on `promotions`, so the BFF asks `orders` for a quote: `POST /v1/orders/quote` with `{holdId, referralCode?}` answers `{subtotalCents, discountCents, totalCents, currency, referral}`, priced by the same function as the order and reserving nothing. A new schema, `orders.quote`, so C18 grows by one call (beyond the spec's text, hence this decision). Alternative: the BFF reads the code's discount and computes the total itself, a second copy of the pricing rules.
+2. **The order carries the total the buyer saw.** C5's order gains optional `referralCode` and `expectedTotalCents`. When ticketmesh's price differs from `expectedTotalCents` (the code was turned off, its cap ran out, or `promotions` did not answer), the order is refused with 409 `price_changed` and the new quote, and checkout shows the new total to confirm. No buyer is ever charged something other than what the page showed, and a slow `promotions` never blocks a sale: without an answer the order is priced without the code, as ADR 0013 says, and the buyer confirms that price. Alternative: price without the code silently.
+3. **`orders` asks `promotions` once, with a deadline.** An internal call, not through the gateway: `POST /internal/referrals/{code}/redemptions` with `{orderId, eventId, tickets}`, idempotent by order, answers the discount and the label and reserves the tickets against the cap; the quote asks a read-only twin. `promotions` releases a reservation when it hears `orders.order.cancelled` or `orders.order.expired`, and keeps it on `orders.order.paid`. Its sidecar allows the route for the `orders` service token only. Alternative: `orders` keeps its own copy of the codes from events, so the cap cannot be held exactly.
+4. **A code is ignored, never an error,** when it is unknown, off, or for another event (the spec's C18 rule): the quote then has `referral: null`. **The cap is all or nothing:** an order whose tickets do not all fit under what is left of the cap gets no discount, and the quote says why (`referral.capReached`), so a percentage never applies to part of an order.
+5. **Rounding:** a percentage is taken off the subtotal and rounded to the nearest cent, half up; a fixed amount comes off each ticket and never below 0 (spec decision 3). `totalCents = subtotalCents − discountCents`, never negative. The mock and ticketmesh test the same table of examples.
+6. **Free orders skip payments** (spec decision 6): when the total is 0, the order needs no `paymentToken`; `orders` confirms the hold and publishes `orders.order.paid` with amount 0. A non-zero order without a token stays 422. Checkout shows "Get tickets" with no card list; the order page goes straight to "Paid". With and without JavaScript.
+7. **What the order and its events keep:** C6's order gains optional `subtotalCents`, `discountCents` and `referral: {code, label}`, frozen at placement; `orders.order.paid` gains optional `referral: {code, discountCents, tickets}`, which slice (d) counts. All are new optional fields in the v1 files, which `contracts/tools/http-compat.mjs` allows. Budgets stay: checkout ≤ 60 KB (57.7), the order page ≤ 60 KB (54.6); the event page is not touched.
+
+### Tasks
+
+- [ ] **c1, C18 in the contract and the mock (TicketStudio).** `orders.quote`, the new optional fields on the order input, the order and `orders.order.paid`; the mock prices with codes by decisions 4 and 5 (the table of examples), keeps the cap all or nothing, answers `price_changed`, and pays a free order at once; tests. Size: M.
+- [ ] **c2, redemptions in `promotions` (ticketmesh).** The internal routes, reservations per order against the cap (a row per order, idempotent), released on `orders.order.cancelled` or `expired`; the sidecar rule for `orders`' service token; unit and integration tests. Size: M.
+- [ ] **c3, pricing in `orders` (ticketmesh).** The quote, the price with a code through `promotions` with a deadline, `price_changed`, free orders without `payments`, the new fields on the order and on `orders.order.paid`; tests; e2e through the gateway (a discount, a code off, a free order, a cap that runs out). Size: L, so split into c3a (quote and price) and c3b (free orders) if it grows.
+- [ ] **c4, checkout and the order page (TicketStudio).** The BFF reads `ts_ref` for the hold's event and asks for the quote; checkout shows the subtotal, the discount line with the code's label, and the total; "Get tickets" for 0; `price_changed` shows the new total to confirm; the order page shows the same lines. Without JavaScript too; e2e on both stacks; budgets measured. Size: M.
+
+### Checkpoint (c)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on checkout and the order page with a discount.
+- [ ] Docs improved in both repos (C18 in the specs and contracts READMEs, the saga's free path in ticketmesh's architecture and ADR 0007's note, READMEs en/es).
+- [ ] Architecture and process review, then slice (d) planned with its decisions proposed.
+
+## Risks for slice (c)
+
+| Risk                                                                                   | Mitigation                                                                                                                                                    |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The quote and the order disagree (a code turned off, a cap that runs out between them) | Decision 2: the order carries the total the buyer saw and is refused with the new quote when they differ.                                                     |
+| Two orders race for the last discounted tickets                                        | Decision 3: `promotions` reserves per order in one transaction against the cap; the loser gets no discount and decision 2 shows the new price.                |
+| A reservation is never released (an event lost)                                        | The order's own expiry publishes `orders.order.expired`; the consumer is a durable one, as for published events; an integration test releases on both events. |
+| A free order skips a check that `payments` did                                         | The hold is confirmed by the same saga step as a paid order; only the card call is skipped, and the e2e checks the seats are sold and the order is "Paid".    |
