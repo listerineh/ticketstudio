@@ -105,10 +105,10 @@ What a buyer gets: on the home page, "Near me" asks the browser for their positi
 
 ### Checkpoint (c)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks; ticketmesh's `make e2e`, `make test-catalog-it` and `make load-discovery` with C14; the home's JS and LCP recorded; axe at 0 with near me on, in both languages and themes.
-- [ ] Docs improved in both repos (README en/es, architecture and C4: C14 and the cache headers; SPEC-discovery's C14 and D3 marked built; contracts README).
-- [ ] Architecture and process review, then slice (d), sharing, planned in detail with its decisions proposed.
+- [x] Both CIs green (TicketStudio `2d2bc6d`, ticketmesh `fbe9a45`); the contract files byte-identical (`contracts/http`, 2026-12-14).
+- [x] TicketStudio's e2e on both stacks (mock 151 passed and lapse 3 of 3; ticketmesh 145 passed, 7 mock-only skipped); ticketmesh's `make e2e` (51.7 s, through `make up` and its fixed image check), `make test-catalog-it` (189) and `make load-discovery` with C14 (p95 4.6 ms); home JS 57.6 KB gzip and, near me on, LCP 0.8 s with CLS 0 (Lighthouse 12.6.1 mobile, devtools); axe at 0 with near me on, both languages and themes (2026-12-14).
+- [x] Docs improved in both repos (README en/es status and roadmap, architecture: the near-me cache row and C14 on the home; SPEC-discovery's C14 and D3 marked built; contracts README's C14 row from c2), 2026-12-14.
+- [x] Architecture and process review (follow-ups in `tasks/todo.md` and ticketmesh's `docs/plan.md`), then slice (d), sharing, planned in detail with its decisions proposed (2026-12-14).
 
 ## Risks for slice (c)
 
@@ -119,3 +119,42 @@ What a buyer gets: on the home page, "Near me" asks the browser for their positi
 | Few events have pins, so near me looks empty                             | Only events from a pinned venue are in C14; the venue list's "No location" nudges businesses (b3), and the empty state falls back to the nearest cities. |
 | One cached page per 1 km cell fragments the edge cache                   | 60 s pages with `stale-while-revalidate`; cells near the same events still share the gateway's cached answer (decision 7).                               |
 | Browsers answer geolocation slowly or not at all on desktop              | A 10 s timeout and an old position accepted; the city list never waits for it.                                                                           |
+
+## Slice (d): sharing (D4, D5)
+
+A shared link previews the event (its name, date, venue and city, and an image of its own) and the public event page gets a Share button. The page itself is already public, cached at the edge and tested as such since F2 (`a shared link gets a preview and a cacheable page`); this slice gives it its own image, finishes its tags, and adds the button. ticketmesh needs nothing new: the public event read has carried its cache headers since c3.
+
+### Decisions this slice needs (proposed 2026-12-14)
+
+1. **The image route:** `GET /events/{slug}/og.png` (and `/es/events/{slug}/og.png`), a 1200 × 630 PNG rendered by the BFF from the public event read (C2): the name, the date and the city, on the poster's bands (the home page's pink, orange and green), in the page's language. A draft, an unknown slug or a gateway error gets the brand's `og-default.png` with a 404 or 503, never a broken image.
+2. **The renderer, a new dependency (ask first):** `satori` (layout to SVG) and `@resvg/resvg-js` (SVG to PNG), server only, at versions at least 14 days old, checked against OSV before install; none of it reaches the browser (`tests/bundle.e2e.ts` keeps watching). The alternative, if the owner prefers no dependency: keep `og-default.png` for every event and stop at the tags (decision 7 of the spec allows it).
+3. **One font in the image: Anton,** from `@fontsource/anton`'s `latin-400` WOFF (already installed; satori reads WOFF and TTF, not WOFF2, and Geist ships only as a variable WOFF2 here). Names that Anton's latin subset cannot draw fall back to the default image rather than to boxes.
+4. **Cache:** the image answers `public, max-age=0, s-maxage=86400, stale-while-revalidate=604800`, and the page's `og:image` carries the event's version (`og.png?v=3`), so any edit gets a new URL while one version's image is rendered once a day at most.
+5. **The tags:** `og:image` with its width, height and `og:image:alt` (the name and date), `twitter:card` `summary_large_image`, `og:locale` with its alternate, and `link rel=canonical` without query parameters. No tracking parameters (spec decision 8).
+6. **The Share button** moves the Studio's share and copy code into a design-system component (`src/lib/components/share/`), used by both pages: the system share sheet where there is one, else Copy link with an announced confirmation; without JavaScript, the link as a selectable read-only field, as the Studio does today.
+7. **Budgets unchanged:** the event page's JS stays ≤ 63 KB gzip (62.2 KB today, so the button has about 0.8 KB; if it does not fit, the owner decides); its LCP ≤ 1.2 s on Lighthouse's mobile profile; the image renders in ≤ 300 ms at p95 warm on the owner's laptop, measured by an e2e over 20 renders.
+8. **Proof that previews work:** an e2e reads the page's tags and fetches the image (status, `content-type`, 1200 × 630 from the PNG header, cache header) on both stacks; a manual check of one link in a real unfurler is the owner's, recorded in verified-facts.
+
+### Tasks
+
+- [ ] **d1, the share component (TicketStudio).** Move the Studio's share and copy into `src/lib/components/share/` with its own Chromium spec (share sheet, copy, the announced confirmation, no JavaScript); the Studio uses it, behaviour unchanged (its e2e). Size: S.
+- [ ] **d2, the button on the public event page (TicketStudio).** The component on the event page, en/es; e2e with and without JavaScript; axe; the event page's JS budget. Size: S.
+- [ ] **d3, the preview tags (TicketStudio).** Decision 5's tags, canonical and locales; e2e on both stacks. Size: XS.
+- [ ] **d4, the event's image (TicketStudio).** After the owner approves decision 2's dependency: the `og.png` route, its fallbacks (draft, unknown, gateway down, a name the font cannot draw), the cache header and the versioned URL; unit tests of the layout, e2e of the PNG on both stacks, the render's p95. Size: M.
+- [ ] **d5, Lighthouse and the real unfurl (owner).** The event page's LCP with the new tags and button; one link pasted into a real unfurler. Size: XS.
+
+### Checkpoint (d)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the event page's JS and LCP, the image's render p95 recorded; axe at 0 on the event page with the Share button, both languages and themes.
+- [ ] Docs improved in both repos (README en/es, architecture and C4: the image route; SPEC-discovery's D4 and D5 marked built), and phase F4 closed in both READMEs.
+- [ ] Architecture and process review, then the next phase planned with its decisions proposed.
+
+## Risks for slice (d)
+
+| Risk                                                 | Mitigation                                                                                                                                                          |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@resvg/resvg-js` ships a native binary per platform | It has prebuilt binaries for Linux x64 (Vercel) and macOS arm64; the build in CI proves the Linux one loads before d4 is done.                                      |
+| Unfurlers cache an image for days                    | The versioned `og:image` URL: any edit makes a new version, so a fresh share gets a fresh image; links shared before keep the old one until the unfurler refreshes. |
+| The event page's JS budget leaves about 0.8 KB       | The component shares code the Studio already ships only where it is used; if it does not fit, the owner decides before d2 lands.                                    |
+| Rendering on every crawl costs CPU                   | The edge keeps each image for a day, and a crawl of an unknown slug gets the static default.                                                                        |
