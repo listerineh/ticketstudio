@@ -84,7 +84,7 @@ A buyer opens `/r/{code}` from a promoter's post and lands on the event's own pa
 
 A buyer who opened a link sees the discount at checkout, before paying, and on the order. A 100% code ends in a paid order of 0 with no card. ticketmesh prices every order; TicketStudio never computes a price. Results per code are slice (d).
 
-### Decisions this slice needs (proposed 2026-12-15, for the owner to confirm)
+### Decisions this slice needs (proposed 2026-12-15; all seven confirmed by the owner on 2026-12-15)
 
 1. **Checkout shows a quote from `orders`.** Today checkout shows the hold's own total (C3). With a code, the price depends on `promotions`, so the BFF asks `orders` for a quote: `POST /v1/orders/quote` with `{holdId, referralCode?}` answers `{subtotalCents, discountCents, totalCents, currency, referral}`, priced by the same function as the order and reserving nothing. A new schema, `orders.quote`, so C18 grows by one call (beyond the spec's text, hence this decision). Alternative: the BFF reads the code's discount and computes the total itself, a second copy of the pricing rules.
 2. **The order carries the total the buyer saw.** C5's order gains optional `referralCode` and `expectedTotalCents`. When ticketmesh's price differs from `expectedTotalCents` (the code was turned off, its cap ran out, or `promotions` did not answer), the order is refused with 409 `price_changed` and the new quote, and checkout shows the new total to confirm. No buyer is ever charged something other than what the page showed, and a slow `promotions` never blocks a sale: without an answer the order is priced without the code, as ADR 0013 says, and the buyer confirms that price. Alternative: price without the code silently.
