@@ -87,7 +87,7 @@
 				<EmptyState
 					icon={Ticket}
 					title={m.near_empty_title({ radius: data.near.radiusKm })}
-					body={m.near_empty_body()}
+					body={data.near.wider ? m.near_empty_body() : m.near_none_body()}
 				>
 					{#snippet action()}
 						{#if data.near?.wider}
@@ -95,7 +95,12 @@
 								>{m.near_wider({ radius: 100 })}</Button
 							>
 						{:else}
-							<CityPicker cities={data.cities} current={null} returnTo={home} />
+							<CityPicker
+								cities={data.suggestions}
+								current={undefined}
+								returnTo={home}
+								distance={(metres) => distanceLabel(metres, getLocale())}
+							/>
 						{/if}
 					{/snippet}
 				</EmptyState>

@@ -12,6 +12,7 @@ import {
 	NEAR_RADIUS_KM,
 	WIDER_RADIUS_KM,
 	nearParam,
+	nearestCities,
 	parseNear,
 	parseOffset,
 	parseRadius
@@ -87,7 +88,8 @@ export const load: PageServerLoad = async ({
 			},
 			city: { key: backCity, name: null },
 			cities,
-			suggestions: [],
+			/** Nothing within 100 km: the cities nearest the point, by their centre (decision 6). */
+			suggestions: nearestCities(cities, near, SUGGESTED),
 			events: result.ok
 				? result.value.items.map((e) => ({ ...summary(e), distanceMetres: e.distanceMetres }))
 				: null,

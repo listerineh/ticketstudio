@@ -185,6 +185,26 @@ test.describe('D3: near me', () => {
 		await expect(list.getByText(/^Nearest first, within 100 km\./)).toBeVisible();
 	});
 
+	test('nothing within 100 km offers the nearest cities, nearest first', async ({ page }) => {
+		// The mid-Atlantic: no pin on either stack is within 100 km (decision 6, task c5).
+		await page.goto('/?near=10,-30&radius=100');
+		await expect(
+			page.getByRole('heading', { name: 'Nothing on sale within 100 km' })
+		).toBeVisible();
+		const offers = picker(page);
+		await expect(offers.getByRole('button', { pressed: true })).toHaveCount(0);
+		const far = offers.getByRole('button', { name: /, about [\d,]+ km away: \d+ on sale$/ });
+		await expect(far.first()).toBeVisible();
+		const labels = await far.evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+		const km = labels.map((l) => Number(/about ([\d,]+) km/.exec(l ?? '')?.[1].replace(/,/g, '')));
+		expect(km.length).toBeLessThanOrEqual(3);
+		expect(km).toEqual([...km].sort((a, b) => a - b));
+		const city = (labels[0] ?? '').replace(/, about .*$/, '');
+		await far.first().click();
+		await expect(page).toHaveURL(/\/\?city=[^&]+$/);
+		await expect(page.getByRole('heading', { name: `On sale in ${city}` })).toBeVisible();
+	});
+
 	test('a cell is cached at the edge; a finer point is refused', async ({ request }) => {
 		const cell = await request.get('/?near=-0.21,-78.49');
 		expect(cell.status()).toBe(200);

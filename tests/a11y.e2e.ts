@@ -36,6 +36,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				'/?city=no-such-city',
 				'/?near=-0.21,-78.49&city=quito',
 				'/?near=-2.7,-79.25',
+				'/?near=10,-30&radius=100',
 				event,
 				`${event}/platea`,
 				`${event}/pista?zones=pista:2`,

@@ -3,6 +3,8 @@ import {
 	NEAR_RADIUS_KM,
 	WIDER_RADIUS_KM,
 	distanceLabel,
+	metresBetween,
+	nearestCities,
 	failureOf,
 	nearParam,
 	parseNear,
@@ -85,4 +87,32 @@ it('a refused position is "denied"; the rest are "unavailable"', () => {
 	expect(failureOf(1)).toBe('denied');
 	expect(failureOf(2)).toBe('unavailable');
 	expect(failureOf(3)).toBe('unavailable');
+});
+
+describe('nearestCities: what nothing within 100 km offers (decision 6)', () => {
+	const city = (key: string, center?: { lat: number; lng: number }) => ({ key, center });
+	// Galápagos: Guayaquil, then Cuenca, then Quito.
+	const from = { lat: -0.74, lng: -90.31 };
+	const cities = [
+		city('busy-unpinned'),
+		city('quito', { lat: -0.17, lng: -78.46 }),
+		city('guayaquil', { lat: -2.19, lng: -79.89 }),
+		city('cuenca', { lat: -2.9, lng: -79.0 })
+	];
+
+	it('nearest first by centre, each with its distance; unpinned after', () => {
+		const offered = nearestCities(cities, from, 4);
+		expect(offered.map((c) => c.key)).toEqual(['guayaquil', 'cuenca', 'quito', 'busy-unpinned']);
+		expect(offered[0].distanceMetres).toBeGreaterThan(1_100_000);
+		expect(offered[3].distanceMetres).toBeUndefined();
+	});
+	it('cut to the count asked', () => {
+		expect(nearestCities(cities, from, 2).map((c) => c.key)).toEqual(['guayaquil', 'cuenca']);
+	});
+	it('no centre anywhere keeps C13’s order', () => {
+		expect(nearestCities([city('a'), city('b')], from, 3).map((c) => c.key)).toEqual(['a', 'b']);
+	});
+	it('one degree of latitude is 111,319 m on MongoDB’s sphere', () => {
+		expect(metresBetween({ lat: 0, lng: 0 }, { lat: 1, lng: 0 })).toBe(111_319);
+	});
 });

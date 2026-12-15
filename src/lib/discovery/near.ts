@@ -90,3 +90,32 @@ export function distanceLabel(metres: number, locale: string): string {
 export type LocateFailure = 'denied' | 'unavailable';
 
 export const failureOf = (code: number): LocateFailure => (code === 1 ? 'denied' : 'unavailable');
+
+/** MongoDB's sphere, as `$geoNear` and the mock measure (C14). */
+const EARTH_RADIUS_METRES = 6_378_100;
+const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+/** Great-circle metres between two points (haversine), whole. */
+export function metresBetween(a: Coordinates, b: Coordinates): number {
+	const h =
+		Math.sin(radians(b.lat - a.lat) / 2) ** 2 +
+		Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(radians(b.lng - a.lng) / 2) ** 2;
+	return Math.round(2 * EARTH_RADIUS_METRES * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+
+/**
+ * The cities to offer when nothing is within 100 km (decision 6): those with a centre (C13),
+ * nearest first, each with its distance; cities without one cannot be placed and come after,
+ * busiest first, as C13 orders them.
+ */
+export function nearestCities<C extends { key: string; center?: Coordinates }>(
+	cities: C[],
+	from: Coordinates,
+	count: number
+): (C & { distanceMetres?: number })[] {
+	const placed = cities
+		.filter((c) => c.center)
+		.map((c) => ({ ...c, distanceMetres: metresBetween(from, c.center as Coordinates) }))
+		.sort((a, b) => a.distanceMetres - b.distanceMetres || a.key.localeCompare(b.key));
+	return [...placed, ...cities.filter((c) => !c.center)].slice(0, count);
+}

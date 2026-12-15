@@ -415,5 +415,7 @@
 	"near_empty_title": "Nada a la venta a menos de {radius} km",
 	"near_empty_body": "Busca un poco más lejos o mira por ciudad.",
 	"near_wider": "Buscar a menos de {radius} km",
-	"near_more": "Más cerca de ti"
+	"near_more": "Más cerca de ti",
+	"city_option_far": "{city}, a unos {distance}: {count} a la venta",
+	"near_none_body": "Tampoco hay nada a menos de 100 km. Estas son las ciudades más cercanas con eventos a la venta."
 }
