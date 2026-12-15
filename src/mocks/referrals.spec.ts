@@ -8,8 +8,10 @@ import {
 	markReferralUsed,
 	patchReferral,
 	plainReferral,
+	recordVisit,
 	resetReferrals,
-	sampleReferral
+	sampleReferral,
+	visitsOf
 } from './referrals.js';
 
 beforeEach(() => {
@@ -91,5 +93,46 @@ describe('the mock referral codes (C16)', () => {
 		expect(ReferralPatch.safeParse({ discount: { kind: 'percent', percent: 101 } }).success).toBe(
 			false
 		);
+	});
+});
+
+describe('the mock referral visits (C17)', () => {
+	const ana = 'a'.repeat(64);
+	const ben = 'b'.repeat(64);
+	const noon = new Date('2026-12-15T12:00:00Z');
+
+	it('leads to the code’s event and counts a visitor once a UTC day', () => {
+		expect(recordVisit('radio-k7q', ana, noon)).toEqual({
+			code: sampleReferral.code,
+			label: sampleReferral.label,
+			active: true,
+			eventId: EVENT_ID,
+			eventSlug: 'sample-night',
+			counted: true
+		});
+		expect(recordVisit(sampleReferral.code, ana, noon)?.counted).toBe(false);
+		expect(recordVisit(sampleReferral.code, ben, noon)?.counted).toBe(true);
+		expect(recordVisit(sampleReferral.code, ana, new Date('2026-12-16T00:00:01Z'))?.counted).toBe(
+			true
+		);
+		expect(visitsOf(sampleReferral.code)).toBe(3);
+	});
+
+	it('still leads somewhere for a code that is off, but never counts it', () => {
+		patchReferral(
+			EVENT_ID,
+			plainReferral.code,
+			ReferralPatch.parse({ active: false }),
+			BUSINESS_ID
+		);
+		expect(recordVisit(plainReferral.code, ana, noon)).toMatchObject({
+			active: false,
+			counted: false
+		});
+		expect(visitsOf(plainReferral.code)).toBe(0);
+	});
+
+	it('knows no code it never made', () => {
+		expect(recordVisit('NOPE-123', ana, noon)).toBeNull();
 	});
 });

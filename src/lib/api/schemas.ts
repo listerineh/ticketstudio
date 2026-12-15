@@ -507,6 +507,27 @@ export const ReferralPage = z.object({
 	nextCursor: z.string().min(1).nullable()
 });
 export type ReferralPage = z.infer<typeof ReferralPage>;
+/**
+ * `POST /v1/referrals/{code}/visits` (C17, F5 slice b): a link opened by a visitor, who is a
+ * SHA-256 of the BFF's random visitor id in hex, never an IP (decision 3 of slice b).
+ */
+export const ReferralVisitInput = z.object({ visitorHash: z.string().regex(/^[0-9a-f]{64}$/) });
+export type ReferralVisitInput = z.infer<typeof ReferralVisitInput>;
+
+/**
+ * Where a code leads, so the BFF can send the visitor to the event's own address. `counted` is
+ * false for a code that is off and for a visitor already counted on the code that UTC day.
+ */
+export const ReferralVisit = z.object({
+	code: ReferralCode,
+	label: z.string().min(1).max(80),
+	active: z.boolean(),
+	eventId: uuid,
+	eventSlug: z.string().min(1),
+	counted: z.boolean()
+});
+export type ReferralVisit = z.infer<typeof ReferralVisit>;
+
 /** How many codes a page of `GET …/referrals` holds: `limit` is 1 to 100, 50 by default. */
 export const REFERRAL_PAGE = { min: 1, max: 100, default: 50 } as const;
 

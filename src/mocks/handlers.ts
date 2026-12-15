@@ -20,10 +20,11 @@ import {
 	VenueUpdate,
 	REFERRAL_PAGE,
 	ReferralInput,
-	ReferralPatch
+	ReferralPatch,
+	ReferralVisitInput
 } from '#lib/api/schemas.js';
 import { createVenue, listVenues, putVenue, venueOf } from './venue-library.js';
-import { createReferral, listReferrals, patchReferral } from './referrals.js';
+import { createReferral, listReferrals, patchReferral, recordVisit } from './referrals.js';
 import { mockSearch } from './geocoder.js';
 import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
@@ -390,6 +391,15 @@ export const handlers = [
 		return result.status === 404
 			? errorResponse(404, 'not_found', result.message)
 			: errorResponse(409, result.code, result.message);
+	}),
+	// C17: a referral link opened (public; promotions, F5 slice b).
+	http.post(`${GATEWAY}/v1/referrals/:code/visits`, async ({ request, params }) => {
+		const input = ReferralVisitInput.safeParse(await request.json().catch(() => null));
+		if (!input.success) return invalid(input.error);
+		const visit = recordVisit(String(params.code), input.data.visitorHash);
+		return visit
+			? HttpResponse.json(visit)
+			: errorResponse(404, 'not_found', `referral ${params.code} not found`);
 	}),
 
 	http.get(`${GATEWAY}/v1/inventory/events/:id/seats`, () => HttpResponse.json(sample.seats)),

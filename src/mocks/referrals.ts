@@ -8,8 +8,13 @@
  *   off always change (SPEC-referrals decision 4).
  * - The list is the newest first, by an opaque cursor over `createdAt` and code.
  */
-import { Referral, type ReferralInput, type ReferralPatch } from '#lib/api/schemas.js';
-import { draftOf } from './catalog.js';
+import {
+	Referral,
+	type ReferralInput,
+	type ReferralPatch,
+	type ReferralVisit
+} from '#lib/api/schemas.js';
+import { draftOf, publicEvent } from './catalog.js';
 import { EVENT_ID } from './fixtures.js';
 
 export const sampleReferral: Referral = {
@@ -36,10 +41,13 @@ export const plainReferral: Referral = {
 };
 
 const store = new Map<string, Referral>();
+/** Visits counted: one per code, visitor and UTC day (C17). */
+const visits = new Set<string>();
 
 /** The seeded codes: two on the sample business's box-office event. */
 export function resetReferrals() {
 	store.clear();
+	visits.clear();
 	for (const referral of [sampleReferral, plainReferral]) store.set(referral.code, referral);
 }
 resetReferrals();
@@ -153,3 +161,33 @@ export function listReferrals(
 	const items = codes.slice(0, limit);
 	return { items, nextCursor: codes.length > limit ? cursorOf(items[items.length - 1]) : null };
 }
+
+/**
+ * `POST /v1/referrals/{code}/visits` (C17): where the code leads, and whether this visit counted.
+ * The code is matched in upper case; an unknown one, or one whose event is no longer on sale, is
+ * null (404). A code that is off still answers, so its link opens the event, but never counts.
+ */
+export function recordVisit(
+	code: string,
+	visitorHash: string,
+	now = new Date()
+): ReferralVisit | null {
+	const stored = store.get(code.toUpperCase());
+	const event = stored && publicEvent(stored.eventId);
+	if (!stored || !event) return null;
+	const key = `${stored.code}|${now.toISOString().slice(0, 10)}|${visitorHash}`;
+	const counted = stored.active && !visits.has(key);
+	if (counted) visits.add(key);
+	return {
+		code: stored.code,
+		label: stored.label,
+		active: stored.active,
+		eventId: stored.eventId,
+		eventSlug: event.slug,
+		counted
+	};
+}
+
+/** Visits counted on a code so far (slice d's results read this; tests use it now). */
+export const visitsOf = (code: string) =>
+	[...visits].filter((key) => key.startsWith(`${code}|`)).length;

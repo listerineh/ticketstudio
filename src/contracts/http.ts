@@ -35,6 +35,8 @@ import {
 	OrderPage,
 	Referral,
 	ReferralPage,
+	ReferralVisit,
+	ReferralVisitInput,
 	Registered,
 	SeatSummary,
 	SeatsUnavailable,
@@ -235,6 +237,31 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			"An event's referral codes, the newest first: a page of C16 codes and the opaque cursor of the next page or null. Business members only.",
 		schema: ReferralPage,
 		example: { items: [sampleReferral, plainReferral], nextCursor: null }
+	},
+	{
+		name: 'promotions.visit',
+		contract: 'C17',
+		sentBy: ['POST /v1/referrals/{code}/visits (request body)'],
+		description:
+			"A referral link opened, sent by TicketStudio's BFF from `/r/{code}`. `visitorHash` is the SHA-256, in hex, of a random visitor id the BFF keeps in a cookie: never an IP. Public, rate-limited.",
+		schema: ReferralVisitInput,
+		example: { visitorHash: 'a'.repeat(64) }
+	},
+	{
+		name: 'promotions.visit-result',
+		contract: 'C17',
+		sentBy: ['POST /v1/referrals/{code}/visits → 200'],
+		description:
+			"Where a referral code leads: its event's id and slug, so the BFF can send the visitor to the event's own address, and its label. `code` is matched in upper case. `counted` is true when the visit counted: once per code, visitor and UTC day, never for a code that is off (`active` false), whose link still opens the event. An unknown code, or one whose event is no longer on sale, is 404.",
+		schema: ReferralVisit,
+		example: {
+			code: sampleReferral.code,
+			label: sampleReferral.label,
+			active: true,
+			eventId: sampleReferral.eventId,
+			eventSlug: sample.event.slug,
+			counted: true
+		}
 	},
 	{
 		name: 'inventory.seats',

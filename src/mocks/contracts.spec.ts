@@ -179,6 +179,24 @@ describe('the mock keeps the contract', () => {
 		expectContract('error', repriced.body);
 	});
 
+	it('a referral link opened: where it leads, counted once, and the errors (C17)', async () => {
+		const body = { visitorHash: 'c'.repeat(64) };
+		expectContract('promotions.visit', body);
+		const path = `/v1/referrals/${sampleReferral.code}/visits`;
+		const first = await call('POST', path, { body });
+		expect(first.status).toBe(200);
+		expectContract('promotions.visit-result', first.body);
+		expect(first.body).toMatchObject({ counted: true, eventId: sampleReferral.eventId });
+		const again = await call('POST', path, { body });
+		expect(again.body).toMatchObject({ counted: false });
+		const unknown = await call('POST', '/v1/referrals/NOPE-123/visits', { body });
+		expect(unknown.status).toBe(404);
+		expectContract('error', unknown.body);
+		const invalid = await call('POST', path, { body: { visitorHash: '203.0.113.7' } });
+		expect(invalid.status).toBe(400);
+		expectContract('error', invalid.body);
+	});
+
 	it('drafts: create, read, patch, the conflicts and an incomplete publish', async () => {
 		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
 		const created = await call('POST', '/v1/events', {
