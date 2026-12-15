@@ -15,12 +15,15 @@
 	<link rel="preload" href={antonLatin} as="font" type="font/woff2" crossorigin="anonymous" />
 	<link rel="preload" href={geistLatin} as="font" type="font/woff2" crossorigin="anonymous" />
 	<title>{m.app_name()}</title>
-	<!-- Default share card; event pages override it with their own. -->
+	<!-- The share card: a page's own image (`ogImage` in its data), or the default ticket. -->
 	<meta property="og:site_name" content={m.app_name()} />
-	<meta property="og:image" content={new URL('/og-default.png', page.url.origin).href} />
+	<meta
+		property="og:image"
+		content={new URL(page.data.ogImage?.url ?? '/og-default.png', page.url.origin).href}
+	/>
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content={m.og_default_alt()} />
+	<meta property="og:image:alt" content={page.data.ogImage?.alt ?? m.og_default_alt()} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 

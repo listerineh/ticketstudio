@@ -1,5 +1,8 @@
 import { error } from '@sveltejs/kit';
 import { blocksOf, fromPriceCents } from '#lib/api/layout.js';
+import { eventDate } from '#lib/format.js';
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 import type { Hold } from '#lib/api/schemas.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { notifierOriginFor } from '#lib/server/notifier-instance.js';
@@ -44,6 +47,18 @@ export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHe
 
 	return {
 		hold,
+		/**
+		 * The event's share image (F4 d4), in this language. `v` is its last change: a new URL
+		 * whenever the event changes, so the edge may keep each one for a day (decision 4).
+		 */
+		ogImage: {
+			url: `${localizeHref(`/events/${event.slug}/og.png`)}?v=${Date.parse(event.updatedAt).toString(36)}`,
+			alt: m.og_event_alt({
+				name: event.name,
+				date: eventDate(event.startsAt, getLocale()),
+				city: event.venue.city
+			})
+		},
 		/** The event's live channel (C3): public and the same for everyone, so it may be cached. */
 		channel: eventChannelUrl(notifierOriginFor(url), event.id),
 		event: {

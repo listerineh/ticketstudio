@@ -121,10 +121,12 @@ test.describe('S2: the event page opens from a shared link', () => {
 				(match) => match[1]
 			);
 		expect(meta('og:image')).toHaveLength(1);
-		expect(meta('og:image')[0]).toMatch(/^https?:\/\/[^/]+\/og-default\.png$/);
+		expect(meta('og:image')[0]).toMatch(
+			new RegExp(`^https?://[^/]+${path}/og\\.png\\?v=[0-9a-z]+$`)
+		);
 		expect(meta('og:image:width')).toEqual(['1200']);
 		expect(meta('og:image:height')).toEqual(['630']);
-		expect(meta('og:image:alt')[0]).toContain('TicketStudio');
+		expect(meta('og:image:alt')[0]).toMatch(/^Sample band live .+ Cuenca\. A ticket/);
 		expect(html).toContain('<meta name="twitter:card" content="summary_large_image"');
 		expect(meta('og:locale')).toEqual(['en_US']);
 		expect(meta('og:locale:alternate')).toEqual(['es_EC']);
@@ -136,6 +138,46 @@ test.describe('S2: the event page opens from a shared link', () => {
 		expect(es).toContain('<meta property="og:locale" content="es_EC"');
 		expect(es).toContain('<meta property="og:locale:alternate" content="en_US"');
 		expect(es).toMatch(/<link rel="canonical" href="[^"]+\/es\/events\//);
+	});
+
+	test('D4: the event’s image is a 1200 × 630 PNG, kept a day at the edge', async ({ request }) => {
+		const html = await (await request.get(`/es${EVENT}`)).text();
+		const image = html.match(/<meta property="og:image" content="([^"]+)"/)![1];
+		expect(new URL(image).pathname).toBe(`/es${EVENT}/og.png`);
+		const response = await request.get(image);
+		expect(response.status()).toBe(200);
+		expect(response.headers()['content-type']).toBe('image/png');
+		expect(response.headers()['cache-control']).toBe(
+			'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800'
+		);
+		const png = await response.body();
+		expect([...png.subarray(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+		expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+	});
+
+	test('D4: an unknown event’s image is the default one, as a 404', async ({ request }) => {
+		const response = await request.get('/events/nothing-here/og.png');
+		expect(response.status()).toBe(404);
+		expect(response.headers()['content-type']).toBe('image/png');
+		const fallback = await response.body();
+		const standard = await (await request.get('/og-default.png')).body();
+		expect(fallback.equals(standard)).toBe(true);
+	});
+
+	test('Checkpoint (d): the image renders within 300 ms at p95, warm', async ({ request }) => {
+		const html = await (await request.get(EVENT)).text();
+		const image = html.match(/<meta property="og:image" content="([^"]+)"/)![1];
+		await request.get(image);
+		const times: number[] = [];
+		for (let i = 0; i < 20; i++) {
+			const start = performance.now();
+			expect((await request.get(image)).status()).toBe(200);
+			times.push(performance.now() - start);
+		}
+		times.sort((a, b) => a - b);
+		const at = (q: number) => Math.round(times[Math.ceil(q * times.length) - 1]);
+		console.log(`share image render (20, warm): p50 ${at(0.5)} ms, p95 ${at(0.95)} ms`);
+		expect(at(0.95)).toBeLessThanOrEqual(300);
 	});
 
 	test('D4: Share copies the page’s own address and says so', async ({ browser }) => {

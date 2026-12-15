@@ -420,5 +420,6 @@
 	"near_none_body": "Tampoco hay nada a menos de 100 km. Estas son las ciudades más cercanas con eventos a la venta.",
 	"event_share_title": "Compartir",
 	"event_share_hint": "Manda el enlace a quien vaya contigo: abre esta página, y su vista previa muestra la función, la fecha y el lugar.",
-	"og_default_alt": "TicketStudio: una entrada en tres franjas, rosa, amarilla y verde, que dice «Entradas · Tickets»."
+	"og_default_alt": "TicketStudio: una entrada en tres franjas, rosa, amarilla y verde, que dice «Entradas · Tickets».",
+	"og_event_alt": "{name}: {date}, {city}. Una entrada en franjas rosa, amarilla y verde."
 }

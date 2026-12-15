@@ -12,7 +12,10 @@ declare global {
 			/** The signed-in visitor, decoded from the session cookie; null when signed out. */
 			session: Session | null;
 		}
-		// interface PageData {}
+		interface PageData {
+			/** A page's own share image (an event's, F4 d4); the root layout's default otherwise. */
+			ogImage?: { url: string; alt: string };
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}
