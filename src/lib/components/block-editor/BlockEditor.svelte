@@ -4,7 +4,7 @@
 	// and SeatMap from the edited layout. Every change goes through `#lib/studio/layout.js`, so the
 	// rules live in one tested place and `layout` is always plain data the page can save.
 	// Reordering has buttons and keys (Alt + Up/Down), never drag only; each move is announced.
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/svelte';
 	import type { VenueLayout } from '#lib/api/schemas.js';
 	import { Button } from '#lib/components/button/index.js';
@@ -36,6 +36,10 @@
 	const selected = $derived(layout.blocks.find((b) => b.id === selectedId) ?? null);
 	const selectedIndex = $derived(layout.blocks.findIndex((b) => b.id === selectedId));
 	let announcement = $state('');
+	// The add buttons arrive in the server's HTML but act only once the page runs: until then
+	// they are disabled, so a quick tap on a slow phone is not silently lost.
+	let ready = $state(false);
+	onMount(() => (ready = true));
 	let list: HTMLOListElement | undefined = $state();
 
 	const issueText: Record<LayoutIssueCode, () => string> = {
@@ -195,10 +199,10 @@
 		{/if}
 		{#if issueAt('blocks')}<p class="text-sm font-semibold text-danger">{issueAt('blocks')}</p>{/if}
 		<div class="flex flex-col gap-2">
-			<Button variant="outline" icon={Plus} onclick={() => add('seated')}
+			<Button variant="outline" icon={Plus} disabled={!ready} onclick={() => add('seated')}
 				>{m.be_add_seated()}</Button
 			>
-			<Button variant="outline" icon={Plus} onclick={() => add('standing')}
+			<Button variant="outline" icon={Plus} disabled={!ready} onclick={() => add('standing')}
 				>{m.be_add_standing()}</Button
 			>
 		</div>
