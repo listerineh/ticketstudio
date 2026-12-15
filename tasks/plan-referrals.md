@@ -27,7 +27,7 @@ A business creates referral codes for a published event, sees them listed with t
 
 ### Checkpoint (a)
 
-- [ ] Both CIs green; the contract files byte-identical.
+- [x] Both CIs green; the contract files byte-identical. (2026-12-15: ticketmesh `dad4265` and TicketStudio `5fa0bed` green on their first run; `c3ba362`'s INP probe flake is recorded in `tasks/todo.md`.)
 - [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the referrals page's JS recorded; axe at 0. (2026-12-15: mock 163 passed, ticketmesh 157 passed, lapse 3 of 3 on both; verified-facts.)
 - [x] Docs improved in both repos (README en/es with `promotions` in the service tables and diagrams, architecture and C4, the spec's C16 marked built, ADR 0013). (2026-12-15: ticketmesh's service table, diagram, ADR 0013 and CI in a2c; both READMEs' status and roadmap, TicketStudio's C4 BFF diagram source and the spec after the e2e. The C4 diagram's SVG and PNG are not re-rendered: that needs mermaid-cli, a follow-up.)
 - [x] Architecture and process review, then slice (b) planned with its decisions proposed. (2026-12-15, below; the review's findings went to `tasks/todo.md`.)
