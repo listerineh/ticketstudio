@@ -419,5 +419,6 @@
 	"city_option_far": "{city} · {distance}: {count} on sale",
 	"near_none_body": "Nothing within 100 km either. These cities are the nearest with events on sale.",
 	"event_share_title": "Share",
-	"event_share_hint": "Send the link to whoever is coming: it opens this page, and its preview shows the show, the date and the place."
+	"event_share_hint": "Send the link to whoever is coming: it opens this page, and its preview shows the show, the date and the place.",
+	"og_default_alt": "TicketStudio: a ticket in three bands, pink, yellow and green, that reads “Entradas · Tickets”."
 }

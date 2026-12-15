@@ -18,6 +18,9 @@
 	<!-- Default share card; event pages override it with their own. -->
 	<meta property="og:site_name" content={m.app_name()} />
 	<meta property="og:image" content={new URL('/og-default.png', page.url.origin).href} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content={m.og_default_alt()} />
 	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 

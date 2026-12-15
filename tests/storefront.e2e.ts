@@ -113,6 +113,31 @@ test.describe('S2: the event page opens from a shared link', () => {
 		expect(html).toContain('<link rel="canonical"');
 	});
 
+	test('D4: the preview tags name the image, the language and one address', async ({ request }) => {
+		const path = EVENT;
+		const html = await (await request.get(`${path}?from=a-test`)).text();
+		const meta = (property: string) =>
+			[...html.matchAll(new RegExp(`<meta property="${property}" content="([^"]*)"`, 'g'))].map(
+				(match) => match[1]
+			);
+		expect(meta('og:image')).toHaveLength(1);
+		expect(meta('og:image')[0]).toMatch(/^https?:\/\/[^/]+\/og-default\.png$/);
+		expect(meta('og:image:width')).toEqual(['1200']);
+		expect(meta('og:image:height')).toEqual(['630']);
+		expect(meta('og:image:alt')[0]).toContain('TicketStudio');
+		expect(html).toContain('<meta name="twitter:card" content="summary_large_image"');
+		expect(meta('og:locale')).toEqual(['en_US']);
+		expect(meta('og:locale:alternate')).toEqual(['es_EC']);
+		// The query a link was shared with never becomes the page's address.
+		const canonical = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
+		expect(canonical).toMatch(new RegExp(`${path}$`));
+		expect(meta('og:url')).toEqual([canonical]);
+		const es = await (await request.get(`/es${path}`)).text();
+		expect(es).toContain('<meta property="og:locale" content="es_EC"');
+		expect(es).toContain('<meta property="og:locale:alternate" content="en_US"');
+		expect(es).toMatch(/<link rel="canonical" href="[^"]+\/es\/events\//);
+	});
+
 	test('D4: Share copies the page’s own address and says so', async ({ browser }) => {
 		const context = await browser.newContext({
 			permissions: ['clipboard-read', 'clipboard-write']
