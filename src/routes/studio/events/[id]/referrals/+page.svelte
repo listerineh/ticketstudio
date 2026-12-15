@@ -48,21 +48,15 @@
 	const wrong = (f: ReferralFormField) => fields.includes(f);
 
 	let live = $state(false);
-	let label = $state('');
-	let code = $state('');
-	let kind = $state('none');
-	let touched = $state(false);
+	// What was typed comes back after a refused post, with or without JavaScript: derived, so
+	// the server renders it too, and writable, so typing changes it.
+	let label = $derived(typed?.label ?? '');
+	let code = $derived(typed?.code ?? '');
+	let kind = $derived<string>(typed?.discount ?? 'none');
+	let touched = $derived(Boolean(typed?.code));
 	let busy = $state(false);
 	const suffix = randomSuffix();
 	onMount(() => (live = true));
-	$effect.pre(() => {
-		// A refused post (with or without JavaScript) shows what was typed.
-		if (!typed) return;
-		label = typed.label;
-		code = typed.code;
-		kind = typed.discount;
-		touched = typed.code !== '';
-	});
 	// The suggestion follows the name until the code is typed over (decision 4).
 	const suggestion = $derived(label.trim() ? suggestCode(label, suffix) : '');
 	const shownCode = $derived(touched || !live ? code : suggestion);

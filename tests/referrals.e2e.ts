@@ -37,7 +37,7 @@ test('a business creates a code with a suggested name, shares its link and turns
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Referral codes');
 
 	await page.getByLabel(/^Who it is for/).fill(`E2E radio ${run}`);
-	const code = page.getByLabel(/^Code/);
+	const code = page.getByRole('textbox', { name: 'Code', exact: true });
 	await expect(code).toHaveValue(new RegExp(`^E2E-RADIO-${run}-[A-HJ-NP-Z2-9]{3}$`));
 	const created = await code.inputValue();
 	await page.getByRole('radio', { name: 'A fixed amount' }).check();
@@ -103,6 +103,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
 			for (const lang of ['', '/es']) {
 				const url = `${lang}/studio/events/${await eventId()}/referrals`;
 				await page.goto(url);
+				if (!lang) {
+					// At least one code in the list, whatever the other tests have made so far.
+					await page.getByLabel(/^Who it is for/).fill(`E2E axe ${colorScheme} ${run}`);
+					await page.getByRole('button', { name: 'Create the code' }).click();
+					await expect(page.getByRole('status')).toContainText('created');
+				}
 				await expect(page.locator('li[data-code]').first()).toBeVisible();
 				await page.addScriptTag({ path: axePath });
 				const found = await page.evaluate(async () => {
