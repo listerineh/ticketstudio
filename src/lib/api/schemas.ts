@@ -661,7 +661,41 @@ const paymentToken = z.string().regex(/^tok_[a-z0-9_]{1,32}$/);
  * from the buyer's own hold, which the checkout pays (C5), or for seats, held by the order
  * itself (the original saga).
  */
-export const OrderFromHold = z.strictObject({ holdId: uuid, paymentToken });
+export const OrderFromHold = z.strictObject({
+	holdId: uuid,
+	/** Required unless the order's total is 0 (a free order, F5 slice c decision 6): 422 `payment_required`. */
+	paymentToken: paymentToken.optional(),
+	/** The referral code remembered for the hold's event (C18); unknown, off or another event's is ignored. */
+	referralCode: ReferralCode.optional(),
+	/** The total the buyer was shown (C18, decision 2): a different price is 409 `price_changed`. */
+	expectedTotalCents: cents.optional()
+});
+export type OrderFromHold = z.infer<typeof OrderFromHold>;
+
+/** `POST /v1/orders/quote` (C18): what an order from this hold would cost, reserving nothing. */
+export const OrderQuoteInput = z.strictObject({
+	holdId: uuid,
+	referralCode: ReferralCode.optional()
+});
+export type OrderQuoteInput = z.infer<typeof OrderQuoteInput>;
+
+/**
+ * A price from ticketmesh (C18): the hold's subtotal, the code's discount and the total to pay,
+ * never below 0. `referral` is null when no code applies (none sent, unknown, off, or another
+ * event's); `capReached` is true when the order's tickets do not all fit under what is left of the
+ * code's cap, so it gets no discount (decision 4).
+ */
+export const OrderQuote = z.object({
+	holdId: uuid,
+	subtotalCents: cents,
+	discountCents: cents,
+	totalCents: cents,
+	currency,
+	referral: z
+		.object({ code: ReferralCode, label: z.string().min(1).max(80), capReached: z.boolean() })
+		.nullable()
+});
+export type OrderQuote = z.infer<typeof OrderQuote>;
 // The original path places its own hold, of seats only.
 export const OrderForSeats = z.strictObject({
 	eventId: uuid,
@@ -692,6 +726,13 @@ export const Order = z.object({
 	zones: z.array(ZonePick).default([]),
 	holdId: uuid.nullable(),
 	totalCents: cents.nullable(),
+	// The price frozen at placement (C18): absent before ticketmesh's slice c.
+	subtotalCents: cents.optional(),
+	discountCents: cents.optional(),
+	referral: z
+		.object({ code: ReferralCode, label: z.string().min(1).max(80) })
+		.nullable()
+		.optional(),
 	currency: currency.nullable(),
 	holdExpiresAt: timestamp.nullable(),
 	rejectionReason: z.string().nullable(),

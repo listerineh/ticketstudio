@@ -6,7 +6,13 @@ import { subscribeAvailability, resetAvailabilityFeed } from './availability-fee
 import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
 import { resetCatalog } from './catalog.js';
 import { SAMPLE_VENUE_ID, resetVenues, sampleVenue } from './venue-library.js';
-import { markReferralUsed, resetReferrals, sampleReferral } from './referrals.js';
+import {
+	createReferral,
+	markReferralUsed,
+	patchReferral,
+	resetReferrals,
+	sampleReferral
+} from './referrals.js';
 import { GATEWAY } from './handlers.js';
 import { resetHolds } from './holds.js';
 import { admin, resetAccounts } from './accounts.js';
@@ -355,6 +361,46 @@ describe('the mock keeps the contract', () => {
 		expect(heard.length).toBeGreaterThan(0);
 		for (const message of [{ type: 'ready' }, ...heard])
 			expectContract('notifications.order-channel-message', message);
+	});
+
+	it('orders priced with a referral code, and a price that changed (C18)', async () => {
+		const code = 'CONTRACT-20';
+		const input = { code, label: 'Contract', discount: { kind: 'percent', percent: 20 } } as const;
+		expect(createReferral(MIXED_EVENT_ID, { ...input, maxTickets: null }, BUSINESS_ID).ok).toBe(
+			true
+		);
+		const hold = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-d',
+			key: 'contract-hold-5',
+			body: { eventId: MIXED_EVENT_ID, seatIds: ['platea-B-6'] }
+		});
+		const holdId = (hold.body as { holdId: string }).holdId;
+		const request = { holdId, referralCode: code };
+		expectContract('orders.quote-request', request);
+		const quoted = await call('POST', '/v1/orders/quote', { buyer: 'buyer-d', body: request });
+		expect(quoted.status).toBe(200);
+		expectContract('orders.quote', quoted.body);
+		const { totalCents } = quoted.body as { totalCents: number };
+
+		patchReferral(MIXED_EVENT_ID, code, { active: false }, BUSINESS_ID);
+		const order = {
+			holdId,
+			paymentToken: 'tok_ok',
+			referralCode: code,
+			expectedTotalCents: totalCents
+		};
+		expectContract('orders.order-from-hold', order);
+		const changed = await call('POST', '/v1/orders', {
+			buyer: 'buyer-d',
+			key: 'contract-order-2',
+			body: order
+		});
+		expect(changed.status).toBe(409);
+		expectContract('error', changed.body);
+		expectContract(
+			'error.price-changed',
+			(changed.body as { error: { details: unknown } }).error.details
+		);
 	});
 
 	it('every contract was checked against a mock answer', () => {

@@ -690,13 +690,17 @@ describe('gateway client: orders from a hold against the stateful mock (slice c,
 	});
 });
 
-describe('order input: one shape or the other (C5)', () => {
+describe('order input: one shape or the other (C5, C18)', () => {
 	const holdId = sample.hold.holdId;
 	it.each([
 		[{ holdId, paymentToken: 'tok_ok' }, true],
 		[{ eventId: EVENT_ID, seatIds: ['floor-A-1'] }, true],
 		[{ eventId: EVENT_ID, seatIds: ['floor-A-1'], paymentToken: 'tok_ok' }, true],
-		[{ holdId }, false], // from a hold, the card is what the order is for
+		// No card is a shape a free order may take; ticketmesh answers 422 when the total is not 0.
+		[{ holdId }, true],
+		[{ holdId, referralCode: 'RADIO-K7Q', expectedTotalCents: 0 }, true],
+		[{ holdId, paymentToken: 'tok_ok', referralCode: 'radio k7q' }, false],
+		[{ holdId, paymentToken: 'tok_ok', expectedTotalCents: -1 }, false],
 		[{ holdId, paymentToken: 'tok_ok', seatIds: ['floor-A-1'] }, false],
 		[{ holdId: 'not-a-uuid', paymentToken: 'tok_ok' }, false],
 		[{ holdId, paymentToken: '4242 4242 4242 4242' }, false] // never card data

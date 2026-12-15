@@ -9,6 +9,7 @@
  * - The list is the newest first, by an opaque cursor over `createdAt` and code.
  */
 import {
+	type Discount,
 	Referral,
 	type ReferralInput,
 	type ReferralPatch,
@@ -43,11 +44,14 @@ export const plainReferral: Referral = {
 const store = new Map<string, Referral>();
 /** Visits counted: one per code, visitor and UTC day (C17). */
 const visits = new Set<string>();
+/** Discounted tickets reserved against a code's cap, by order (C18, decision 3). */
+const redemptions = new Map<string, { code: string; tickets: number }>();
 
 /** The seeded codes: two on the sample business's box-office event. */
 export function resetReferrals() {
 	store.clear();
 	visits.clear();
+	redemptions.clear();
 	for (const referral of [sampleReferral, plainReferral]) store.set(referral.code, referral);
 }
 resetReferrals();
@@ -191,3 +195,65 @@ export function recordVisit(
 /** Visits counted on a code so far (slice d's results read this; tests use it now). */
 export const visitsOf = (code: string) =>
 	[...visits].filter((key) => key.startsWith(`${code}|`)).length;
+
+/**
+ * A discount on an order's tickets, by their prices in cents (C18, decision 5): a fixed amount
+ * comes off each ticket and never below 0; a percentage comes off the subtotal, rounded to the
+ * nearest cent, half up. Never more than the subtotal.
+ */
+export function discountOn(prices: number[], discount: Discount | null): number {
+	const subtotal = prices.reduce((sum, p) => sum + p, 0);
+	if (!discount) return 0;
+	if (discount.kind === 'fixed')
+		return prices.reduce((sum, p) => sum + Math.min(discount.amountCents, p), 0);
+	return Math.min(subtotal, Math.floor((subtotal * discount.percent + 50) / 100));
+}
+
+const reservedOn = (code: string) =>
+	[...redemptions.values()].filter((r) => r.code === code).reduce((n, r) => n + r.tickets, 0);
+
+export interface ReferralTerms {
+	code: string;
+	label: string;
+	/** Null when the code gives none, or its cap cannot take all of the order's tickets. */
+	discount: Discount | null;
+	capReached: boolean;
+}
+
+/**
+ * What a code gives an order of `tickets` on `eventId` (C18, decision 4): null when the code is
+ * unknown, off or another event's, so it is ignored, never an error. The cap is all or nothing.
+ */
+export function referralTerms(
+	code: string | undefined,
+	eventId: string,
+	tickets: number
+): ReferralTerms | null {
+	const stored = code ? store.get(code) : undefined;
+	if (!stored || !stored.active || stored.eventId !== eventId) return null;
+	const capReached =
+		stored.discount !== null &&
+		stored.maxTickets !== null &&
+		reservedOn(stored.code) + tickets > stored.maxTickets;
+	return {
+		code: stored.code,
+		label: stored.label,
+		discount: capReached ? null : stored.discount,
+		capReached
+	};
+}
+
+/** Reserves an order's discounted tickets against its code's cap, once per order. */
+export function redeemReferral(orderId: string, code: string, tickets: number) {
+	if (redemptions.has(orderId)) return;
+	redemptions.set(orderId, { code, tickets });
+	markReferralUsed(code);
+}
+
+/** An order cancelled or expired gives its tickets back to the cap; a paid one keeps them. */
+export function releaseRedemption(orderId: string) {
+	redemptions.delete(orderId);
+}
+
+/** Discounted tickets a code has reserved (tests read this). */
+export const redeemedOn = reservedOn;

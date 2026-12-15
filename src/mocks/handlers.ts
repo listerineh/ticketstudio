@@ -15,6 +15,7 @@ import {
 	EventDraftPatch,
 	ORDER_PAGE,
 	OrderFromHold,
+	OrderQuoteInput,
 	VENUE_PAGE,
 	VenueInput,
 	VenueUpdate,
@@ -30,7 +31,7 @@ import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
 import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
 import { issueTicket } from './notifier.js';
-import { getOrder, listOrders, placeOrderFromHold } from './orders.js';
+import { getOrder, listOrders, placeOrderFromHold, quoteOrder } from './orders.js';
 import { availabilityFor, background } from './venues.js';
 import {
 	type Caller,
@@ -481,6 +482,24 @@ export const handlers = [
 		}
 	}),
 
+	// C18: what an order from a hold would cost, with a referral code (F5 slice c).
+	http.post(`${GATEWAY}/v1/orders/quote`, async ({ request }) => {
+		const denied = signedIn(request);
+		if (denied) return denied;
+		const input = OrderQuoteInput.safeParse(await request.json().catch(() => null));
+		if (!input.success) return errorResponse(400, 'validation_failed', input.error.message);
+		const result = quoteOrder(buyerOf(request), input.data);
+		switch (result.kind) {
+			case 'quote':
+				return HttpResponse.json(result.quote);
+			case 'hold_not_found':
+				return errorResponse(404, 'not_found', 'hold not found');
+			case 'hold_expired':
+				return errorResponse(409, 'hold_expired', 'the hold lapsed');
+			case 'hold_not_active':
+				return errorResponse(409, 'hold_not_active', 'the hold is released or already paid');
+		}
+	}),
 	http.post(`${GATEWAY}/v1/orders`, async ({ request }) => {
 		const denied = signedIn(request);
 		if (denied) return denied;
@@ -510,6 +529,12 @@ export const handlers = [
 				return errorResponse(409, 'hold_not_active', 'the hold is released or already paid');
 			case 'order_in_progress':
 				return errorResponse(409, 'order_in_progress', 'an order is already paying this hold');
+			case 'price_changed':
+				return errorResponse(409, 'price_changed', 'the price is not the one shown', {
+					details: result.quote
+				});
+			case 'payment_required':
+				return errorResponse(422, 'payment_required', 'an order with a total above 0 needs a card');
 			case 'key_reused':
 				return errorResponse(
 					422,

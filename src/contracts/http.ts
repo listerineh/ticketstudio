@@ -31,6 +31,9 @@ import {
 	LimitExceeded,
 	NotificationList,
 	Order,
+	OrderFromHold,
+	OrderQuote,
+	OrderQuoteInput,
 	OrderChannelMessage,
 	OrderPage,
 	Referral,
@@ -66,6 +69,15 @@ export interface HttpContract {
 }
 
 const availability = { ...availabilityFor(mixedEvent), seq: 41 };
+/** The sample hold (2 × 25.00) with RADIO-K7Q's 20% off (C18). */
+const quote = {
+	holdId: sample.hold.holdId,
+	subtotalCents: 5000,
+	discountCents: 1000,
+	totalCents: 4000,
+	currency: 'USD',
+	referral: { code: sampleReferral.code, label: sampleReferral.label, capReached: false }
+};
 const [firstSeat] = Object.keys(availability.seats);
 const [firstZone] = Object.keys(availability.zones);
 
@@ -298,12 +310,50 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'orders.order',
-		contract: 'C5',
+		contract: 'C5, C18',
 		sentBy: ['POST /v1/orders → 201 or 200', 'GET /v1/orders/{id} → 200'],
 		description:
-			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before.',
+			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null.',
 		schema: Order,
-		example: sample.order
+		example: {
+			...sample.order,
+			totalCents: quote.totalCents,
+			subtotalCents: quote.subtotalCents,
+			discountCents: quote.discountCents,
+			referral: { code: sampleReferral.code, label: sampleReferral.label }
+		}
+	},
+	{
+		name: 'orders.order-from-hold',
+		contract: 'C5, C18',
+		sentBy: ['POST /v1/orders (request body, with an Idempotency-Key header)'],
+		description:
+			"An order that pays the buyer's own hold. `paymentToken` may be left out only when the total is 0 (otherwise 422 `payment_required`). `referralCode` is the code TicketStudio remembered for the hold's event: unknown, off or another event's is ignored, never an error. `expectedTotalCents` is the total the buyer was shown: when ticketmesh's price differs, the order is refused with 409 `price_changed` and the new quote (error.price-changed).",
+		schema: OrderFromHold,
+		example: {
+			holdId: sample.hold.holdId,
+			paymentToken: 'tok_ok',
+			referralCode: sampleReferral.code,
+			expectedTotalCents: quote.totalCents
+		}
+	},
+	{
+		name: 'orders.quote-request',
+		contract: 'C18',
+		sentBy: ['POST /v1/orders/quote (request body)'],
+		description:
+			"What an order from the buyer's own hold would cost with this referral code. Reserves nothing; the hold's errors are the order's (404 `not_found`, 409 `hold_expired`, 409 `hold_not_active`).",
+		schema: OrderQuoteInput,
+		example: { holdId: sample.hold.holdId, referralCode: sampleReferral.code }
+	},
+	{
+		name: 'orders.quote',
+		contract: 'C18',
+		sentBy: ['POST /v1/orders/quote → 200'],
+		description:
+			"A price from ticketmesh, by the same rules as the order: a fixed discount comes off each ticket and never below 0; a percentage comes off the subtotal, rounded to the nearest cent, half up; `totalCents` = `subtotalCents` − `discountCents`. `referral` is null when no code applies; `capReached` is true when the order's tickets do not all fit under what is left of the code's cap, and then the discount is 0 (all or nothing).",
+		schema: OrderQuote,
+		example: quote
 	},
 	{
 		name: 'orders.order-page',
@@ -393,6 +443,15 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		description: "The event's purchase limit the hold went over.",
 		schema: LimitExceeded,
 		example: { limit: { maxPerOrder: 6 } }
+	},
+	{
+		name: 'error.price-changed',
+		contract: 'C18',
+		sentBy: ['POST /v1/orders → 409 price_changed, as error.details'],
+		description:
+			'The new quote when the price is not the `expectedTotalCents` the order carried: the code was turned off, its cap ran out, or promotions did not answer in time.',
+		schema: OrderQuote,
+		example: { ...quote, discountCents: 0, totalCents: 5000, referral: null }
 	},
 	{
 		name: 'error.event-incomplete',

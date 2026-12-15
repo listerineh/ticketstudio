@@ -5,17 +5,30 @@
  * settles a moment later by the sample card: approved pays and sells the seats; declined
  * cancels the order and leaves the hold to the buyer, who may try another card; unstable
  * fails on its first attempts, then pays (later). Each outcome reaches the buyer's sockets.
+ *
+ * Prices (C18, F5 slice c): a referral code remembered for the event discounts the order by
+ * `referrals.ts`'s rules; the order is refused with 409 `price_changed` and the new quote when its
+ * `expectedTotalCents` differs; a total of 0 needs no card and is paid at once; a cancelled or
+ * expired order gives its discounted tickets back to the code's cap.
  */
-import type { Hold, Notification, Order } from '#lib/api/schemas.js';
+import type {
+	Hold,
+	Notification,
+	Order,
+	OrderFromHold,
+	OrderQuote,
+	OrderQuoteInput
+} from '#lib/api/schemas.js';
 import { confirmHold, getHold } from './holds.js';
 import { publish } from './notifier.js';
+import { discountOn, redeemReferral, referralTerms, releaseRedemption } from './referrals.js';
 
 interface MockOrder {
 	order: Order;
 	buyerId: string;
 	key: string;
 	request: string;
-	paymentToken: string;
+	paymentToken: string | undefined;
 	timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -29,17 +42,61 @@ export function resetOrders(options: { settleMs?: number | null } = {}) {
 	settleMs = options.settleMs === undefined ? 300 : options.settleMs;
 }
 
+type HoldProblem = { kind: 'hold_not_found' | 'hold_expired' | 'hold_not_active' };
+
 export type OrderResult =
 	| { kind: 'created' | 'replayed'; order: Order }
-	| { kind: 'hold_not_found' | 'hold_expired' | 'hold_not_active' }
-	| { kind: 'order_in_progress' | 'key_reused' };
+	| HoldProblem
+	| { kind: 'order_in_progress' | 'key_reused' | 'payment_required' }
+	| { kind: 'price_changed'; quote: OrderQuote };
 
-export function placeOrderFromHold(
+/** The buyer's hold, if it can still be priced and paid. */
+function heldBy(buyerId: string, holdId: string): Hold | HoldProblem {
+	const hold = getHold(holdId, buyerId);
+	if (!hold) return { kind: 'hold_not_found' };
+	if (hold.status === 'expired') return { kind: 'hold_expired' };
+	if (hold.status !== 'held') return { kind: 'hold_not_active' };
+	return hold;
+}
+
+/** Each ticket's price in a hold: its seats, then each standing place. */
+const ticketPrices = (hold: Hold) => [
+	...hold.seats.map((s) => s.priceCents),
+	...hold.zones.flatMap((z) => Array<number>(z.quantity).fill(z.priceCents))
+];
+
+/** The price of an order from this hold with this code, by the same rules as the order. */
+function priceOf(hold: Hold, code: string | undefined): OrderQuote {
+	const prices = ticketPrices(hold);
+	const terms = referralTerms(code, hold.eventId, prices.length);
+	const subtotalCents = prices.reduce((sum, p) => sum + p, 0);
+	const discountCents = discountOn(prices, terms?.discount ?? null);
+	return {
+		holdId: hold.holdId,
+		subtotalCents,
+		discountCents,
+		totalCents: subtotalCents - discountCents,
+		currency: hold.currency,
+		referral: terms && { code: terms.code, label: terms.label, capReached: terms.capReached }
+	};
+}
+
+/** `POST /v1/orders/quote` (C18): what an order would cost now, reserving nothing. */
+export function quoteOrder(
 	buyerId: string,
-	key: string,
-	body: { holdId: string; paymentToken: string }
-): OrderResult {
-	const request = `${body.holdId}|${body.paymentToken}`;
+	body: OrderQuoteInput
+): { kind: 'quote'; quote: OrderQuote } | HoldProblem {
+	const hold = heldBy(buyerId, body.holdId);
+	return 'kind' in hold ? hold : { kind: 'quote', quote: priceOf(hold, body.referralCode) };
+}
+
+export function placeOrderFromHold(buyerId: string, key: string, body: OrderFromHold): OrderResult {
+	const request = JSON.stringify([
+		body.holdId,
+		body.paymentToken,
+		body.referralCode,
+		body.expectedTotalCents
+	]);
 	const previous = [...orders.values()].find((o) => o.buyerId === buyerId && o.key === key);
 	if (previous) {
 		return previous.request === request
@@ -47,23 +104,33 @@ export function placeOrderFromHold(
 			: { kind: 'key_reused' };
 	}
 
-	const hold = getHold(body.holdId, buyerId);
-	if (!hold) return { kind: 'hold_not_found' };
-	if (hold.status === 'expired') return { kind: 'hold_expired' };
-	if (hold.status !== 'held') return { kind: 'hold_not_active' };
+	const hold = heldBy(buyerId, body.holdId);
+	if ('kind' in hold) return hold;
 	const paying = [...orders.values()].some(
 		(o) => o.order.holdId === hold.holdId && o.order.status === 'awaiting_payment'
 	);
 	if (paying) return { kind: 'order_in_progress' };
 
+	const quote = priceOf(hold, body.referralCode);
+	if (body.expectedTotalCents !== undefined && body.expectedTotalCents !== quote.totalCents)
+		return { kind: 'price_changed', quote };
+	if (quote.totalCents > 0 && !body.paymentToken) return { kind: 'payment_required' };
+
 	const mock: MockOrder = {
-		order: orderFor(hold),
+		order: orderFor(hold, quote),
 		buyerId,
 		key,
 		request,
 		paymentToken: body.paymentToken
 	};
 	orders.set(mock.order.orderId, mock);
+	if (quote.referral && quote.discountCents > 0)
+		redeemReferral(mock.order.orderId, quote.referral.code, ticketPrices(hold).length);
+	if (quote.totalCents === 0) {
+		// A free order skips the card: the hold is confirmed now (decision 6).
+		settle(mock);
+		return { kind: 'created', order: mock.order };
+	}
 	if (settleMs !== null) {
 		const ms = body.paymentToken === 'tok_flaky' ? settleMs * 3 : settleMs;
 		mock.timer = setTimeout(() => settle(mock), ms);
@@ -71,7 +138,7 @@ export function placeOrderFromHold(
 	return { kind: 'created', order: mock.order };
 }
 
-function orderFor(hold: Hold): Order {
+function orderFor(hold: Hold, quote: OrderQuote): Order {
 	return {
 		orderId: crypto.randomUUID(),
 		status: 'awaiting_payment',
@@ -79,7 +146,11 @@ function orderFor(hold: Hold): Order {
 		seatIds: hold.seatIds,
 		zones: hold.zones.map(({ zoneId, quantity }) => ({ zoneId, quantity })),
 		holdId: hold.holdId,
-		totalCents: hold.totalCents,
+		totalCents: quote.totalCents,
+		subtotalCents: quote.subtotalCents,
+		discountCents: quote.discountCents,
+		// The code that brought the order, discount or not: slice d counts it.
+		referral: quote.referral && { code: quote.referral.code, label: quote.referral.label },
 		currency: hold.currency,
 		holdExpiresAt: hold.expiresAt,
 		rejectionReason: null,
@@ -154,7 +225,8 @@ function settle(o: MockOrder) {
 	clearTimeout(o.timer);
 	const { order } = o;
 	if (order.status !== 'awaiting_payment' || !order.holdId) return;
-	const approved = o.paymentToken === 'tok_ok' || o.paymentToken === 'tok_flaky';
+	const free = order.totalCents === 0;
+	const approved = free || o.paymentToken === 'tok_ok' || o.paymentToken === 'tok_flaky';
 	let kind: Notification['kind'];
 	let reason: Notification['reason'];
 	if (!approved) {
@@ -164,12 +236,14 @@ function settle(o: MockOrder) {
 		o.order = { ...order, status: 'cancelled', cancellationReason: reason };
 	} else if (confirmHold(order.holdId, o.buyerId)) {
 		kind = 'paid';
-		o.order = { ...order, status: 'paid', paymentId: crypto.randomUUID() };
+		// A free order has no payment record.
+		o.order = { ...order, status: 'paid', paymentId: free ? null : crypto.randomUUID() };
 	} else {
 		// The hold lapsed while the card was being charged.
 		kind = 'expired';
 		o.order = { ...order, status: 'expired' };
 	}
+	if (o.order.status !== 'paid') releaseRedemption(order.orderId);
 	publish(o.buyerId, {
 		id: crypto.randomUUID(),
 		orderId: order.orderId,
