@@ -157,8 +157,13 @@ test.describe('D3: near me', () => {
 		await nearMe(page).click();
 		await expect(page.getByRole('status')).toHaveText('Could not find where you are.');
 		await page.getByRole('button', { name: 'Try again' }).click();
-		await expect(page).toHaveURL(/\/\?near=-0\.21%2C-78\.49&city=all$/);
+		// Every city was listed, so the URL names none; "Back to" leads to every city.
+		await expect(page).toHaveURL(/\/\?near=-0\.21%2C-78\.49$/);
 		await expect(page.getByRole('heading', { name: 'On sale near you' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Back to every city' })).toHaveAttribute(
+			'href',
+			'?city=all'
+		);
 	});
 
 	test('nothing within 25 km offers 100 km', async ({ page }) => {
