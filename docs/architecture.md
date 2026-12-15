@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-14 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-14 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view, whose exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -79,7 +79,8 @@ flowchart LR
         subgraph routes["routes [Components]"]
             home["<b>/</b><br/><sub>events on sale in one city (C12),<br/>the cities on sale (C13); the city from<br/>the URL, the ts_city cookie or the IP city;<br/>near me: events near a rounded point (C14)</sub>"]
             authr["<b>/auth</b><br/><sub>login, register, logout</sub>"]
-            event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar;<br/>/{section}: hold, release</sub>"]
+            event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar, Share;<br/>/{section}: hold, release</sub>"]
+            og["<b>/events/{slug}/og.png</b><br/><sub>the event's preview image (F4 d4):<br/>satori and resvg, a day at the edge</sub>"]
             avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
             checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
@@ -105,7 +106,7 @@ flowchart LR
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
     hooks --> routes
-    home & authr & event & avail & checkout & orders & ticket & studio --> gateway
+    home & authr & event & og & avail & checkout & orders & ticket & studio --> gateway
     event --> holdkey
     event & ticket --> notifier
     gateway --> schemas

@@ -145,9 +145,9 @@ A shared link previews the event (its name, date, venue and city, and an image o
 
 ### Checkpoint (d)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the event page's JS and LCP, the image's render p95 recorded; axe at 0 on the event page with the Share button, both languages and themes.
-- [ ] Docs improved in both repos (README en/es, architecture and C4: the image route; SPEC-discovery's D4 and D5 marked built), and phase F4 closed in both READMEs.
+- [x] Both CIs green; the contract files byte-identical. Done 2026-12-14: TicketStudio at `7336065` (3 jobs) and ticketmesh at `2bd116b` (10 jobs); `contracts/http` identical.
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the event page's JS and LCP, the image's render p95 recorded; axe at 0 on the event page with the Share button, both languages and themes.
+- [x] Docs improved in both repos (README en/es, architecture and C4: the image route; SPEC-discovery's D4 and D5 marked built), and phase F4 closed in both READMEs.
 - [ ] Architecture and process review, then the next phase planned with its decisions proposed.
 
 ## Risks for slice (d)
