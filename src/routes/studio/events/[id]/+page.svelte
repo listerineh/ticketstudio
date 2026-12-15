@@ -10,10 +10,9 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { onMount } from 'svelte';
 	import { Badge } from '#lib/components/badge/index.js';
 	import { Button } from '#lib/components/button/index.js';
-	import { Toaster, toaster } from '#lib/components/toast/index.js';
+	import { ShareLink } from '#lib/components/share/index.js';
 	import { eventDate } from '#lib/format.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
@@ -63,29 +62,6 @@
 			busy = false;
 		};
 	};
-
-	// Copy and Share need the browser; the share sheet only where the system has one.
-	let canCopy = $state(false);
-	let canShare = $state(false);
-	onMount(() => {
-		canCopy = Boolean(navigator.clipboard?.writeText);
-		canShare = typeof navigator.share === 'function';
-	});
-	async function copy() {
-		try {
-			await navigator.clipboard.writeText(data.publicUrl);
-			toaster.show({ tone: 'success', title: m.studio_event_copied() });
-		} catch {
-			toaster.show({ tone: 'error', title: m.studio_event_copy_failed() });
-		}
-	}
-	async function share() {
-		try {
-			await navigator.share({ title: event.name, url: data.publicUrl });
-		} catch {
-			// Closing the sheet is not an error worth saying.
-		}
-	}
 </script>
 
 <svelte:head>
@@ -134,25 +110,13 @@
 		<section aria-labelledby="event-share" class="flex flex-col gap-4">
 			<h2 id="event-share" class="font-display text-2xl uppercase">{m.studio_event_share()}</h2>
 			<p class="text-sm text-muted">{m.studio_event_share_hint()}</p>
-			<p
-				class="border-[length:var(--border-width)] border-line bg-ground-raised p-3 font-mono text-sm break-all select-all"
-				data-public-url
-			>
-				{data.publicUrl}
-			</p>
-			<div class="flex flex-wrap gap-3">
-				{#if canCopy}
-					<Button type="button" onclick={copy}>{m.studio_event_copy()}</Button>
-				{/if}
-				{#if canShare}
-					<Button type="button" variant="outline" onclick={share}
-						>{m.studio_event_share_button()}</Button
+			<ShareLink url={data.publicUrl} title={event.name}>
+				{#snippet actions()}
+					<Button href={link(`/events/${event.slug}`)} variant="ghost"
+						>{m.studio_event_public_page()}</Button
 					>
-				{/if}
-				<Button href={link(`/events/${event.slug}`)} variant="ghost"
-					>{m.studio_event_public_page()}</Button
-				>
-			</div>
+				{/snippet}
+			</ShareLink>
 		</section>
 
 		<section aria-labelledby="event-details" class="flex flex-col gap-6">
@@ -184,5 +148,3 @@
 		</section>
 	{/if}
 </div>
-
-<Toaster dismissLabel={m.toast_dismiss()} />
