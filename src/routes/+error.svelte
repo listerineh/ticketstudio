@@ -9,12 +9,17 @@
 	import { localizeHref } from '#lib/paraglide/runtime.js';
 
 	// Our words per status; the error's own message never reaches the page.
+	// A referral link whose code is unknown (/r/{code}, F5) says so in its own words.
 	const copy = $derived(
-		page.status === 404
-			? { title: m.error_404_title(), message: m.error_404_message() }
-			: page.status === 403
-				? { title: m.error_403_title(), message: m.error_403_message() }
-				: { title: m.error_title(), message: m.error_message() }
+		page.status === 404 && page.route.id === '/r/[code]'
+			? { title: m.error_referral_title(), message: m.error_referral_message() }
+			: page.status === 404
+				? { title: m.error_404_title(), message: m.error_404_message() }
+				: page.status === 429
+					? { title: m.error_429_title(), message: m.error_429_message() }
+					: page.status === 403
+						? { title: m.error_403_title(), message: m.error_403_message() }
+						: { title: m.error_title(), message: m.error_message() }
 	);
 </script>
 

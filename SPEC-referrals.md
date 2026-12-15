@@ -31,7 +31,7 @@ Success looks like this:
 New contracts continue the numbering after [SPEC-discovery.md](SPEC-discovery.md) (C12–C15). Each goes into `contracts/http/` as JSON Schema first, then into the mock, then gets built.
 
 - **C16, a business's referral codes:** `GET/POST /v1/business/events/{id}/referrals` and `PATCH /v1/business/events/{id}/referrals/{code}` (label, active). A code is unique across the platform (409 `code_taken`; corrected by slice a's decision 1, since `/r/{code}` carries no event), 4–20 characters of `A–Z0–9-`, stored upper case. Schemas: `promotions.referral` and `promotions.referral-page` (schema and mock 2026-12-14, a1; **built** in ticketmesh's `promotions` behind the gateway and in the Studio, 2026-12-15, slice a). The discount is `{kind: "fixed", amountCents}` or `{kind: "percent", percent}` (1–100), or absent; it cannot change once an order used the code (decision 4, 409 `referral_used`); the label, the cap and on or off always can.
-- **C17, a visit:** `POST /v1/referrals/{code}/visits`, public and rate-limited, with `{visitorHash}` (a SHA-256 of the BFF's visitor id, never an IP), answers whether the code is active, its label, its event's id and slug, and whether the visit counted: once per code, visitor and UTC day, never for a code that is off; an unknown code is 404 (slice b's decisions 1, 3 and 5). Schemas: `promotions.visit` and `promotions.visit-result` (schema and mock 2026-12-15, b1).
+- **C17, a visit:** `POST /v1/referrals/{code}/visits`, public and rate-limited, with `{visitorHash}` (a SHA-256 of the BFF's visitor id, never an IP), answers whether the code is active, its label, its event's id and slug, and whether the visit counted: once per code, visitor and UTC day, never for a code that is off; an unknown code is 404 (slice b's decisions 1, 3 and 5). Schemas: `promotions.visit` and `promotions.visit-result` (schema and mock 2026-12-15, b1; service 2026-12-15, ticketmesh b2; `/r/{code}` 2026-12-15, b3). Link previews and prefetches send one fixed hash, so together they add at most one visit per code and day (decided by the owner on 2026-12-15: C17 answers where a code leads only by recording a visit).
 - **C18, an order with a code:** the order request (C5) gains an optional `referralCode`. The order (C6) gains `subtotalCents`, `discountCents` and `referral: {code, label}`; `totalCents` stays the amount to pay. A code that is unknown or off is ignored, never an error, so a stale cookie never blocks a sale.
 - **C19, results per code:** `GET /v1/business/events/{id}/referrals/results`: per code, visits, paid orders, tickets, `discountCents`; counted from `orders.order.paid` events, each order once.
 
@@ -54,8 +54,8 @@ The same as [SPEC.md](SPEC.md); no new ones.
 ## Project structure (additions)
 
 ```
-src/routes/r/[code]/+server.ts             the link: visit, cookie, 302 (decision 1)
-src/lib/server/referral-cookie.ts          the signed per-event cookie (decision 2)
+src/routes/r/[code]/+page.server.ts        the link: visit, cookies, 302, the designed 404 (decision 1)
+src/lib/server/referral-link.ts            the cookies, previewers, the /r limit, what each case answers
 src/routes/studio/events/[id]/referrals/   create, stop, results (F1, F2, F6)
 src/mocks/                                 C16–C19 in the mock, with its tests
 ```

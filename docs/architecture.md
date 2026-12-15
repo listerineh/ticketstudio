@@ -89,6 +89,7 @@ flowchart LR
             geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
+            refl["<b>/r/{code}</b><br/><sub>a referral link (C17, F5): the visit,<br/>ts_vid and ts_ref cookies, 302 to the event;<br/>30 a minute per address, private, no-store</sub>"]
         end
 
         gateway["<b>gateway client</b><br/><sub>[Component: gateway.ts]<br/>every ticketmesh call, zod-checked,<br/>typed Result, deadlines</sub>"]
@@ -106,7 +107,7 @@ flowchart LR
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
     hooks --> routes
-    home & authr & event & og & avail & checkout & orders & ticket & studio --> gateway
+    home & authr & event & og & avail & checkout & orders & ticket & studio & refl --> gateway
     event --> holdkey
     event & ticket --> notifier
     gateway --> schemas

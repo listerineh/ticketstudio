@@ -38,6 +38,8 @@ import {
 	type ReferralInput,
 	ReferralPage,
 	type ReferralPatch,
+	ReferralVisit,
+	type ReferralVisitInput,
 	Registered,
 	SeatSummary,
 	WsTicket
@@ -89,6 +91,8 @@ interface Call<S extends z.ZodType> {
 	idempotencyKey?: string;
 	/** Error statuses whose body is the success schema (orders answers a rejection with the order). */
 	alsoAccept?: number[];
+	/** A shorter deadline than the client's, for a call a page must not wait on. */
+	deadlineMs?: number;
 }
 
 const DEFAULT_DEADLINE_MS = 5000;
@@ -110,13 +114,14 @@ export function createGateway(options: GatewayOptions) {
 		if (c.idempotencyKey) headers['idempotency-key'] = c.idempotencyKey;
 		if (c.body !== undefined) headers['content-type'] = 'application/json';
 
+		const limit = c.deadlineMs ?? deadline;
 		let response: Response;
 		try {
 			response = await doFetch(`${base}${c.path}`, {
 				method: c.method,
 				headers,
 				body: c.body === undefined ? undefined : JSON.stringify(c.body),
-				signal: AbortSignal.timeout(deadline)
+				signal: AbortSignal.timeout(limit)
 			});
 		} catch (err) {
 			const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
@@ -124,7 +129,7 @@ export function createGateway(options: GatewayOptions) {
 				kind: 'unavailable',
 				status: 0,
 				code: timedOut ? 'timeout' : 'network',
-				message: timedOut ? `no answer within ${deadline} ms` : 'the gateway could not be reached',
+				message: timedOut ? `no answer within ${limit} ms` : 'the gateway could not be reached',
 				requestId
 			});
 		}
@@ -349,6 +354,20 @@ export function createGateway(options: GatewayOptions) {
 				schema: Referral,
 				token,
 				body
+			}),
+
+		/**
+		 * A referral link opened (C17, public): where the code leads, and whether this visitor's
+		 * visit counted. An unknown code is `not_found`. Its own deadline: `/r/{code}` sends the
+		 * visitor home rather than keep them waiting (slice b's decision 5).
+		 */
+		visitReferral: (code: string, body: ReferralVisitInput, deadlineMs?: number) =>
+			call({
+				method: 'POST',
+				path: `/v1/referrals/${seg(code)}/visits`,
+				schema: ReferralVisit,
+				body,
+				deadlineMs
 			}),
 
 		// inventory

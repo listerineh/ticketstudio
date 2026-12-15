@@ -1178,6 +1178,42 @@ describe('gateway client: the venue library (C10)', () => {
 	});
 });
 
+describe('gateway client: a referral link opened (C17)', () => {
+	const body = { visitorHash: 'a'.repeat(64) };
+
+	it('answers where the code leads, counting a visitor once', async () => {
+		const gw = gateway();
+		const first = await gw.visitReferral('radio-k7q', body);
+		expect(first.ok && first.value).toEqual({
+			code: 'RADIO-K7Q',
+			label: 'Radio Cuenca',
+			active: true,
+			eventId: EVENT_ID,
+			eventSlug: 'sample-night',
+			counted: true
+		});
+		const again = await gw.visitReferral('RADIO-K7Q', body);
+		expect(again.ok && again.value.counted).toBe(false);
+		const unknown = await gw.visitReferral('NOPE-1234', body);
+		expect(!unknown.ok && unknown.error.kind).toBe('not_found');
+	});
+
+	it('gives up at its own deadline, shorter than the client’s', async () => {
+		mockGateway.use(
+			http.post(`${GATEWAY}/v1/referrals/:code/visits`, async () => {
+				await delay(300);
+				return HttpResponse.json({});
+			})
+		);
+		const slow = await gateway().visitReferral('RADIO-K7Q', body, 50);
+		expect(!slow.ok && [slow.error.kind, slow.error.code, slow.error.message]).toEqual([
+			'unavailable',
+			'timeout',
+			'no answer within 50 ms'
+		]);
+	});
+});
+
 describe('gateway client: referral codes (C16)', () => {
 	const owner = () =>
 		mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
