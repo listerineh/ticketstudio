@@ -28,7 +28,7 @@ A business creates referral codes for a published event, sees them listed with t
 ### Checkpoint (a)
 
 - [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the referrals page's JS recorded; axe at 0.
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the referrals page's JS recorded; axe at 0. (2026-12-15: mock 163 passed, ticketmesh 157 passed, lapse 3 of 3 on both; verified-facts.)
 - [ ] Docs improved in both repos (README en/es with `promotions` in the service tables and diagrams, architecture and C4, the spec's C16 marked built, ADR 0013).
 - [ ] Architecture and process review, then slice (b) planned with its decisions proposed.
 
