@@ -23,7 +23,8 @@
 		href,
 		locale,
 		fromLabel,
-		ink = 'hook'
+		ink = 'hook',
+		distance
 	}: {
 		event: Omit<EventSummary, 'slug'>;
 		/** Already resolved by the caller. */
@@ -32,6 +33,8 @@
 		/** "From {price}", translated by the caller. */
 		fromLabel: (price: string) => string;
 		ink?: CardInk;
+		/** How far it is, already worded by the caller ("About 3.2 km away"), in near mode. */
+		distance?: string;
 	} = $props();
 
 	const bands: Record<CardInk, string> = {
@@ -55,6 +58,9 @@
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</h3>
 		<p class="text-muted">{event.venue} · {event.city}</p>
+		{#if distance}
+			<p class="text-sm font-semibold">{distance}</p>
+		{/if}
 		<p class="numeric mt-auto pt-3 font-semibold">
 			{fromLabel(money(event.fromCents, event.currency, locale))}
 		</p>

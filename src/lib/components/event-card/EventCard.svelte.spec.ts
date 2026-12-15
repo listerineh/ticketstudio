@@ -31,3 +31,17 @@ describe('EventCard', () => {
 		await expectNoAxeViolations(container);
 	});
 });
+
+describe('EventCard in near mode', () => {
+	it('says how far it is, as text after the venue', async () => {
+		const { container } = render(EventCard, {
+			event,
+			href: '/events/sample-band-live',
+			locale: 'en',
+			fromLabel: (p: string) => `From ${p}`,
+			distance: 'About 3.2 km away'
+		});
+		await expect.element(page.getByText('About 3.2 km away')).toBeVisible();
+		await expectNoAxeViolations(container);
+	});
+});

@@ -8,7 +8,16 @@ import {
 	homeCacheControl,
 	resolveCity
 } from '#lib/discovery/city.js';
+import {
+	NEAR_RADIUS_KM,
+	WIDER_RADIUS_KM,
+	nearParam,
+	parseNear,
+	parseOffset,
+	parseRadius
+} from '#lib/discovery/near.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
+import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 const PAGE = 24;
@@ -40,6 +49,55 @@ export const load: PageServerLoad = async ({
 	setHeaders
 }) => {
 	const gateway = gatewayFor(fetch);
+	const near = parseNear(url.searchParams.get('near'));
+	if (near === null) error(400, 'near must be a point rounded to 2 decimals');
+	if (near) {
+		// Near me (D3; slice c): the rounded point is in the URL, so the edge keeps one list per
+		// cell for anonymous buyers. The city in the URL is only where "Back to" leads.
+		const radiusKm = parseRadius(url.searchParams.get('radius'));
+		const offset = parseOffset(url.searchParams.get('offset'));
+		if (radiusKm === null || offset === null) error(400, 'radius or offset out of range');
+		const back = cityChoice(url.searchParams.get('city')) ?? ALL_CITIES;
+		const [citiesResult, result] = await Promise.all([
+			gateway.cities(),
+			gateway.eventsNear({ ...near, radiusKm, offset })
+		]);
+		const cities: City[] = citiesResult.ok ? citiesResult.value.items : [];
+		setHeaders({
+			'cache-control': homeCacheControl({ session: locals.session !== null, source: 'url' })
+		});
+		const href = (params: Record<string, string>) =>
+			`?${new URLSearchParams({ near: nearParam(near), ...params })}`;
+		const backCity = back === ALL_CITIES ? null : back;
+		const keep: Record<string, string> = backCity ? { city: backCity } : {};
+		const radius: Record<string, string> =
+			radiusKm === NEAR_RADIUS_KM ? {} : { radius: String(radiusKm) };
+		return {
+			mode: 'near' as const,
+			near: {
+				radiusKm,
+				/** Widen to 100 km, offered when nothing is within 25 (decision 6). */
+				wider:
+					radiusKm === NEAR_RADIUS_KM ? href({ radius: String(WIDER_RADIUS_KM), ...keep }) : null,
+				back: {
+					key: backCity,
+					name: backCity ? (cities.find((c) => c.key === backCity)?.name ?? backCity) : null,
+					href: `?${new URLSearchParams({ city: back })}`
+				}
+			},
+			city: { key: backCity, name: null },
+			cities,
+			suggestions: [],
+			events: result.ok
+				? result.value.items.map((e) => ({ ...summary(e), distanceMetres: e.distanceMetres }))
+				: null,
+			more:
+				result.ok && result.value.nextOffset !== undefined
+					? href({ ...radius, ...keep, offset: String(result.value.nextOffset) })
+					: null,
+			paged: offset > 0
+		};
+	}
 	const list = (city: string | null, cursor?: string) =>
 		gateway.listEvents({ status: 'published', limit: PAGE, city: city ?? undefined, cursor });
 	const cursor = url.searchParams.get('cursor') ?? undefined;
@@ -66,6 +124,8 @@ export const load: PageServerLoad = async ({
 		return `?${params}`;
 	};
 	return {
+		mode: 'city' as const,
+		near: null,
 		city: { key: city.key, name: city.name },
 		cities,
 		/** Other cities with events, for an empty city (D7). */

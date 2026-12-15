@@ -401,5 +401,19 @@
 	"wizard_prices_issue": "Write a price like 15 or 15.50, up to 100000.",
 	"wizard_prices_no_layout": "Prices go on the layout's blocks, and this event has no layout yet.",
 	"wizard_prices_to_layout": "Go to Venue and layout",
-	"toast_dismiss": "Dismiss"
+	"toast_dismiss": "Dismiss",
+	"near_me": "Near me",
+	"near_retry": "Try again",
+	"near_locating": "Finding where you are…",
+	"near_denied": "Location is off for this site, so the list stays by city.",
+	"near_unavailable": "Could not find where you are.",
+	"near_title": "On sale near you",
+	"near_notice": "Nearest first, within {radius} km. Distances are approximate: your position is rounded to about 1 km.",
+	"near_distance": "About {distance} away",
+	"near_back": "Back to {city}",
+	"near_back_all": "Back to every city",
+	"near_empty_title": "Nothing on sale within {radius} km",
+	"near_empty_body": "Look a little further, or browse by city.",
+	"near_wider": "Look within {radius} km",
+	"near_more": "More nearby"
 }

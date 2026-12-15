@@ -100,3 +100,104 @@ test.describe('D7: an empty city', () => {
 		});
 	}
 });
+
+// F4 slice (c), near me (SPEC-discovery.md D3; plan-discovery.md decisions 3–6). Playwright
+// sets the browser's position; a real one is never read. The sample events are pinned in Quito,
+// Cuenca and Guayaquil on both stacks.
+const QUITO = { latitude: -0.21289, longitude: -78.49428 };
+const nearMe = (page: Page) => page.getByRole('button', { name: 'Near me' });
+
+test.describe('D3: near me', () => {
+	test('a granted position lists by distance, from a rounded point', async ({ browser }) => {
+		const context = await browser.newContext({
+			geolocation: QUITO,
+			permissions: ['geolocation']
+		});
+		const page = await context.newPage();
+		await page.goto('/?city=cuenca');
+		await nearMe(page).click();
+		// Only 2 decimals leave the page (decision 3); the city is where "Back to" leads.
+		await expect(page).toHaveURL(/\/\?near=-0\.21%2C-78\.49&city=cuenca$/);
+		const list = onSale(page, 'On sale near you');
+		const first = list.getByRole('article').first();
+		await expect(first).toContainText('Quito');
+		await expect(first).toContainText(/About (\d00 m|[\d.]+ km) away/);
+		await expect(list.getByText(/^Nearest first, within 25 km\./)).toBeVisible();
+
+		await page.getByRole('link', { name: 'Back to Cuenca' }).click();
+		await expect(page).toHaveURL(/\/\?city=cuenca$/);
+		await expect(page.getByRole('heading', { name: 'On sale in Cuenca' })).toBeVisible();
+		await context.close();
+	});
+
+	test('a refused position keeps the list by city and says why', async ({ page }) => {
+		await page.goto('/?city=cuenca');
+		await nearMe(page).click();
+		await expect(page.getByRole('status')).toHaveText(
+			'Location is off for this site, so the list stays by city.'
+		);
+		await expect(page).toHaveURL(/\/\?city=cuenca$/);
+		await expect(page.getByRole('heading', { name: 'On sale in Cuenca' })).toBeVisible();
+	});
+
+	test('no position in time offers a retry', async ({ page }) => {
+		// The first ask times out (code 3), the second finds Quito.
+		await page.addInitScript(() => {
+			let asks = 0;
+			navigator.geolocation.getCurrentPosition = (ok, fail) => {
+				asks += 1;
+				if (asks === 1) {
+					fail?.({ code: 3, message: 'timeout' } as GeolocationPositionError);
+					return;
+				}
+				ok({ coords: { latitude: -0.21289, longitude: -78.49428 } } as GeolocationPosition);
+			};
+		});
+		await page.goto('/?city=all');
+		await nearMe(page).click();
+		await expect(page.getByRole('status')).toHaveText('Could not find where you are.');
+		await page.getByRole('button', { name: 'Try again' }).click();
+		await expect(page).toHaveURL(/\/\?near=-0\.21%2C-78\.49&city=all$/);
+		await expect(page.getByRole('heading', { name: 'On sale near you' })).toBeVisible();
+	});
+
+	test('nothing within 25 km offers 100 km', async ({ page }) => {
+		// Between Cuenca (about 35 km) and Guayaquil (about 91 km).
+		await page.goto('/?near=-2.7,-79.25');
+		await expect(page.getByRole('heading', { name: 'Nothing on sale within 25 km' })).toBeVisible();
+		await page.getByRole('link', { name: 'Look within 100 km' }).click();
+		await expect(page).toHaveURL(/\/\?near=-2\.7%2C-79\.25&radius=100$/);
+		const list = onSale(page, 'On sale near you');
+		await expect(list.getByRole('article').first()).toContainText('Cuenca');
+		await expect(list.getByText(/^Nearest first, within 100 km\./)).toBeVisible();
+	});
+
+	test('a cell is cached at the edge; a finer point is refused', async ({ request }) => {
+		const cell = await request.get('/?near=-0.21,-78.49');
+		expect(cell.status()).toBe(200);
+		expect(cell.headers()['cache-control']).toBe(
+			'public, max-age=0, s-maxage=60, stale-while-revalidate=300'
+		);
+		expect((await request.get('/?near=-0.213,-78.49')).status()).toBe(400);
+		expect((await request.get('/?near=-0.21,-78.49&radius=50')).status()).toBe(400);
+	});
+
+	test('without JavaScript there is no near me button', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto('/?city=cuenca');
+		await expect(page.getByRole('heading', { name: 'On sale in Cuenca' })).toBeVisible();
+		await expect(nearMe(page)).toHaveCount(0);
+		await context.close();
+	});
+});
+
+test('D3 in Spanish: distances in the page’s language', async ({ browser }) => {
+	const context = await browser.newContext({ geolocation: QUITO, permissions: ['geolocation'] });
+	const page = await context.newPage();
+	await page.goto('/es?city=all');
+	await page.getByRole('button', { name: 'Cerca de mí' }).click();
+	await expect(page.getByRole('heading', { name: 'A la venta cerca de ti' })).toBeVisible();
+	await expect(page.getByRole('article').first()).toContainText(/A unos (\d00 m|[\d,]+ km)/);
+	await context.close();
+});

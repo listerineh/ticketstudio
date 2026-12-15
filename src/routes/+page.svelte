@@ -5,6 +5,8 @@
 	import { Button } from '#lib/components/button/index.js';
 	import { CityPicker } from '#lib/components/city-picker/index.js';
 	import { EmptyState } from '#lib/components/empty-state/index.js';
+	import { NearMe } from '#lib/components/near-me/index.js';
+	import { distanceLabel } from '#lib/discovery/near.js';
 	import { type CardInk, EventCard } from '#lib/components/event-card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
@@ -16,6 +18,10 @@
 	const eventHref = (slug: string) => resolve(localizeHref(`/events/${slug}`) as Path);
 	const fromLabel = (price: string) => m.home_from({ price });
 	const home = $derived(localizeHref('/'));
+	const distance = (metres: number | undefined) =>
+		metres === undefined
+			? undefined
+			: m.near_distance({ distance: distanceLabel(metres, getLocale()) });
 </script>
 
 <!--
@@ -37,12 +43,31 @@
 
 	<section aria-labelledby="on-sale" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
 		<h2 id="on-sale" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-			{data.city.name ? m.home_on_sale_in({ city: data.city.name }) : m.home_on_sale()}
+			{#if data.near}
+				{m.near_title()}
+			{:else if data.city.name}
+				{m.home_on_sale_in({ city: data.city.name })}
+			{:else}
+				{m.home_on_sale()}
+			{/if}
 		</h2>
-		<!-- An empty city offers other cities in its own empty state instead (D7). -->
-		{#if data.cities.length > 0 && !(data.events?.length === 0 && data.city.name)}
+		{#if data.near}
+			<div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a href={data.near.back.href} class="font-semibold underline underline-offset-4"
+					>{data.near.back.name ? m.near_back({ city: data.near.back.name }) : m.near_back_all()}</a
+				>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</div>
+		{:else}
+			<!-- An empty city offers other cities in its own empty state instead (D7). -->
+			{#if data.cities.length > 0 && !(data.events?.length === 0 && data.city.name)}
+				<div class="mt-4">
+					<CityPicker cities={data.cities} current={data.city.key} returnTo={home} />
+				</div>
+			{/if}
 			<div class="mt-4">
-				<CityPicker cities={data.cities} current={data.city.key} returnTo={home} />
+				<NearMe city={data.city.key} />
 			</div>
 		{/if}
 		{#if data.events === null}
@@ -54,6 +79,24 @@
 							variant="outline"
 							data-sveltekit-reload>{m.home_retry()}</Button
 						>
+					{/snippet}
+				</EmptyState>
+			</div>
+		{:else if data.events.length === 0 && data.near}
+			<div class="mt-4">
+				<EmptyState
+					icon={Ticket}
+					title={m.near_empty_title({ radius: data.near.radiusKm })}
+					body={m.near_empty_body()}
+				>
+					{#snippet action()}
+						{#if data.near?.wider}
+							<Button href={data.near.wider} variant="outline"
+								>{m.near_wider({ radius: 100 })}</Button
+							>
+						{:else}
+							<CityPicker cities={data.cities} current={null} returnTo={home} />
+						{/if}
 					{/snippet}
 				</EmptyState>
 			</div>
@@ -74,6 +117,11 @@
 				<EmptyState icon={Ticket} title={m.home_empty_title()} body={m.home_empty_body()} />
 			</div>
 		{:else}
+			{#if data.near}
+				<p class="mt-4 max-w-[65ch] text-muted">
+					{m.near_notice({ radius: data.near.radiusKm })}
+				</p>
+			{/if}
 			<p class="mt-2 max-w-[65ch] text-sm text-muted">{m.home_sample_notice()}</p>
 			<ul class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each data.events as event, i (event.slug)}
@@ -85,6 +133,7 @@
 								locale={getLocale()}
 								{fromLabel}
 								ink={inks[i % inks.length]}
+								distance={distance('distanceMetres' in event ? event.distanceMetres : undefined)}
 							/>
 						</div>
 					</li>
@@ -92,7 +141,9 @@
 			</ul>
 			{#if data.more}
 				<div class="mt-8">
-					<Button href={data.more} variant="outline">{m.home_more()}</Button>
+					<Button href={data.more} variant="outline"
+						>{data.near ? m.near_more() : m.home_more()}</Button
+					>
 				</div>
 			{/if}
 		{/if}

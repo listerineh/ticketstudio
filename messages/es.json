@@ -401,5 +401,19 @@
 	"wizard_prices_issue": "Escribe un precio como 15 o 15,50, hasta 100000.",
 	"wizard_prices_no_layout": "Los precios van en los bloques del plano, y este evento todavía no tiene plano.",
 	"wizard_prices_to_layout": "Ir a Lugar y plano",
-	"toast_dismiss": "Cerrar"
+	"toast_dismiss": "Cerrar",
+	"near_me": "Cerca de mí",
+	"near_retry": "Intentar de nuevo",
+	"near_locating": "Buscando dónde estás…",
+	"near_denied": "La ubicación está desactivada para este sitio, así que la lista sigue por ciudad.",
+	"near_unavailable": "No pudimos encontrar dónde estás.",
+	"near_title": "A la venta cerca de ti",
+	"near_notice": "Lo más cercano primero, a menos de {radius} km. Las distancias son aproximadas: tu posición se redondea a cerca de 1 km.",
+	"near_distance": "A unos {distance}",
+	"near_back": "Volver a {city}",
+	"near_back_all": "Volver a todas las ciudades",
+	"near_empty_title": "Nada a la venta a menos de {radius} km",
+	"near_empty_body": "Busca un poco más lejos o mira por ciudad.",
+	"near_wider": "Buscar a menos de {radius} km",
+	"near_more": "Más cerca de ti"
 }
