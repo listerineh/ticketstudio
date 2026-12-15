@@ -6,7 +6,7 @@ Phase F5 of [SPEC.md](../SPEC.md), specified in [SPEC-referrals.md](../SPEC-refe
 
 A business creates referral codes for a published event, sees them listed with their links, copies or shares a link, and turns a code off. Nothing counts visits or discounts yet; the link opens nothing until slice (b).
 
-### Decisions this slice needs (proposed 2026-12-14, waiting for the owner)
+### Decisions this slice needs (proposed 2026-12-14; all six confirmed by the owner on 2026-12-14)
 
 1. **Codes are unique across the platform, not per event.** The spec says unique per event, but decision 1's link `/r/{code}` carries no event, so the code alone must name one. C16 answers `409 code_taken` for a code any event already uses, and C17's path becomes `POST /v1/referrals/{code}/visits`. This corrects the spec in both repos (C16, C17).
 2. **`promotions` is a Go service on PostgreSQL, behind its own auth sidecar,** as ticketmesh's `inventory` is (ADR 0013 in ticketmesh). Codes are relational (a unique code, an event, a business, a discount, a cap, counts later), and Go reuses the gateway's, sidecar's and inventory's patterns and test harness. Alternative: Node on MongoDB, like `catalog`.
