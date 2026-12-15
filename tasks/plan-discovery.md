@@ -148,7 +148,16 @@ A shared link previews the event (its name, date, venue and city, and an image o
 - [x] Both CIs green; the contract files byte-identical. Done 2026-12-14: TicketStudio at `7336065` (3 jobs) and ticketmesh at `2bd116b` (10 jobs); `contracts/http` identical.
 - [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the event page's JS and LCP, the image's render p95 recorded; axe at 0 on the event page with the Share button, both languages and themes.
 - [x] Docs improved in both repos (README en/es, architecture and C4: the image route; SPEC-discovery's D4 and D5 marked built), and phase F4 closed in both READMEs.
-- [ ] Architecture and process review, then the next phase planned with its decisions proposed.
+- [x] Architecture and process review, then the next phase planned with its decisions proposed. Done 2026-12-14: the review below; F5's spec drafted in [SPEC-referrals.md](../SPEC-referrals.md), its decisions proposed for the owner.
+
+### Checkpoint (d)'s review (2026-12-14)
+
+- **The design still matches the docs.** Sharing needed no ticketmesh change: the image is drawn in the BFF from the public event (C2), the one deviation from decision 4 (`v` from `updatedAt`, since C2 has no `version`) is recorded with d4. The BFF's C4 view now has the `og.png` route; its SVG and PNG exports are not yet redrawn (a follow-up for the owner's mermaid-cli run).
+- **Tap Pay → "Paid" against ticketmesh** went 509 ms (checkpoint c) → 785 → 821 → 798 → **735 ms** p95 today, p50 481 ms. The page's own share (notification → painted p95 24 ms) has not moved, so the spread is the saga on a laptop also running Playwright's six workers. No trend to act on; the follow-up stays open to compare under `make load` later.
+- **Budgets are at their limits:** the event page 63.9 of 64 KB and the seat picker 69.0 of 69. F5 adds to checkout (57.7 of 60) and the event Studio page (62.7 of 65), not to these two, so it fits; the follow-up stays for the owner.
+- **The share image** renders in p95 80–107 ms across runs, a third of its 300 ms bound. Its native binary loaded on Linux in CI; the Vercel function packaging is only proven at the first deploy (follow-up).
+- **The fflate override** inside satori stays until satori moves past 0.64.1 (follow-up). The MapPin flake is fixed at its cause (axe waits for transitions); CI at `7336065` passed with it.
+- **Process:** every slice of F4 ran its checkpoint on both stacks. The C4 exports lag their sources by one slice each time; drawing them in the checkpoint's docs step, not later, would keep them in step.
 
 ## Risks for slice (d)
 
