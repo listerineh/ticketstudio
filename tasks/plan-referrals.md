@@ -1,0 +1,38 @@
+# Plan: referral links with discounts (F5) with ticketmesh B15
+
+Phase F5 of [SPEC.md](../SPEC.md), specified in [SPEC-referrals.md](../SPEC-referrals.md) (approved by the owner on 2026-12-14, all nine decisions as proposed). Four slices, each ending in a checkpoint on both stacks: (a) codes in the Studio, (b) the link, (c) the discount and free orders, (d) results per link. Only slice (a) is planned in detail; each later slice is planned at the checkpoint before it.
+
+## Slice (a): codes in the Studio (F1, F2; C16)
+
+A business creates referral codes for a published event, sees them listed with their links, copies or shares a link, and turns a code off. Nothing counts visits or discounts yet; the link opens nothing until slice (b).
+
+### Decisions this slice needs (proposed 2026-12-14, waiting for the owner)
+
+1. **Codes are unique across the platform, not per event.** The spec says unique per event, but decision 1's link `/r/{code}` carries no event, so the code alone must name one. C16 answers `409 code_taken` for a code any event already uses, and C17's path becomes `POST /v1/referrals/{code}/visits`. This corrects the spec in both repos (C16, C17).
+2. **`promotions` is a Go service on PostgreSQL, behind its own auth sidecar,** as ticketmesh's `inventory` is (ADR 0013 in ticketmesh). Codes are relational (a unique code, an event, a business, a discount, a cap, counts later), and Go reuses the gateway's, sidecar's and inventory's patterns and test harness. Alternative: Node on MongoDB, like `catalog`.
+3. **Codes only on published events.** `promotions` learns each event's business from `catalog.event.published` on JetStream, the feed `inventory` already consumes, so it never calls catalog on a write. A code for a draft or another business's event answers 404, as C11 does. This answers the spec's open question on drafts with "not in v1".
+4. **A suggested code, editable.** The form suggests one from the label (upper case, accents removed, non-letters to `-`, cut to 14 characters) plus `-` and 3 random characters, for example `RADIO-K7Q`; the business may type its own (4–20 of `A–Z0–9-`).
+5. **Its own Studio page:** `/studio/events/{id}/referrals`, linked from the event's Studio page, lists the codes (label, code, discount, cap, on or off) and holds the create form and each code's link in the share component (F4). The event's Studio page (62.7 of 65 KB) gains only the link to it. The new page's budget is 60 KB, as the other Studio pages.
+6. **Money is typed in the event's currency and stored in cents;** a percentage is a whole number from 1 to 100. Both are checked by the form and again by `promotions`; the cap (decision 5 of the spec) is a whole number of tickets or empty.
+
+### Tasks
+
+- [ ] **a1, contracts and ADR (both repos).** ADR 0013 in ticketmesh (decision 2). C16's JSON Schemas and examples in `contracts/http/` (`promotions.referral.v1`, `promotions.referral-list.v1`, the create and patch bodies), byte-identical in both repos; the spec's C16 and C17 corrected (decision 1). Size: S.
+- [ ] **a2, the `promotions` service (ticketmesh).** Go service, PostgreSQL schema and migrations, the sidecar and gateway route under `/v1/business/events/{id}/referrals`, the JetStream consumer of `catalog.event.published`; create (409 on a taken code), list, patch (label, active; the discount refused once used, ready for slice c). Unit and integration tests, an e2e test through the gateway, Compose and CI jobs. Size: L, split if it passes one session.
+- [ ] **a3, C16 in TicketStudio's BFF and mock.** zod schemas, gateway client calls, the mock's handlers with ticketmesh's rules (taken code, wrong business, draft), and their tests. Size: S.
+- [ ] **a4, the Studio's referrals page.** List, create (the suggestion, the discount kinds, the cap), turn off and on, each link in the share component; en/es, both themes, with and without JavaScript. e2e on both stacks, axe at 0, the page's JavaScript measured against 60 KB. Size: M.
+
+### Checkpoint (a)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; the referrals page's JS recorded; axe at 0.
+- [ ] Docs improved in both repos (README en/es with `promotions` in the service tables and diagrams, architecture and C4, the spec's C16 marked built, ADR 0013).
+- [ ] Architecture and process review, then slice (b) planned with its decisions proposed.
+
+## Risks for slice (a)
+
+| Risk                                                     | Mitigation                                                                                                                                    |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| A new service is the largest change since phase 12       | a2 follows `inventory`'s layout, Dockerfile and sidecar; the stack's `make up` and `check-images.sh` cover it from day one.                   |
+| `promotions` misses an event published before it started | A durable JetStream consumer with `DeliverAll`, as `inventory/internal/consumer/nats.go` has, replays the stream from its start on first run. |
+| Global codes collide more often as the platform grows    | The suggestion's 3 random characters (46,656 per label, from `A–Z0–9`); a collision answers 409 and the form suggests again.                  |

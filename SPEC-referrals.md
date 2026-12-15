@@ -1,6 +1,6 @@
 # Spec: referral links with discounts (F5) with ticketmesh B15
 
-**Draft, 2026-12-14: every decision below is proposed and waits for the owner.** Phase F5 of [SPEC.md](SPEC.md#capability-map), for requirement R6. It extends two modules from the capability map: `studio` (codes and their results) and `storefront` (the link, the discount at checkout, free orders). It builds on F2 (holds, checkout, the order page), F3 (the Studio's event page) and F4 (the share component, the public event page and its edge cache). The backend side is ticketmesh's phase 15, a new `promotions` service plus a change in `orders`.
+**Approved by the owner on 2026-12-14, all nine decisions as proposed.** Phase F5 of [SPEC.md](SPEC.md#capability-map), for requirement R6. It extends two modules from the capability map: `studio` (codes and their results) and `storefront` (the link, the discount at checkout, free orders). It builds on F2 (holds, checkout, the order page), F3 (the Studio's event page) and F4 (the share component, the public event page and its edge cache). The backend side is ticketmesh's phase 15, a new `promotions` service plus a change in `orders`.
 
 ## Objective
 
@@ -35,7 +35,7 @@ New contracts continue the numbering after [SPEC-discovery.md](SPEC-discovery.md
 - **C18, an order with a code:** the order request (C5) gains an optional `referralCode`. The order (C6) gains `subtotalCents`, `discountCents` and `referral: {code, label}`; `totalCents` stays the amount to pay. A code that is unknown or off is ignored, never an error, so a stale cookie never blocks a sale.
 - **C19, results per code:** `GET /v1/business/events/{id}/referrals/results`: per code, visits, paid orders, tickets, `discountCents`; counted from `orders.order.paid` events, each order once.
 
-## Decisions (proposed 2026-12-14)
+## Decisions (proposed 2026-12-14; all nine confirmed by the owner on 2026-12-14)
 
 1. **The link is `/r/{code}` on TicketStudio, scoped to one event,** for example `https://ticketstudio.app/r/ANA-RADIO`. The BFF looks the code up, records the visit (C17), stores the code in an httpOnly cookie for that event and answers 302 to the event's own address. The event page itself never sees `?ref=`, so it stays one cached page for everyone (F4's decision 6) and its canonical address does not change. Alternative: `?ref=CODE` on the event page, simpler but each code then becomes its own cache entry and the visit cannot be counted from a cached page.
 2. **Attribution: the last link opened wins, for 7 days, per event.** The cookie holds `{eventId: code}` pairs, signed, so a buyer cannot write a code they were never given into it. A visit counts once per visitor and day (a hash of the cookie id, never the IP). Alternative: first link wins, or 30 days.
@@ -93,6 +93,5 @@ Each slice ends in a checkpoint on both stacks, as in F4.
 
 ## Open questions for the owner
 
-1. Decisions 1–9 above, one by one or as proposed.
-2. Is 7 days the right attribution window for the shows you have in mind?
-3. Should a business be able to create codes before the event is published (on a draft)?
+1. (Answered 2026-12-14: all nine decisions as proposed, so the attribution window is 7 days.)
+2. Should a business be able to create codes before the event is published (on a draft)?
