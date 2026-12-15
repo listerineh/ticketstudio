@@ -236,6 +236,7 @@ The skills `impeccable`, `apple-design` and `frontend-ui-engineering` apply.
 - **Calm under pressure.** Motion is physical and interruptible and respects `prefers-reduced-motion`. No neon gradients, glassmorphism or generic centered cards.
 - **Accessibility:** WCAG 2.2 AA, checked with axe in CI.
 - **The chicha poster world** (`.impeccable/surfaces/`) owns the storefront; Studio and Admin keep its tokens and components but let the task lead: denser, quieter, built for work.
+- **Phone first, desktop first-class** (owner, 2026-12-15). Buyers arrive mostly on phones, so every flow is designed for a phone first; but the desktop is not a stretched phone. Each page has a desktop layout of its own, refined to the same standard: it uses the width (two columns, the seat map beside the summary, lists that show more at once), keeps line lengths readable, and is checked at desktop widths in both themes and languages like the phone.
 - **Speed is part of the design:** see [Performance](#performance). A design that breaks a budget is not finished.
 
 ## Testing strategy

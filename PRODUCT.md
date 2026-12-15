@@ -24,7 +24,7 @@ TicketStudio is the web product on top of ticketmesh, a ticketing backend built 
 
 - Scale: small and medium events (bars, theatres, fairs, small concerts), not 20,000-seat stadiums. Sales can still spike when an event opens.
 - Venues can be fully seated, fully standing, or mixed: seated zones and standing zones in one event.
-- Buyers are mobile-first; businesses and admins mostly work at a desk, but the business flows must work on a phone too.
+- Buyers are mobile-first; businesses and admins mostly work at a desk, but the business flows must work on a phone too. Mobile-first does not mean desktop-second: the desktop version of every page is designed and refined to the same standard as the phone's (owner, 2026-12-15).
 - Latin America as the home scene (Ecuador and the region): example venues, cities and prices in USD; English and Spanish are both complete, and the URL carries the language.
 - Backed by the ticketmesh gateway; the browser never holds a token (SvelteKit BFF). Everything runs locally end to end (ticketmesh in Compose, TicketStudio against it), so both grow and are tested together.
 
