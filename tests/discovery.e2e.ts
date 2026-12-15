@@ -119,9 +119,17 @@ test.describe('D3: near me', () => {
 		// Only 2 decimals leave the page (decision 3); the city is where "Back to" leads.
 		await expect(page).toHaveURL(/\/\?near=-0\.21%2C-78\.49&city=cuenca$/);
 		const list = onSale(page, 'On sale near you');
-		const first = list.getByRole('article').first();
-		await expect(first).toContainText('Quito');
-		await expect(first).toContainText(/About (\d00 m|[\d.]+ km) away/);
+		// Against ticketmesh other suites pin events in Quito too, so which card comes first
+		// depends on the data: every card says how far it is, and none is nearer than the last.
+		const cards = list.getByRole('article');
+		await expect(cards.first()).toBeVisible();
+		const said = await cards.evaluateAll((all) =>
+			all.map((card) => /About ([\d.]+) (m|km) away/.exec(card.textContent ?? ''))
+		);
+		const metres = said.map((m) => (m ? Number(m[1]) * (m[2] === 'km' ? 1000 : 1) : NaN));
+		expect(metres.every(Number.isFinite), JSON.stringify(said)).toBe(true);
+		expect(metres).toEqual([...metres].sort((a, b) => a - b));
+		expect(metres.every((m) => m <= 25_000)).toBe(true);
 		await expect(list.getByText(/^Nearest first, within 25 km\./)).toBeVisible();
 
 		await page.getByRole('link', { name: 'Back to Cuenca' }).click();
