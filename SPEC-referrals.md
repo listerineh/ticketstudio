@@ -45,7 +45,7 @@ New contracts continue the numbering after [SPEC-discovery.md](SPEC-discovery.md
 6. **Free orders skip payments in ticketmesh,** as its phase 15 says: an order of 0 confirms its hold and is published as `orders.order.paid` with amount 0. TicketStudio's checkout shows "Get tickets" with no card list when the hold's total after the code is 0, and the order page goes straight to "Paid".
 7. **No code typed by hand in v1.** Only links carry codes, so a buyer cannot guess one at checkout. A code field at checkout is a later choice.
 8. **The `promotions` service's language is ticketmesh's ADR,** not this spec's. TicketStudio only needs C16–C19.
-9. **Budgets stay:** checkout ≤ 60 KB (57.7 today), the event Studio page ≤ 65 KB (62.7), the event page ≤ 64 KB with nothing added to it. The Referrals section may load on demand if it does not fit.
+9. **Budgets stay:** checkout ≤ 60 KB (57.7 today), the event Studio page ≤ 65 KB (62.7), the event page ≤ 64 KB with nothing added to it (64.5 since a4, 2026-12-15: the new route's entry in the route table; the referral codes page ≤ 63 KB, both raised by the owner). The Referrals section may load on demand if it does not fit.
 
 ## Commands
 

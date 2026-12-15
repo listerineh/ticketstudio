@@ -90,10 +90,11 @@ test('the event page ships at most 64 KB of JavaScript, gzipped (SPEC budget)', 
 	// F3 d3a (same day): the wizard's limit step shares the stepper, which moves to its own chunk,
 	// and the route table grows: 62.1 KB. Raised by the owner. 63 KB until F4 d2 (2026-12-14): the
 	// Share button (ShareLink) adds 1.4 KB, 63.6 KB; loading its buttons on demand saved only
-	// 0.3 KB. Raised by the owner.
+	// 0.3 KB. Raised by the owner. 64 KB until F5 a4 (2026-12-15): the Studio's referral codes
+	// page grows the route table, 64.00 KB and just over. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]') / 1024;
 	console.log(`event page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(64);
+	expect(kb).toBeLessThanOrEqual(64.5);
 });
 
 test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC budget)', () => {
@@ -102,10 +103,11 @@ test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC
 	// 66 KB until f4 (same day): following the event's live channel added 1.37 KB. 67 KB until
 	// F3 c5 (2026-12-10): the same chunk split as the event page, 68.0 KB. 68 KB until F3 d3a
 	// (same day): the stepper, shared with the wizard, is its own 1.06 KB chunk, 68.8 KB. Both
-	// raised by the owner.
+	// raised by the owner. 69 KB until F5 a4 (2026-12-15): the referral codes page grows the
+	// route table, 69.1 KB. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]/[section]') / 1024;
 	console.log(`seat picker JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(69);
+	expect(kb).toBeLessThanOrEqual(69.5);
 });
 
 test('checkout ships at most 60 KB of JavaScript, gzipped (budget set in c3)', () => {
@@ -174,6 +176,15 @@ test('a new event ships at most 60 KB of JavaScript, gzipped (SPEC-studio budget
 	const kb = routeJsGzip('/studio/events/new') / 1024;
 	console.log(`new event JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(60);
+});
+
+test('an event’s referral codes ship at most 63 KB of JavaScript, gzipped (owner, F5 a4)', () => {
+	// The list with each code's share component, and the form with its suggestion. 60 KB as the
+	// other Studio pages until its first build (2026-12-15): 62.8 KB, half the page's own 5.5 KB
+	// its en/es text. Raised by the owner.
+	const kb = routeJsGzip('/studio/events/[id]/referrals') / 1024;
+	console.log(`referral codes JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(63);
 });
 
 test('an event’s Studio page ships at most 65 KB of JavaScript, gzipped (owner, F3 e3)', () => {

@@ -115,6 +115,9 @@
 					<Button href={link(`/events/${event.slug}`)} variant="ghost"
 						>{m.studio_event_public_page()}</Button
 					>
+					<Button href={link(`/studio/events/${event.id}/referrals`)} variant="outline"
+						>{m.studio_event_referrals()}</Button
+					>
 				{/snippet}
 			</ShareLink>
 		</section>
