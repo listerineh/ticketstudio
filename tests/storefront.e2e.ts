@@ -113,6 +113,41 @@ test.describe('S2: the event page opens from a shared link', () => {
 		expect(html).toContain('<link rel="canonical"');
 	});
 
+	test('D4: Share copies the page’s own address and says so', async ({ browser }) => {
+		const context = await browser.newContext({
+			permissions: ['clipboard-read', 'clipboard-write']
+		});
+		const page = await context.newPage();
+		const path = await anEvent(page);
+		await page.goto(`${path}?from=a-test`);
+		const share = page.getByRole('region', { name: 'Share' });
+		const address = new URL(path, page.url()).href;
+		// What is shared is the page itself, never the query it was opened with.
+		await expect(share.locator('[data-public-url]')).toHaveText(address);
+		await share.getByRole('button', { name: 'Copy link' }).click();
+		await expect(share.getByRole('status')).toHaveText('Link copied');
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+		await context.close();
+	});
+
+	test('D4 without JavaScript: the address is there to select, with no buttons', async ({
+		browser
+	}) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto(await anEvent(page));
+		const share = page.getByRole('region', { name: 'Share' });
+		await expect(share.locator('[data-public-url]')).toContainText('/events/');
+		await expect(share.getByRole('button')).toHaveCount(0);
+		await context.close();
+	});
+
+	test('D4 in Spanish: the section speaks the page’s language', async ({ page }) => {
+		await page.goto(`/es${await anEvent(page)}`);
+		const share = page.getByRole('region', { name: 'Compartir' });
+		await expect(share.locator('[data-public-url]')).toContainText('/es/events/');
+	});
+
 	test('a signed-in visit is never cached for others', async ({ page }) => {
 		const path = await anEvent(page);
 		await registerBuyer(page);

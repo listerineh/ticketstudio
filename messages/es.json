@@ -417,5 +417,7 @@
 	"near_wider": "Buscar a menos de {radius} km",
 	"near_more": "Más cerca de ti",
 	"city_option_far": "{city} · {distance}: {count} a la venta",
-	"near_none_body": "Tampoco hay nada a menos de 100 km. Estas son las ciudades más cercanas con eventos a la venta."
+	"near_none_body": "Tampoco hay nada a menos de 100 km. Estas son las ciudades más cercanas con eventos a la venta.",
+	"event_share_title": "Compartir",
+	"event_share_hint": "Manda el enlace a quien vaya contigo: abre esta página, y su vista previa muestra la función, la fecha y el lugar."
 }

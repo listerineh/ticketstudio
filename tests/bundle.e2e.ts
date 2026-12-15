@@ -83,15 +83,17 @@ test('the home page ships at most 60 KB of JavaScript, gzipped (SPEC-discovery b
 	expect(kb).toBeLessThanOrEqual(60);
 });
 
-test('the event page ships at most 63 KB of JavaScript, gzipped (SPEC budget)', () => {
+test('the event page ships at most 64 KB of JavaScript, gzipped (SPEC budget)', () => {
 	// 60 KB until f4 (2026-12-08): following the event's live channel added 1.37 KB. 61 KB until
 	// F3 c5 (2026-12-10): the Studio's venue editor shares the seat map, and the shared code splits
 	// into more chunks (23 to 30), 61.8 KB with no new code here. Raised by the owner. 62 KB until
 	// F3 d3a (same day): the wizard's limit step shares the stepper, which moves to its own chunk,
-	// and the route table grows: 62.1 KB. Raised by the owner.
+	// and the route table grows: 62.1 KB. Raised by the owner. 63 KB until F4 d2 (2026-12-14): the
+	// Share button (ShareLink) adds 1.4 KB, 63.6 KB; loading its buttons on demand saved only
+	// 0.3 KB. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]') / 1024;
 	console.log(`event page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(63);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
 test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC budget)', () => {
