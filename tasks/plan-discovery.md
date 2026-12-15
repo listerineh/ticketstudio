@@ -124,7 +124,7 @@ What a buyer gets: on the home page, "Near me" asks the browser for their positi
 
 A shared link previews the event (its name, date, venue and city, and an image of its own) and the public event page gets a Share button. The page itself is already public, cached at the edge and tested as such since F2 (`a shared link gets a preview and a cacheable page`); this slice gives it its own image, finishes its tags, and adds the button. ticketmesh needs nothing new: the public event read has carried its cache headers since c3.
 
-### Decisions this slice needs (proposed 2026-12-14)
+### Decisions this slice needs (proposed 2026-12-14; all eight confirmed by the owner on 2026-12-14)
 
 1. **The image route:** `GET /events/{slug}/og.png` (and `/es/events/{slug}/og.png`), a 1200 × 630 PNG rendered by the BFF from the public event read (C2): the name, the date and the city, on the poster's bands (the home page's pink, orange and green), in the page's language. A draft, an unknown slug or a gateway error gets the brand's `og-default.png` with a 404 or 503, never a broken image.
 2. **The renderer, a new dependency (ask first):** `satori` (layout to SVG) and `@resvg/resvg-js` (SVG to PNG), server only, at versions at least 14 days old, checked against OSV before install; none of it reaches the browser (`tests/bundle.e2e.ts` keeps watching). The alternative, if the owner prefers no dependency: keep `og-default.png` for every event and stop at the tags (decision 7 of the spec allows it).
