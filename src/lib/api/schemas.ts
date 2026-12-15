@@ -447,6 +447,69 @@ export type VenuePage = z.infer<typeof VenuePage>;
 /** How many venues a page of `GET /v1/business/venues` holds: `limit` is 1 to 100, 20 by default. */
 export const VENUE_PAGE = { min: 1, max: 100, default: 20 } as const;
 
+// ── promotions: /v1/business/events/{id}/referrals (C16, F5 slice a) ─────────────────────
+
+/**
+ * A referral code: unique across the platform, so `/r/{code}` names one event (F5 slice a,
+ * decision 1). Stored upper case; 4 to 20 of A–Z, 0–9 and `-`.
+ */
+export const ReferralCode = z.string().regex(/^[A-Z0-9-]{4,20}$/);
+
+/**
+ * A code's discount (SPEC-referrals decision 3): a fixed amount off each ticket, in the event's
+ * currency, or a percentage of the whole order; no cap, so 100% makes a free ticket.
+ */
+export const Discount = z.discriminatedUnion('kind', [
+	z.object({ kind: z.literal('fixed'), amountCents: z.number().int().min(1) }),
+	z.object({ kind: z.literal('percent'), percent: z.number().int().min(1).max(100) })
+]);
+export type Discount = z.infer<typeof Discount>;
+
+const referralFields = {
+	/** Who or where the link is for: a promoter or a channel. */
+	label: z.string().trim().min(1).max(80),
+	discount: Discount.nullable(),
+	/** The most discounted tickets the code gives (decision 5); null means no cap. */
+	maxTickets: z.number().int().min(1).nullable()
+};
+
+/** `POST /v1/business/events/{id}/referrals`: a code for one of the business's published events. */
+export const ReferralInput = z.object({ code: ReferralCode, ...referralFields });
+export type ReferralInput = z.infer<typeof ReferralInput>;
+
+/**
+ * `PATCH /v1/business/events/{id}/referrals/{code}`: a JSON merge patch. A new discount is
+ * refused with 409 `referral_used` once an order used the code (decision 4); the label, the cap
+ * and on or off always change, so lowering the cap or turning it off stops a leaked code.
+ */
+export const ReferralPatch = z
+	.object({ ...referralFields, active: z.boolean() })
+	.partial()
+	.refine((p) => Object.keys(p).length > 0, 'nothing to change');
+export type ReferralPatch = z.infer<typeof ReferralPatch>;
+
+export const Referral = z.object({
+	code: ReferralCode,
+	eventId: uuid,
+	...referralFields,
+	/** Off: the link still opens the event, with no discount (F2). */
+	active: z.boolean(),
+	/** True once an order used the code: its discount no longer changes. */
+	used: z.boolean(),
+	createdAt: timestamp,
+	updatedAt: timestamp
+});
+export type Referral = z.infer<typeof Referral>;
+
+/** An event's codes, the newest first, by an opaque cursor. */
+export const ReferralPage = z.object({
+	items: z.array(Referral),
+	nextCursor: z.string().min(1).nullable()
+});
+export type ReferralPage = z.infer<typeof ReferralPage>;
+/** How many codes a page of `GET …/referrals` holds: `limit` is 1 to 100, 50 by default. */
+export const REFERRAL_PAGE = { min: 1, max: 100, default: 50 } as const;
+
 // ── inventory: /v1/inventory ──────────────────────────────────────────────────────────────
 
 const Counts = {

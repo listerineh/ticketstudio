@@ -17,9 +17,13 @@ import {
 	OrderFromHold,
 	VENUE_PAGE,
 	VenueInput,
-	VenueUpdate
+	VenueUpdate,
+	REFERRAL_PAGE,
+	ReferralInput,
+	ReferralPatch
 } from '#lib/api/schemas.js';
 import { createVenue, listVenues, putVenue, venueOf } from './venue-library.js';
+import { createReferral, listReferrals, patchReferral } from './referrals.js';
 import { mockSearch } from './geocoder.js';
 import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
@@ -338,6 +342,54 @@ export const handlers = [
 			result.status === 404 ? 'not_found' : 'conflict',
 			result.message
 		);
+	}),
+
+	// C16: referral codes on the caller's business's published events (promotions, F5 slice a).
+	http.get(`${GATEWAY}/v1/business/events/:id/referrals`, ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const query = new URL(request.url).searchParams;
+		const limit = Number(query.get('limit') ?? REFERRAL_PAGE.default);
+		if (!Number.isInteger(limit) || limit < REFERRAL_PAGE.min || limit > REFERRAL_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${REFERRAL_PAGE.min} to ${REFERRAL_PAGE.max}`
+			);
+		const page = listReferrals(String(params.id), member, limit, query.get('cursor'));
+		if (page === 'not_found')
+			return errorResponse(404, 'not_found', `event ${params.id} not found`);
+		if (page === 'invalid_cursor')
+			return errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+		return HttpResponse.json(page);
+	}),
+	http.post(`${GATEWAY}/v1/business/events/:id/referrals`, async ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const input = ReferralInput.safeParse(await request.json().catch(() => null));
+		if (!input.success) return invalid(input.error);
+		const result = createReferral(String(params.id), input.data, member);
+		if (!result.ok)
+			return result.status === 404
+				? errorResponse(404, 'not_found', result.message)
+				: errorResponse(409, result.code, result.message);
+		return HttpResponse.json(result.referral, {
+			status: 201,
+			headers: {
+				location: `/v1/business/events/${params.id}/referrals/${result.referral.code}`
+			}
+		});
+	}),
+	http.patch(`${GATEWAY}/v1/business/events/:id/referrals/:code`, async ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const patch = ReferralPatch.safeParse(await request.json().catch(() => null));
+		if (!patch.success) return invalid(patch.error);
+		const result = patchReferral(String(params.id), String(params.code), patch.data, member);
+		if (result.ok) return HttpResponse.json(result.referral);
+		return result.status === 404
+			? errorResponse(404, 'not_found', result.message)
+			: errorResponse(409, result.code, result.message);
 	}),
 
 	http.get(`${GATEWAY}/v1/inventory/events/:id/seats`, () => HttpResponse.json(sample.seats)),

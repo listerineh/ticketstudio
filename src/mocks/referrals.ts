@@ -1,0 +1,155 @@
+/**
+ * The mock's referral codes (ticketmesh promotions, C16, F5 slice a), as
+ * `/v1/business/events/{id}/referrals` serves them.
+ * - A code is unique across the platform, stored upper case: a taken one is 409 `code_taken`.
+ * - Codes exist only on the caller's business's published events; a draft or another business's
+ *   event is 404, so one business cannot learn that another's exists.
+ * - A new discount on a code an order used is 409 `referral_used`; the label, the cap and on or
+ *   off always change (SPEC-referrals decision 4).
+ * - The list is the newest first, by an opaque cursor over `createdAt` and code.
+ */
+import { Referral, type ReferralInput, type ReferralPatch } from '#lib/api/schemas.js';
+import { draftOf } from './catalog.js';
+import { EVENT_ID } from './fixtures.js';
+
+export const sampleReferral: Referral = {
+	code: 'RADIO-K7Q',
+	eventId: EVENT_ID,
+	label: 'Radio Cuenca',
+	discount: { kind: 'percent', percent: 20 },
+	maxTickets: 50,
+	active: true,
+	used: false,
+	createdAt: '2026-12-14T15:00:00Z',
+	updatedAt: '2026-12-14T15:00:00Z'
+};
+
+/** A code with no discount: it only attributes. */
+export const plainReferral: Referral = {
+	...sampleReferral,
+	code: 'INSTAGRAM',
+	label: 'Instagram',
+	discount: null,
+	maxTickets: null,
+	createdAt: '2026-12-14T14:00:00Z',
+	updatedAt: '2026-12-14T14:00:00Z'
+};
+
+const store = new Map<string, Referral>();
+
+/** The seeded codes: two on the sample business's box-office event. */
+export function resetReferrals() {
+	store.clear();
+	for (const referral of [sampleReferral, plainReferral]) store.set(referral.code, referral);
+}
+resetReferrals();
+
+/** Marks a code as used by an order (slice c's orders call this; tests use it now). */
+export function markReferralUsed(code: string) {
+	const stored = store.get(code);
+	if (stored) store.set(code, { ...stored, used: true });
+}
+
+const publishedOf = (eventId: string, businessId: string) =>
+	draftOf(eventId, businessId)?.status === 'published';
+
+export type ReferralResult =
+	| { ok: true; referral: Referral }
+	| { ok: false; status: 404; message: string }
+	| { ok: false; status: 409; code: 'code_taken' | 'referral_used'; message: string };
+
+/** `POST /v1/business/events/{id}/referrals`: a new, active code on a published event. */
+export function createReferral(
+	eventId: string,
+	input: ReferralInput,
+	businessId: string,
+	now = new Date()
+): ReferralResult {
+	if (!publishedOf(eventId, businessId))
+		return { ok: false, status: 404, message: `event ${eventId} not found` };
+	if (store.has(input.code))
+		return { ok: false, status: 409, code: 'code_taken', message: `code ${input.code} is taken` };
+	const at = now.toISOString();
+	const referral = Referral.parse({
+		...input,
+		eventId,
+		active: true,
+		used: false,
+		createdAt: at,
+		updatedAt: at
+	});
+	store.set(referral.code, referral);
+	return { ok: true, referral };
+}
+
+/** `PATCH /v1/business/events/{id}/referrals/{code}`: a merge patch of one of the event's codes. */
+export function patchReferral(
+	eventId: string,
+	code: string,
+	patch: ReferralPatch,
+	businessId: string,
+	now = new Date()
+): ReferralResult {
+	const stored = store.get(code);
+	if (!stored || stored.eventId !== eventId || !publishedOf(eventId, businessId))
+		return { ok: false, status: 404, message: `referral ${code} not found` };
+	if (
+		patch.discount !== undefined &&
+		stored.used &&
+		JSON.stringify(patch.discount) !== JSON.stringify(stored.discount)
+	)
+		return {
+			ok: false,
+			status: 409,
+			code: 'referral_used',
+			message: `an order used ${code}: its discount no longer changes`
+		};
+	const referral = Referral.parse({ ...stored, ...patch, updatedAt: now.toISOString() });
+	store.set(code, referral);
+	return { ok: true, referral };
+}
+
+const cursorOf = (r: Referral) =>
+	Buffer.from(JSON.stringify([r.createdAt, r.code])).toString('base64url');
+
+function readCursor(cursor: string): [string, string] | null {
+	try {
+		const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+		return Array.isArray(value) &&
+			value.length === 2 &&
+			value.every((v) => typeof v === 'string') &&
+			!Number.isNaN(Date.parse(value[0]))
+			? [value[0], value[1]]
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+const newestFirst = (a: Referral, b: Referral) =>
+	Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.code.localeCompare(a.code);
+
+const after = (r: Referral, [at, code]: [string, string]) =>
+	Date.parse(r.createdAt) < Date.parse(at) || (r.createdAt === at && r.code < code);
+
+/**
+ * `GET /v1/business/events/{id}/referrals`: `limit` codes after the cursor, the newest first;
+ * `'not_found'` for a draft or another business's event, `'invalid_cursor'` for a cursor that
+ * does not read.
+ */
+export function listReferrals(
+	eventId: string,
+	businessId: string,
+	limit: number,
+	cursor: string | null
+): { items: Referral[]; nextCursor: string | null } | 'not_found' | 'invalid_cursor' {
+	if (!publishedOf(eventId, businessId)) return 'not_found';
+	const from = cursor === null ? null : readCursor(cursor);
+	if (cursor !== null && !from) return 'invalid_cursor';
+	const codes = [...store.values()]
+		.filter((r) => r.eventId === eventId)
+		.sort(newestFirst)
+		.filter((r) => !from || after(r, from));
+	const items = codes.slice(0, limit);
+	return { items, nextCursor: codes.length > limit ? cursorOf(items[items.length - 1]) : null };
+}

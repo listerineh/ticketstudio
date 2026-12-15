@@ -33,6 +33,8 @@ import {
 	Order,
 	OrderChannelMessage,
 	OrderPage,
+	Referral,
+	ReferralPage,
 	Registered,
 	SeatSummary,
 	SeatsUnavailable,
@@ -45,6 +47,7 @@ import { sample } from '../mocks/fixtures.js';
 import { availabilityFor, mixedEvent } from '../mocks/venues.js';
 import { sampleDraft } from '../mocks/catalog.js';
 import { sampleVenue } from '../mocks/venue-library.js';
+import { plainReferral, sampleReferral } from '../mocks/referrals.js';
 
 export interface HttpContract {
 	/** File name stem: `<name>.v<version>.schema.json` and `examples/<name>.v<version>.json`. */
@@ -211,6 +214,27 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			"The caller's business's venues, the last changed first: a page of C10 venues and the opaque cursor of the next page or null. Business members only.",
 		schema: VenuePage,
 		example: { items: [sampleVenue], nextCursor: null }
+	},
+	{
+		name: 'promotions.referral',
+		contract: 'C16',
+		sentBy: [
+			'POST /v1/business/events/{id}/referrals → 201',
+			'PATCH /v1/business/events/{id}/referrals/{code} → 200'
+		],
+		description:
+			"A referral code for one of the caller's business's published events. `code` is unique across the platform (409 `code_taken`), so `/r/{code}` names one event. `discount` is null, a fixed amount off each ticket in the event's currency, or a percentage of the whole order (1 to 100). `maxTickets` caps the discounted tickets, or is null. PATCH is a JSON merge patch of `label`, `discount`, `maxTickets` and `active`; a new discount on a code an order used (`used`) is 409 `referral_used`. A draft or another business's event is 404. Business members only.",
+		schema: Referral,
+		example: sampleReferral
+	},
+	{
+		name: 'promotions.referral-page',
+		contract: 'C16',
+		sentBy: ['GET /v1/business/events/{id}/referrals → 200'],
+		description:
+			"An event's referral codes, the newest first: a page of C16 codes and the opaque cursor of the next page or null. Business members only.",
+		schema: ReferralPage,
+		example: { items: [sampleReferral, plainReferral], nextCursor: null }
 	},
 	{
 		name: 'inventory.seats',

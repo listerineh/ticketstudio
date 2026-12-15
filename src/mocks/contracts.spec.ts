@@ -6,6 +6,7 @@ import { subscribeAvailability, resetAvailabilityFeed } from './availability-fee
 import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
 import { resetCatalog } from './catalog.js';
 import { SAMPLE_VENUE_ID, resetVenues, sampleVenue } from './venue-library.js';
+import { markReferralUsed, resetReferrals, sampleReferral } from './referrals.js';
 import { GATEWAY } from './handlers.js';
 import { resetHolds } from './holds.js';
 import { admin, resetAccounts } from './accounts.js';
@@ -43,6 +44,7 @@ afterEach(() => {
 	resetAccounts();
 	resetCatalog();
 	resetVenues();
+	resetReferrals();
 });
 afterAll(() => mockGateway.close());
 
@@ -142,6 +144,39 @@ describe('the mock keeps the contract', () => {
 		});
 		expect(invalid.status).toBe(400);
 		expectContract('error', invalid.body);
+	});
+
+	it('referral codes: list, create, patch, and the errors they can meet (C16)', async () => {
+		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+		const path = `/v1/business/events/${sampleReferral.eventId}/referrals`;
+		const list = await call('GET', path, { buyer: member });
+		expect(list.status).toBe(200);
+		expectContract('promotions.referral-page', list.body);
+		const created = await call('POST', path, {
+			buyer: member,
+			body: { code: 'CONTRACT-1', label: 'Contract', discount: null, maxTickets: null }
+		});
+		expect(created.status).toBe(201);
+		expectContract('promotions.referral', created.body);
+		const taken = await call('POST', path, {
+			buyer: member,
+			body: { code: sampleReferral.code, label: 'Again', discount: null, maxTickets: null }
+		});
+		expect(taken.status).toBe(409);
+		expectContract('error', taken.body);
+		const off = await call('PATCH', `${path}/CONTRACT-1`, {
+			buyer: member,
+			body: { active: false }
+		});
+		expect(off.status).toBe(200);
+		expectContract('promotions.referral', off.body);
+		markReferralUsed('CONTRACT-1');
+		const repriced = await call('PATCH', `${path}/CONTRACT-1`, {
+			buyer: member,
+			body: { discount: { kind: 'fixed', amountCents: 500 } }
+		});
+		expect(repriced.status).toBe(409);
+		expectContract('error', repriced.body);
 	});
 
 	it('drafts: create, read, patch, the conflicts and an incomplete publish', async () => {
