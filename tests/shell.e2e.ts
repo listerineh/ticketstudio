@@ -50,7 +50,7 @@ test.describe('without JavaScript', () => {
 
 	test('the theme switch posts and comes back to the same page', async ({ page }) => {
 		await page.goto('/es/auth/login');
-		await page.getByRole('button', { name: 'Oscuro' }).click();
+		await (await menu(page)).getByRole('button', { name: 'Oscuro' }).click();
 		await expect(page).toHaveURL(/\/es\/auth\/login$/);
 		await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 	});

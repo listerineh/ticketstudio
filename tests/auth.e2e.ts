@@ -80,6 +80,9 @@ test('next never leads off the site', async ({ page }) => {
 test('logging out ends the session', async ({ page }) => {
 	await page.goto('/auth/login');
 	await logIn(page, ORGANIZER.email, ORGANIZER.password);
+	// The menu is opened once the login has landed, or it opens over the login page and closes
+	// on arrival.
+	await expect(page).not.toHaveURL(/\/auth\/login/);
 	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
 	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	expect(await sessionCookie(page)).toBeUndefined();
