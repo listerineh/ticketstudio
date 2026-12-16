@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-14 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view, whose exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-16 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -82,7 +82,7 @@ flowchart LR
             event["<b>/events/{slug}</b><br/><sub>layout: show, plan, hold bar, Share;<br/>/{section}: hold, release</sub>"]
             og["<b>/events/{slug}/og.png</b><br/><sub>the event's preview image (F4 d4):<br/>satori and resvg, a day at the edge</sub>"]
             avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
-            checkout["<b>/checkout/{holdId}</b><br/><sub>pay</sub>"]
+            checkout["<b>/checkout/{holdId}</b><br/><sub>quote with the code, pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
             studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5)</sub>"]
@@ -143,7 +143,7 @@ sequenceDiagram
 
 ## Dynamic view: checkout
 
-A signed-in buyer with a hold pays with the approved sample card and sees "Paid" without a reload (S5, S6).
+A signed-in buyer with a hold pays with the approved sample card and sees "Paid" without a reload (S5, S6). Since F5 slice (c) checkout shows the price ticketmesh sets: with a code a referral link left for the event, the BFF asks `orders` for a quote and the order carries the total the page showed, so a buyer is never charged another (C18). TicketStudio never computes a price; `src/lib/server/checkout-price.ts` only reads the cookie, builds the order and reads a `price_changed` refusal.
 
 ```mermaid
 sequenceDiagram
@@ -152,9 +152,21 @@ sequenceDiagram
     participant S as BFF
     participant G as ticketmesh gateway
 
-    B->>S: POST /checkout/{holdId}?/pay (form action)
-    S->>G: POST /v1/orders {holdId, paymentToken},<br/>Idempotency-Key from buyer, hold, card, attempt
-    G->>S: 201 awaiting_payment
+    B->>S: GET /checkout/{holdId}
+    S->>G: GET /v1/inventory/holds/{id}
+    opt a link left a code for this event (ts_ref)
+        S->>G: POST /v1/orders/quote {holdId, referralCode}
+        G->>S: subtotal, discount, total (orders asks promotions)
+    end
+    S->>B: checkout: the price lines, the total to pay
+    B->>S: POST /checkout/{holdId}?/pay (form action, with the total shown)
+    S->>G: POST /v1/orders {holdId, paymentToken, referralCode, expectedTotalCents},<br/>Idempotency-Key from buyer, hold, card, attempt
+    alt the price is the one shown
+        G->>S: 201 awaiting_payment (a total of 0: paid at once, no card)
+    else the code was turned off or ran out meanwhile
+        G->>S: 409 price_changed, the new quote
+        S->>B: checkout again: the new total to confirm
+    end
     S->>B: 303 to /orders/{id}
     B->>S: GET /orders/{id}
     S->>G: GET /v1/orders/{id}
@@ -170,7 +182,7 @@ sequenceDiagram
     Note over B,S: No ticket, or the socket fails: the page reads the order every 3 s instead.
 ```
 
-The same form sent twice carries the same Idempotency-Key, so ticketmesh answers with the order it already has, and a buyer is never charged twice.
+The same form sent twice carries the same Idempotency-Key, so ticketmesh answers with the order it already has, and a buyer is never charged twice. A quote that does not answer in time leaves checkout with the hold's own price; if ticketmesh then prices the code after all, the order is refused with the new price to confirm, never charged silently.
 
 ## Dynamic view: the live seat map
 

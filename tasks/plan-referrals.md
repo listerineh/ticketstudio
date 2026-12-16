@@ -103,15 +103,20 @@ A buyer who opened a link sees the discount at checkout, before paying, and on t
   - Done 2026-12-15 (ticketmesh `987b21e`): `make test-promotions-it` passed (a race of ten orders for three tickets among them) and `make e2e` passed. The sidecar's policy names roles, not clients, so `/internal/referrals` lets in any service token (`role:service`), not only `orders`'s; naming the client is a sidecar change, left as a follow-up in ticketmesh's ADR 0013.
 - [x] **c3, pricing in `orders` (ticketmesh).** The quote, the price with a code through `promotions` with a deadline, `price_changed`, free orders without `payments`, the new fields on the order and on `orders.order.paid`; tests; e2e through the gateway (a discount, a code off, a free order, a cap that runs out). Size: L, so split into c3a (quote and price) and c3b (free orders) if it grows.
   - Done 2026-12-16 (ticketmesh `1374d6c`, `9aa34ae`, `25cd863`), not split. `make test-orders-it` 208 passed and `make e2e` passed in 54.3 s, a quote answering in 8 ms. Beyond the plan, confirmed by the owner on 2026-12-16: `orders.order.paid` v1 no longer requires `paymentId`, which a free order has none of. `promotions` gained a release route for an order not placed after all (a changed price, no card, a lost answer). On GCP, where `promotions` is not deployed, `orders` ignores every code.
-- [x ] **c4, checkout and the order page (TicketStudio).** The BFF reads `ts_ref` for the hold's event and asks for the quote; checkout shows the subtotal, the discount line with the code's label, and the total; "Get tickets" for 0; `price_changed` shows the new total to confirm; the order page shows the same lines. Without JavaScript too; e2e on both stacks; budgets measured. Size: M.
+- [x] **c4, checkout and the order page (TicketStudio).** The BFF reads `ts_ref` for the hold's event and asks for the quote; checkout shows the subtotal, the discount line with the code's label, and the total; "Get tickets" for 0; `price_changed` shows the new total to confirm; the order page shows the same lines. Without JavaScript too; e2e on both stacks; budgets measured. Size: M.
   - Done 2026-12-16 at `a08edf9` and `9dfc221`: e2e 171 passed against the mock and 165 against ticketmesh, checkout 58.9 KB of 60 and the order page 55.4 of 60 ([verified facts](../docs/verified-facts.md)). The price logic is `src/lib/server/checkout-price.ts`, the lines `src/lib/orders/PriceLines.svelte`. A quote that does not answer shows the hold's own price; the order then says if it differs. The form now carries the total shown (`expected`): a post without it is a 400.
 
 ### Checkpoint (c)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on checkout and the order page with a discount.
-- [ ] Docs improved in both repos (C18 in the specs and contracts READMEs, the saga's free path in ticketmesh's architecture and ADR 0007's note, READMEs en/es).
-- [ ] Architecture and process review, then slice (d) planned with its decisions proposed.
+- [ ] Both CIs green; the contract files byte-identical. (2026-12-16: ticketmesh green at `dfca7f1`; TicketStudio's run at `87f6d4a` pending; `contracts/http` byte-identical.)
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on checkout and the order page with a discount. (2026-12-16: mock 171 passed, ticketmesh 165 passed, ticketmesh `make e2e` at `25cd863`; the axe checks with a discount, both themes and languages, were added to `tests/referral-checkout.e2e.ts` at the checkpoint and wait for the owner's run.)
+- [x] Docs improved in both repos (C18 in the specs and contracts READMEs, the saga's free path in ticketmesh's architecture and ADR 0007's note, READMEs en/es). (2026-12-16: checkout's dynamic view and the BFF's view show the quote, whose svg/png wait for the owner's export; ticketmesh's saga diagram has the free path, ADR 0007 a note, its contracts README a C18 row and promotions as a consumer of cancelled and expired orders.)
+- [x] Architecture and process review, then slice (d) planned with its decisions proposed. (2026-12-16, below.) Review:
+  - The design matches the spec and ADR 0013, with three changes the owner saw: `orders.order.paid` v1 no longer requires `paymentId` (confirmed 2026-12-16), `promotions` gained a release route for an order not placed after all, and checkout's form carries the total it showed (`expected`).
+  - Two of c3's failures were only visible on the owner's runs: migration 0003's `orders_paid_has_payment` refused a free order (the sandbox cannot run Postgres), and the e2e's contract coverage check missed C18's four new files (it runs only on a full `make e2e`). Both were fixed forward the same day. A note for slice d: a new schema needs its mapping in `e2e/contract_test.go` in the same task.
+  - One e2e failed once, by design: c3's no-JavaScript test built the pay form by hand and lacked `expected`. Nothing flaky this slice.
+  - Budgets: checkout 58.9 of 60 KB, the order page 55.4 of 60, the event page 64.0 of 64 and the referral codes page 62.8 of 63, both at their limit. Slice d's results cannot go on the codes page without a budget change (decision d5).
+  - `/internal/referrals` admits any service token (`role:service`), not only `orders`'s; naming the client needs a sidecar change, a follow-up in ADR 0013. `promotions` is not deployed on GCP, where `orders` ignores every code.
 
 ## Risks for slice (c)
 
@@ -121,3 +126,29 @@ A buyer who opened a link sees the discount at checkout, before paying, and on t
 | Two orders race for the last discounted tickets                                        | Decision 3: `promotions` reserves per order in one transaction against the cap; the loser gets no discount and decision 2 shows the new price.                |
 | A reservation is never released (an event lost)                                        | The order's own expiry publishes `orders.order.expired`; the consumer is a durable one, as for published events; an integration test releases on both events. |
 | A free order skips a check that `payments` did                                         | The hold is confirmed by the same saga step as a paid order; only the card call is skipped, and the e2e checks the seats are sold and the order is "Paid".    |
+
+## Slice (d): results per code (F6; C19)
+
+A business sees, per code of an event, its visits, paid orders, tickets and the discount given, with a total row. ticketmesh counts; TicketStudio only shows. This slice closes F5 and phase 15.
+
+### Decisions this slice needs (proposed 2026-12-16, not yet confirmed)
+
+1. **`promotions` counts from `orders.order.paid`.** Its durable on `ORDERS` adds the `paid` subject; an order with a `referral` writes one row keyed by order id (`code`, `tickets`, `discountCents`), so a redelivered event counts once. Visits stay where C17 counts them. A paid order is never refunded in v1 (refunds only follow a payment whose hold was lost, which never reached `paid`), so no subtraction is needed. Alternative: `orders` serves the counts, but it knows nothing of visits.
+2. **C19's shape:** `GET /v1/business/events/{id}/referrals/results` answers `{eventId, currency, items: [{code, label, active, visits, paidOrders, tickets, discountCents}], total: {visits, paidOrders, tickets, discountCents}}`, every code of the event (on and off), the newest first, not paged. A new schema, `promotions.referral-results`. Same owner rules as C16: another business's event or a draft is 404.
+3. **A cap on codes per event: 100.** So the unpaged results stay small; the 101st create is 409 `too_many_codes` (a new error code on C16, beyond the spec's text, hence this decision). Alternative: page the results like the list, with the totals computed over all pages.
+4. **Counts are a few seconds behind, and say so.** Read on each load, `private, no-store`; no live updates. The page says that a payment shows within seconds and that link previews may add one visit a day per code (slice b's decision 4). e2e waits for the count with a bounded retry, as it does for "Paid" without JavaScript.
+5. **The results get a route of their own,** `/studio/events/{id}/referrals/results`, linked from the codes page and from the event's Studio page, with a budget of ≤ 60 KB: the codes page is at 62.8 of 63 KB and cannot take a table. A plain HTML table with a total row, numbers right-aligned, money in the event's currency, both languages and themes, no JavaScript needed. Alternative: raise the codes page's budget (the owner's call).
+6. **The mock counts the same way:** its paid orders with a code feed the results; the same table of examples in the mock's tests and in ticketmesh's.
+
+### Tasks
+
+- [ ] **d1, C19 in the contract and the mock (TicketStudio).** `promotions.referral-results` and its example, `too_many_codes`, the mock's counts from its paid orders, tests. Size: S.
+- [ ] **d2, results in `promotions` (ticketmesh).** A migration for the paid rows, the consumer on `orders.order.paid` (idempotent by order), the route behind the gateway's referrals wildcard, the 100-code cap; unit and integration tests (a redelivered paid event counts once); the schema mapped in `e2e/contract_test.go`; e2e through the gateway (a link visited, an order paid with its code, the counts). Size: M.
+- [ ] **d3, the results page (TicketStudio).** The route, its links, the table and its empty state, both languages; server tests; e2e on both stacks (a link opened, an order paid, the row and the total), with and without JavaScript; axe at 0; budget measured. Size: M.
+
+### Checkpoint (d), which closes F5 and phase 15
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on the results page.
+- [ ] Docs improved in both repos, F5 and phase 15 marked done in the READMEs' status and roadmap, the spec's success criteria ticked.
+- [ ] Architecture and process review of the whole phase; the next phase proposed.

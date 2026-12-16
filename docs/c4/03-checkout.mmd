@@ -4,9 +4,21 @@ sequenceDiagram
     participant S as BFF
     participant G as ticketmesh gateway
 
-    B->>S: POST /checkout/{holdId}?/pay (form action)
-    S->>G: POST /v1/orders {holdId, paymentToken},<br/>Idempotency-Key from buyer, hold, card, attempt
-    G->>S: 201 awaiting_payment
+    B->>S: GET /checkout/{holdId}
+    S->>G: GET /v1/inventory/holds/{id}
+    opt a link left a code for this event (ts_ref)
+        S->>G: POST /v1/orders/quote {holdId, referralCode}
+        G->>S: subtotal, discount, total (orders asks promotions)
+    end
+    S->>B: checkout: the price lines, the total to pay
+    B->>S: POST /checkout/{holdId}?/pay (form action, with the total shown)
+    S->>G: POST /v1/orders {holdId, paymentToken, referralCode, expectedTotalCents},<br/>Idempotency-Key from buyer, hold, card, attempt
+    alt the price is the one shown
+        G->>S: 201 awaiting_payment (a total of 0: paid at once, no card)
+    else the code was turned off or ran out meanwhile
+        G->>S: 409 price_changed, the new quote
+        S->>B: checkout again: the new total to confirm
+    end
     S->>B: 303 to /orders/{id}
     B->>S: GET /orders/{id}
     S->>G: GET /v1/orders/{id}
