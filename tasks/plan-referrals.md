@@ -131,7 +131,7 @@ A buyer who opened a link sees the discount at checkout, before paying, and on t
 
 A business sees, per code of an event, its visits, paid orders, tickets and the discount given, with a total row. ticketmesh counts; TicketStudio only shows. This slice closes F5 and phase 15.
 
-### Decisions this slice needs (proposed 2026-12-16, not yet confirmed)
+### Decisions this slice needs (proposed 2026-12-16; all six confirmed by the owner on 2026-12-16)
 
 1. **`promotions` counts from `orders.order.paid`.** Its durable on `ORDERS` adds the `paid` subject; an order with a `referral` writes one row keyed by order id (`code`, `tickets`, `discountCents`), so a redelivered event counts once. Visits stay where C17 counts them. A paid order is never refunded in v1 (refunds only follow a payment whose hold was lost, which never reached `paid`), so no subtraction is needed. Alternative: `orders` serves the counts, but it knows nothing of visits.
 2. **C19's shape:** `GET /v1/business/events/{id}/referrals/results` answers `{eventId, currency, items: [{code, label, active, visits, paidOrders, tickets, discountCents}], total: {visits, paidOrders, tickets, discountCents}}`, every code of the event (on and off), the newest first, not paged. A new schema, `promotions.referral-results`. Same owner rules as C16: another business's event or a draft is 404.
