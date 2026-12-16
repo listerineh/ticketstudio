@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { ReferralCode } from '#lib/api/schemas.js';
+import { m } from '#lib/paraglide/messages.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import {
@@ -80,12 +81,15 @@ export const load: PageServerLoad = async (event) => {
 export type ReferralFailure =
 	| { failure: 'invalid'; fields: ReferralFormField[]; values: ReferralFormValues }
 	| { failure: 'taken'; values: ReferralFormValues }
+	// The message comes from the server: this page is at its JavaScript budget (slice d).
+	| { failure: 'too_many'; values: ReferralFormValues; message: string }
 	| { failure: 'unavailable'; values?: ReferralFormValues };
 
 export const actions: Actions = {
 	/**
 	 * A new code. One the business typed and someone has is "taken", with what was typed; a
-	 * suggested one that collides is suggested again, twice at most.
+	 * suggested one that collides is suggested again, twice at most. The 101st code of an event
+	 * is "too_many" (slice d, decision 3).
 	 */
 	create: async (event) => {
 		const { token, id, here } = target(event);
@@ -111,6 +115,12 @@ export const actions: Actions = {
 			}
 			if (e.code === 'code_taken')
 				return fail(409, { failure: 'taken', values: read.values } satisfies ReferralFailure);
+			if (e.code === 'too_many_codes')
+				return fail(409, {
+					failure: 'too_many',
+					values: read.values,
+					message: m.referrals_too_many()
+				} satisfies ReferralFailure);
 			console.error(`referral not created (${e.code}, ${e.requestId})`);
 			return fail(503, { failure: 'unavailable', values: read.values } satisfies ReferralFailure);
 		}

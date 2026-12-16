@@ -119,6 +119,20 @@ describe('an event’s referral codes in the Studio (a4)', () => {
 		expect(again).not.toEqual({ created: 'RADIO-K7Q' });
 	});
 
+	it('the 101st code of an event is too_many, with what was typed (slice d)', async () => {
+		for (let n = 2; n < 100; n++)
+			expect(await post('create', { label: 'Many', code: `MANY-${n}`, discount: 'none' })).toEqual({
+				created: `MANY-${n}`
+			});
+		expect(
+			await post('create', { label: 'Last', code: 'MANY-LAST', discount: 'none' })
+		).toMatchObject({
+			status: 409,
+			failure: 'too_many',
+			values: { label: 'Last', code: 'MANY-LAST' }
+		});
+	});
+
 	it('a taken code keeps what was typed; a wrong field is named', async () => {
 		const taken = await post('create', { label: 'Again', code: 'RADIO-K7Q', discount: 'none' });
 		expect(taken).toMatchObject({

@@ -1289,6 +1289,22 @@ describe('gateway client: referral codes (C16)', () => {
 		expect(!again.ok && [again.error.kind, again.error.code]).toEqual(['conflict', 'code_taken']);
 	});
 
+	it('reads the results per code, and another business’s are not_found (C19)', async () => {
+		const gw = gateway();
+		const results = await gw.referralResults(owner(), EVENT_ID);
+		if (!results.ok) throw new Error('results');
+		expect(results.value.items.map((i) => i.code)).toEqual([
+			sampleReferral.code,
+			plainReferral.code
+		]);
+		expect(results.value.total).toEqual({ visits: 0, paidOrders: 0, tickets: 0, discountCents: 0 });
+		const theirs = mockJwt('member-2', ['business'], 900, Date.now(), {
+			business_id: QUIET_BUSINESS_ID
+		});
+		const rival = await gw.referralResults(theirs, EVENT_ID);
+		expect(!rival.ok && rival.error.kind).toBe('not_found');
+	});
+
 	it('a draft or another business’s event is not_found', async () => {
 		const gw = gateway();
 		const draft = await gw.createReferral(owner(), DRAFT_EVENT_ID, input);

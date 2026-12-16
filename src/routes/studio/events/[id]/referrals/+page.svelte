@@ -92,6 +92,7 @@
 			{m.referrals_title()}
 		</h1>
 		<p class="max-w-[60ch] text-lg">{m.referrals_lead({ event: data.event.name })}</p>
+		<Button href={link(`${base}/results`)} variant="outline">{m.referrals_results_link()}</Button>
 	</div>
 
 	<section aria-labelledby="referral-codes" class="flex flex-col gap-4">
@@ -294,6 +295,8 @@
 			</Field>
 			{#if form && 'failure' in form && form.failure === 'unavailable' && 'values' in form && form.values}
 				<p role="alert" class="font-semibold text-danger">{m.referrals_unavailable()}</p>
+			{:else if form && 'message' in form}
+				<p role="alert" class="font-semibold text-danger">{form.message}</p>
 			{/if}
 			<div><Button type="submit" loading={busy}>{m.referrals_create()}</Button></div>
 		</form>

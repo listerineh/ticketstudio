@@ -39,6 +39,7 @@ import {
 	Referral,
 	type ReferralInput,
 	ReferralPage,
+	ReferralResults,
 	type ReferralPatch,
 	ReferralVisit,
 	type ReferralVisitInput,
@@ -336,7 +337,22 @@ export function createGateway(options: GatewayOptions) {
 				token
 			});
 		},
-		/** `conflict` with code `code_taken` (409) when any event on the platform has the code. */
+		/**
+		 * Results per code of one of the caller's business's published events (C19): every code,
+		 * the newest first, with its counts and a total. A draft, another business's event or an
+		 * unknown one is `not_found`.
+		 */
+		referralResults: (token: string, eventId: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/business/events/${seg(eventId)}/referrals/results`,
+				schema: ReferralResults,
+				token
+			}),
+		/**
+		 * `conflict` with code `code_taken` (409) when any event on the platform has the code, and
+		 * with code `too_many_codes` when the event already holds 100.
+		 */
 		createReferral: (token: string, eventId: string, body: ReferralInput) =>
 			call({
 				method: 'POST',
