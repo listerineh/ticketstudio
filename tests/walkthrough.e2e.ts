@@ -51,7 +51,9 @@ async function createAndPublish(page: Page, name: string): Promise<string> {
 	await page.getByRole('button', { name: 'Publish and open sales' }).click();
 	await expect(page).toHaveURL(/\/studio\/events\/[0-9a-f-]{36}$/);
 	await expect(page.getByText('On sale', { exact: true })).toBeVisible();
-	return (await page.getByRole('link', { name: 'Open the public page' }).getAttribute('href'))!;
+	// Relative when server-rendered, absolute once hydrated: where it leads is the same.
+	const href = await page.getByRole('link', { name: 'Open the public page' }).getAttribute('href');
+	return new URL(href!, page.url()).pathname;
 }
 
 test('a first-time business publishes a two-block event within 3 minutes, and it sells', async ({

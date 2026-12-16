@@ -343,9 +343,10 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 	await expect(page.getByText('On sale', { exact: true })).toBeVisible();
 	await page.goto(`/studio/events/${id}/edit/prices`);
 	await expect(page).toHaveURL(new RegExp(`/studio/events/${id}$`));
-	const publicHref = await page
-		.getByRole('link', { name: 'Open the public page' })
-		.getAttribute('href');
+	// Server-rendered, the link is relative ("../../events/…"); hydrated, it is absolute. Which
+	// one the test reads depends on timing, so it checks where the link leads.
+	const href = await page.getByRole('link', { name: 'Open the public page' }).getAttribute('href');
+	const publicHref = new URL(href!, page.url()).pathname;
 	expect(publicHref).toMatch(/^\/events\/[a-z0-9-]+$/);
 
 	// A buyer finds it and buys a seat. Against ticketmesh the home page lists the 24 soonest
@@ -357,10 +358,10 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 		// Cards link relative to the page ("./events/…"): match the slug at the end.
 		await expect(
 			buyer.getByRole('region', { name: 'On sale' }).getByRole('link', { name, exact: true })
-		).toHaveAttribute('href', new RegExp(`${publicHref!.slice(1)}$`));
+		).toHaveAttribute('href', new RegExp(`${publicHref.slice(1)}$`));
 	}
 	await registerBuyer(buyer);
-	await buyer.goto(publicHref!);
+	await buyer.goto(publicHref);
 	await expect(buyer.getByRole('heading', { level: 1 })).toHaveText(name);
 	// The plan's link ends in "#section" (it scrolls to the map): the pick goes before it.
 	const sectionLink = await buyer.getByRole('link', { name: /^Section/ }).getAttribute('href');
