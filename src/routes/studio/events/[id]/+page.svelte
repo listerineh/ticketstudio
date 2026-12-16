@@ -70,10 +70,7 @@
 </svelte:head>
 
 <!-- No data preloading: the details must be read at the version they have when the page opens. -->
-<div
-	class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-8 pb-16 sm:px-6"
-	data-sveltekit-preload-data="off"
->
+<div class="page-narrow flex flex-col gap-10 pt-8 pb-16" data-sveltekit-preload-data="off">
 	<div class="flex flex-col items-start gap-4">
 		<Button href={link('/studio')} variant="ghost">{m.studio_back()}</Button>
 		<Badge tone={onSale ? 'green' : 'neutral'}>

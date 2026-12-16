@@ -17,7 +17,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6">
+<div class="page pt-8 pb-16">
 	<Button href={resolve(localizeHref('/studio/venues') as Path)} variant="ghost"
 		>{m.venues_back()}</Button
 	>

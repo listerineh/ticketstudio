@@ -81,7 +81,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-8 pb-16 sm:px-6">
+<div class="page-narrow flex flex-col gap-10 pt-8 pb-16">
 	<div class="flex flex-col items-start gap-4">
 		<Button href={link(`/studio/events/${data.event.id}`)} variant="ghost"
 			>{m.referrals_back()}</Button

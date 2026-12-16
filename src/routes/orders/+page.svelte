@@ -50,7 +50,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
+<div class="page-narrow pt-8 pb-16">
 	<h1
 		class="font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"
 	>

@@ -29,19 +29,21 @@
 	above the list, because every event is sample data while the product is being built.
 -->
 <div class="pb-16">
-	<p class="bg-band-hook px-5 py-2.5 text-lg font-bold tracking-wide text-band-text uppercase">
+	<p
+		class="band-inset bg-band-hook py-2.5 text-lg font-bold tracking-wide text-band-text uppercase"
+	>
 		{m.home_band()}
 	</p>
 	<h1
-		class="px-4 pt-4 pb-2 font-display text-display-xl leading-[var(--leading-display)] tracking-[var(--tracking-display)] text-display-1 uppercase"
+		class="band-inset pt-4 pb-2 font-display text-display-xl leading-[var(--leading-display)] tracking-[var(--tracking-display)] text-display-1 uppercase [--band-pad:1rem]"
 	>
 		{m.app_name()}
 	</h1>
-	<p class="bg-band-date px-5 py-3 font-display text-display-m text-band-text uppercase">
+	<p class="band-inset bg-band-date py-3 font-display text-display-m text-band-text uppercase">
 		{m.home_title()}
 	</p>
 
-	<section aria-labelledby="on-sale" class="mx-auto mt-10 max-w-6xl px-4 sm:px-6">
+	<section aria-labelledby="on-sale" class="page mt-10">
 		<h2 id="on-sale" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
 			{#if data.near}
 				{m.near_title()}

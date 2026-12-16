@@ -33,7 +33,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto flex max-w-4xl flex-col gap-8 px-4 pt-8 pb-16 sm:px-6">
+<div class="page-narrow flex flex-col gap-8 pt-8 pb-16 [--narrow:53rem]">
 	<div class="flex flex-col items-start gap-4">
 		<Button href={link(codes)} variant="ghost">{m.results_back()}</Button>
 		<h1

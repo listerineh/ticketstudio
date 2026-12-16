@@ -6,10 +6,12 @@
 
 <!-- Account pages: one band, one column, the form and nothing else. -->
 <div class="pb-16">
-	<p class="bg-band-hook px-5 py-2.5 text-lg font-bold tracking-wide text-band-text uppercase">
+	<p
+		class="band-inset bg-band-hook py-2.5 text-lg font-bold tracking-wide text-band-text uppercase"
+	>
 		{m.auth_band()}
 	</p>
-	<div class="mx-auto w-full max-w-md px-5 pt-6">
+	<div class="page-narrow pt-6 [--narrow:25.5rem]">
 		{@render children()}
 	</div>
 </div>

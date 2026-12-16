@@ -41,7 +41,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6">
+<div class="page-narrow pt-8 pb-16">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
 			<h1

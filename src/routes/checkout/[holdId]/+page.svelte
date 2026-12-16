@@ -101,7 +101,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+<div class="page-narrow py-8 [--narrow:39rem]">
 	{#if !hold}
 		{@const gone = data.gone}
 		<EmptyState

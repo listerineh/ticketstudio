@@ -26,18 +26,20 @@
 <svelte:head><title>{copy.title} · {m.app_name()}</title></svelte:head>
 
 <div class="pb-16">
-	<p class="bg-band-hook px-5 py-2.5 text-lg font-bold tracking-wide text-band-text uppercase">
+	<p
+		class="band-inset bg-band-hook py-2.5 text-lg font-bold tracking-wide text-band-text uppercase"
+	>
 		{m.error_code({ status: page.status })}
 	</p>
 	<h1
-		class="px-4 pt-4 pb-2 font-display text-display-xl leading-[var(--leading-display)] tracking-[var(--tracking-display)] text-pretty text-display-1 uppercase"
+		class="band-inset pt-4 pb-2 font-display text-display-xl leading-[var(--leading-display)] tracking-[var(--tracking-display)] text-pretty text-display-1 uppercase [--band-pad:1rem]"
 	>
 		{copy.title}
 	</h1>
-	<p class="mx-auto mt-4 max-w-[65ch] px-5 text-lg text-pretty text-muted">
+	<p class="page-narrow mt-4 text-lg text-pretty text-muted [--narrow:65ch]">
 		{copy.message}
 	</p>
-	<div class="mx-auto mt-8 max-w-[65ch] px-5">
+	<div class="page-narrow mt-8 [--narrow:65ch]">
 		<Button href={resolve(localizeHref('/') as Path)}>{m.error_home()}</Button>
 	</div>
 	{#if page.status === 403}
@@ -45,7 +47,7 @@
 		<form
 			method="POST"
 			action={resolve(localizeHref('/auth/logout') as Path)}
-			class="mx-auto mt-6 flex max-w-[65ch] flex-wrap items-center gap-x-2 px-5 text-muted"
+			class="page-narrow mt-6 flex flex-wrap items-center gap-x-2 text-muted [--narrow:65ch]"
 		>
 			{m.error_403_studio_note()}
 			<button type="submit" class="min-h-11 font-semibold text-text underline underline-offset-4"

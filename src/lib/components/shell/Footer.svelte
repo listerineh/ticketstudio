@@ -8,9 +8,7 @@
 </script>
 
 <footer class="border-t border-line">
-	<div
-		class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-6 text-sm sm:px-6"
-	>
+	<div class="page flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-6 text-sm">
 		<p>
 			{m.app_name()} · {m.built_by()}
 			<a

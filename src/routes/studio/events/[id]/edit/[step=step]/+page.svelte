@@ -82,7 +82,7 @@
 
 <!-- No data preloading here: each step must read the draft at the version it has when it opens,
      not the one it had when a link was hovered or pressed (an autosave may save in between). -->
-<div class="mx-auto max-w-6xl px-4 pt-8 pb-16 sm:px-6" data-sveltekit-preload-data="off">
+<div class="page pt-8 pb-16" data-sveltekit-preload-data="off">
 	<Button href={resolve(localizeHref('/studio') as Path)} variant="ghost">{m.studio_back()}</Button>
 	<h1
 		class="mt-4 mb-8 font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"

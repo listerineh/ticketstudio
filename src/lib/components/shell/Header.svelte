@@ -31,7 +31,7 @@
 </script>
 
 <header class="border-b border-line">
-	<div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:gap-5 sm:px-6">
+	<div class="page flex h-14 items-center gap-4 sm:gap-5">
 		<a href={link('/')} class="-my-2 py-2" aria-current={here === '/' ? 'page' : undefined}>
 			<!-- More items in the bar (the studio link) means the name gives way sooner. -->
 			<Logo size="s" hideNameBelow={nav.length ? 400 : 360} />

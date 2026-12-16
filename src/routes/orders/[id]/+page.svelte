@@ -91,7 +91,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-2xl px-4 py-8 sm:px-6">
+<div class="page-narrow py-8 [--narrow:39rem]">
 	<p class="text-sm text-muted">{m.order_number({ id: order.orderId.slice(0, 8) })}</p>
 	<!-- The status is said when it changes: the region is on the page from the first render. -->
 	<div role="status" aria-live="polite" class="mt-2">

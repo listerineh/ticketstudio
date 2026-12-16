@@ -80,10 +80,12 @@
 	(SPEC.md, phase 1 finding). Anton stays in the section titles.
 -->
 <article class={hold ? 'pb-40 sm:pb-16' : 'pb-16'}>
-	<p class="bg-band-hook px-5 py-2.5 text-lg font-bold tracking-wide text-band-text uppercase">
+	<p
+		class="band-inset bg-band-hook py-2.5 text-lg font-bold tracking-wide text-band-text uppercase"
+	>
 		<time datetime={event.startsAt}>{date}</time>
 	</p>
-	<header class="mx-auto max-w-6xl px-4 pt-5 sm:px-6">
+	<header class="page pt-5">
 		<h1 class="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
 			{event.name}
 		</h1>
@@ -95,7 +97,7 @@
 		<p class="mt-3 text-sm text-muted">{m.home_sample_notice()}</p>
 	</header>
 
-	<section aria-labelledby="room" class="mx-auto mt-10 max-w-3xl px-4 sm:px-6">
+	<section aria-labelledby="room" class="page-narrow mt-10">
 		<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
 			{m.plan_title()}
 		</h2>
@@ -134,10 +136,7 @@
 		/>
 	{/if}
 	<!-- Present from the start, so the news that the hold ran out is announced. -->
-	<p
-		class={expired && !hold ? 'mx-auto mt-8 max-w-6xl px-4 font-semibold sm:px-6' : 'sr-only'}
-		role="status"
-	>
+	<p class={expired && !hold ? 'page mt-8 font-semibold' : 'sr-only'} role="status">
 		{hold ? '' : expired}
 	</p>
 </article>
