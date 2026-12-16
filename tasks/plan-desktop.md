@@ -86,6 +86,28 @@ The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, 
 - [ ] Docs: this plan, `docs/architecture.md` if the shell's structure changed, the READMEs' status; verified facts.
 - [ ] Review; slice (b)'s tasks detailed.
 
+## Motion and room for it (raised by the owner on 2026-12-16)
+
+The owner: "more size budget to work on the UI/UX, some animations, so the user feels a very optimised, FAST but also friendly app; find the balance". Decisions, **proposed** 2026-12-16:
+
+- **M1. Speed budgets stay; byte budgets grow.** What the user feels as fast is what SPEC already measures and does not change: the event page's LCP ≤ 1.2 s, the seat tap's INP ≤ 100 ms, any Studio interaction ≤ 200 ms, the first paint never waits for a font or a stylesheet. The JavaScript and CSS budgets, which today leave 0.2 to 0.4 KB on the busiest pages, get room for craft:
+
+  | Route                                                    | Today (KB)                | Budget now | Proposed |
+  | -------------------------------------------------------- | ------------------------- | ---------- | -------- |
+  | Home, checkout, an order, My tickets                     | 58.1 · 59.3 · 55.9 · 57.1 | 60         | 64       |
+  | Event page                                               | 64.27                     | 64.5       | 68       |
+  | Seat picker                                              | 69.34                     | 69.5       | 73       |
+  | Studio pages (list, venues, new event, results)          | ≤ 59.6                    | 60         | 64       |
+  | An event's Studio page, referral codes                   | 63.7 · 63.9               | 65         | 68       |
+  | Wizard, venue editor                                     | 82.8 · 75.0               | 90         | 90       |
+  | Global CSS, inlined in the HTML (`inlineStyleThreshold`) | 42.6                      | 40         | 56       |
+
+  The rule that keeps it honest: each slice says what it spent and on what, in `verified-facts.md`; savings found along the way (as in a5) stay as room, not as new code.
+
+- **M2. Motion that costs CSS, not JavaScript.** Page changes with the View Transitions API (SvelteKit's `onNavigate`, a few lines): a cross-fade, and the event card growing into the event page's heading. The menu slides in and its backdrop fades (`@starting-style`, no JavaScript). Seats pop when picked, the held bar slides up, a status that changes ("Paid") settles in. All on the existing tokens (`--ease-out`, 120 / 220 / 420 ms), all off under `prefers-reduced-motion` (the tokens already go to 0). No animation library.
+- **M3. Motion confirms, it never delays.** An action's result is on screen at once and the motion plays over it; nothing waits for an animation to end, and the e2e timings (tap → hold p95, Pay → Paid) stay within their budgets.
+- **M4. Where it goes.** M2's shell pieces (page transitions, the menu) first, with the Studio sidebar (S1–S4); the rest in slices (b) and (c), page by page.
+
 ## Risks
 
 | Risk                                                           | Impact | Mitigation                                                                                                          |
