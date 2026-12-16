@@ -151,7 +151,15 @@ A business sees, per code of an event, its visits, paid orders, tickets and the 
 
 ### Checkpoint (d), which closes F5 and phase 15
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on the results page.
-- [ ] Docs improved in both repos, F5 and phase 15 marked done in the READMEs' status and roadmap, the spec's success criteria ticked.
-- [ ] Architecture and process review of the whole phase; the next phase proposed.
+- [x] Both CIs green; the contract files byte-identical (2026-12-16: TicketStudio green at `1a10f5c`, ticketmesh at `ec5eda5`; `contracts/http` identical).
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on the results page (owner's runs, [verified facts](../docs/verified-facts.md)).
+- [x] Docs improved in both repos, F5 and phase 15 marked done in the READMEs' status and roadmap, the spec's success criteria ticked.
+- [x] Architecture and process review of the whole phase ([below](#checkpoint-d-review)); the next phase proposed.
+
+#### Checkpoint (d) review
+
+- **The design matches the docs and ADR 0013**, with one gap fixed: ticketmesh's two container views never drew `promotions` (since slice a); they do now. TicketStudio's BFF view gained the results page.
+- **Found: CATALOG keeps 7 days.** `promotions` learns events from `catalog.event.published`, and d2's replay to fill currencies in reaches only the last 7 days of the stream; an older event's results would answer 404. Nothing is deployed, so no data is hit. A fix is proposed in ticketmesh's `docs/plan.md` (a republish route on catalog, or a fallback call), for the owner to choose.
+- **Budgets with no room:** the referral codes page is at 62.999 KB of 63 (slice d moved the 101st code's message to the server to fit), the event page at 64.0 of 64.5. The next feature on either needs a saving or the owner's call on the budget.
+- **Flaky by timing:** CI went red on d1's push (`5500dc0`) from a test that read a link's raw `href`, relative before hydration and absolute after; it passed on the next run. Fixed in both tests that read it (`2676238`). Tests should compare where a link leads (`new URL(href, page.url())`), never the attribute's spelling.
+- **Saga time against ticketmesh:** Pay → "Paid" p95 780 ms at d3, against 523 ms at c4, while notification → painted stayed at 32 ms. The page's own share held; the saga's spread is the follow-up already in `tasks/todo.md`, to read under `make load` before calling it a trend.

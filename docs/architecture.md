@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-16 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-16 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -85,7 +85,7 @@ flowchart LR
             checkout["<b>/checkout/{holdId}</b><br/><sub>quote with the code, pay</sub>"]
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
-            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5)</sub>"]
+            studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5);<br/>…/referrals/results: what each code brought (C19)</sub>"]
             geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]

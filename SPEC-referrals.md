@@ -8,12 +8,12 @@ A business hands each promoter or channel its own link to an event. Some links c
 
 Today an event has one public address, shared from the Studio or the event page (F4) with no tracking. Every order is paid by card through `payments`, and its total is the blocks' prices times the quantities.
 
-Success looks like this:
+Success looks like this (all four met at checkpoint (d), 2026-12-16, on both stacks; see [verified facts](docs/verified-facts.md)):
 
-- A business creates a code for an event in the Studio, copies its link and sees, per link, its visits, paid orders, tickets and the discount given.
-- A buyer who opens a link and buys within the attribution window sees the discount at checkout and on the order, computed by ticketmesh and frozen on the order.
-- A 100% code ends in a paid order of 0 with its tickets in My tickets, and no payment record.
-- The public event page stays cached at the edge: a referral link never makes it per-visitor.
+- [x] A business creates a code for an event in the Studio, copies its link and sees, per link, its visits, paid orders, tickets and the discount given (slices a and d; `referral-results.e2e.ts`).
+- [x] A buyer who opens a link and buys within the attribution window sees the discount at checkout and on the order, computed by ticketmesh and frozen on the order (slice c; `referral-checkout.e2e.ts`).
+- [x] A 100% code ends in a paid order of 0 with its tickets in My tickets, and no payment record (slice c; ticketmesh's `orders` integration tests check that no payment is asked for).
+- [x] The public event page stays cached at the edge: a referral link never makes it per-visitor (slice b; the link answers 302 and the event page keeps its public `Cache-Control`).
 
 ### User stories (v1)
 
