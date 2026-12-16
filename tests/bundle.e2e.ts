@@ -178,14 +178,17 @@ test('a new event ships at most 60 KB of JavaScript, gzipped (SPEC-studio budget
 	expect(kb).toBeLessThanOrEqual(60);
 });
 
-test('an event’s referral codes ship at most 63 KB of JavaScript, gzipped (owner, F5 a4)', () => {
+test('an event’s referral codes ship at most 65 KB of JavaScript, gzipped (owner, desktop a4)', () => {
 	// The list with each code's share component, and the form with its suggestion. 60 KB as the
 	// other Studio pages until its first build (2026-12-15): 62.8 KB, half the page's own 5.5 KB
 	// its en/es text. Raised by the owner. Slice d's link to the results takes it to 62.999 KB;
-	// the 101st code's message is rendered on the server to stay under.
+	// the 101st code's message is rendered on the server to stay under. 63 KB until the desktop
+	// pass's a4 (2026-12-16): the Studio's own row (P1) and the bar's area word (P3) took it to
+	// 63.6 KB. Raised by the owner to 65, leaving room for the rest of a4, while still looking for
+	// savings.
 	const kb = routeJsGzip('/studio/events/[id]/referrals') / 1024;
 	console.log(`referral codes JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(63);
+	expect(kb).toBeLessThanOrEqual(65);
 });
 
 test('an event’s referral results ship at most 60 KB of JavaScript, gzipped (F5 d, decision 5)', () => {

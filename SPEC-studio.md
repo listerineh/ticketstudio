@@ -97,7 +97,7 @@ src/lib/components/block-editor/  the editor's list and forms; the preview reuse
 2. **Business members:** one per business in v1 (the one the admin creates); invitations later.
 3. **Email verification:** a later slice, with a mail catcher in Compose; F3 does not depend on it.
 4. **The venue's location:** typed address, city and coordinates (or the browser's location) in v1; the OpenStreetMap pin picker comes with discovery (F4), with its map library.
-5. **Studio JS budget:** ≤ 90 KB gzip for the wizard and the block editor, ≤ 65 KB for an event's Studio page, ≤ 63 KB for an event's referral codes (owner, 2026-12-15, F5 a4: 62.8 KB on its first build), ≤ 60 KB for the other Studio pages.
+5. **Studio JS budget:** ≤ 90 KB gzip for the wizard and the block editor, ≤ 65 KB for an event's Studio page, ≤ 65 KB for an event's referral codes (owner, 2026-12-15, F5 a4: 62.8 KB on its first build, so 63; raised to 65 on 2026-12-16 for the desktop pass's Studio row, 63.6 KB), ≤ 60 KB for the other Studio pages.
 6. **After publishing:** layout and prices are locked (inventory is created from them); name, date and description stay editable.
 
 ## Open questions
