@@ -108,8 +108,8 @@ A buyer who opened a link sees the discount at checkout, before paying, and on t
 
 ### Checkpoint (c)
 
-- [ ] Both CIs green; the contract files byte-identical. (2026-12-16: ticketmesh green at `dfca7f1`; TicketStudio's run at `87f6d4a` pending; `contracts/http` byte-identical.)
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on checkout and the order page with a discount. (2026-12-16: mock 171 passed, ticketmesh 165 passed, ticketmesh `make e2e` at `25cd863`; the axe checks with a discount, both themes and languages, were added to `tests/referral-checkout.e2e.ts` at the checkpoint and wait for the owner's run.)
+- [x] Both CIs green; the contract files byte-identical. (2026-12-16: ticketmesh green at `dfca7f1`, TicketStudio at `87f6d4a`; `contracts/http` byte-identical.)
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; axe at 0 on checkout and the order page with a discount. (2026-12-16: mock 171 passed, ticketmesh 165 passed, ticketmesh `make e2e` at `25cd863`; axe at 0 with a discount, both themes and languages, added at the checkpoint (`ec58311`): 3 of 3 on both stacks.)
 - [x] Docs improved in both repos (C18 in the specs and contracts READMEs, the saga's free path in ticketmesh's architecture and ADR 0007's note, READMEs en/es). (2026-12-16: checkout's dynamic view and the BFF's view show the quote, whose svg/png wait for the owner's export; ticketmesh's saga diagram has the free path, ADR 0007 a note, its contracts README a C18 row and promotions as a consumer of cancelled and expired orders.)
 - [x] Architecture and process review, then slice (d) planned with its decisions proposed. (2026-12-16, below.) Review:
   - The design matches the spec and ADR 0013, with three changes the owner saw: `orders.order.paid` v1 no longer requires `paymentId` (confirmed 2026-12-16), `promotions` gained a release route for an order not placed after all, and checkout's form carries the total it showed (`expected`).
