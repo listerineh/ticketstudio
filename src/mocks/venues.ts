@@ -14,7 +14,7 @@ export const largeEvent = CatalogEvent.parse(largeEventData);
 
 /**
  * Availability that moves like a real on-sale: a fixed share of seats is sold or held, and
- * every read advances `version` and holds one more seat, as if another buyer had acted.
+ * every read advances `version` and shows one more seat held, as if another buyer had acted.
  */
 const versions = new Map<string, number>();
 
@@ -58,10 +58,11 @@ export const background: Background = {
 	}
 };
 
-/** The seat each section's simulated buyer showed held on the last read: never the same twice. */
-const movedLast = new Map<string, string>();
-
-export function availabilityFor(event: CatalogEvent): Availability {
+/**
+ * The event's availability now. `buyer: false` leaves the simulated buyer out, for a state that
+ * does not depend on the clock (the contract's example, src/contracts/http.ts).
+ */
+export function availabilityFor(event: CatalogEvent, { buyer = true } = {}): Availability {
 	const version = (versions.get(event.id) ?? 0) + 1;
 	versions.set(event.id, version);
 	const blocks = 'blocks' in event.seatMap ? event.seatMap.blocks : [];
@@ -91,18 +92,23 @@ export function availabilityFor(event: CatalogEvent): Availability {
 		// map's polling has something to show). It is display only: a hold on it still succeeds.
 		// The simulated buyer only takes seats in the back half of a section, so tests that pick
 		// the first free seats never race it; a picked seat it takes would leave the pick, as on
-		// the real stack. Per section, not across the room: a section's map then changes on every
-		// read, however the run has filled the room (a7 failed in CI when the room-wide pick
-		// landed in Balcón twice while it watched the Platea).
+		// the real stack. Per section, so a section's map changes however the run has filled the
+		// room. The seat follows the clock, one step a second along the back half's seats in
+		// layout order, not the number of reads: a map's two reads 5 s apart then show different
+		// seats however many other tests read the event in between (a7 failed when the reads in
+		// between brought a read-counted pick back to the same seat).
 		// Never the last two free seats: f4's tests watch those, one buyer holding as another looks.
-		const back = free.slice(Math.floor(free.length / 2), -2);
-		const key = `${event.id}/${block.id}`;
-		const last = movedLast.get(key);
-		const choices = back.length > 1 ? back.filter((id) => id !== last) : back;
-		const moved = choices[(version * 13) % (choices.length || 1)];
-		if (moved) {
-			seats[moved] = 'held';
-			movedLast.set(key, moved);
+		if (!buyer) continue;
+		const ids = seatsOf(block).map((seat) => seat.id);
+		const backHalf = ids.slice(Math.floor(ids.length / 2));
+		const spare = new Set(free.slice(0, -2));
+		const step = Math.floor(Date.now() / 1000) % (backHalf.length || 1);
+		for (let k = 0; k < backHalf.length; k++) {
+			const id = backHalf[(step + k) % backHalf.length];
+			if (spare.has(id)) {
+				seats[id] = 'held';
+				break;
+			}
 		}
 	}
 	return Availability.parse({ eventId: event.id, version, seats, zones });

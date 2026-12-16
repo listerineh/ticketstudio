@@ -69,7 +69,14 @@ export interface HttpContract {
 	example: unknown;
 }
 
-const availability = { ...availabilityFor(mixedEvent), seq: 41 };
+// The sample event's first read, with one seat of each section held by another buyer, as the
+// mock's simulated buyer shows (src/mocks/venues.ts); named here, as that buyer follows the clock.
+const firstRead = availabilityFor(mixedEvent, { buyer: false });
+const availability = {
+	...firstRead,
+	seats: { ...firstRead.seats, 'platea-E-6': 'held', 'balcon-B-10': 'held' },
+	seq: 41
+};
 /** The sample hold (2 × 25.00) with RADIO-K7Q's 20% off (C18). */
 const quote = {
 	holdId: sample.hold.holdId,

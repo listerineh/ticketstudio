@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { issueTicket, publish, resetNotifier } from './notifier.js';
 import { NOTIFIER_PATH, type NotifierSocket, startNotifierSocket } from './notifier-socket.js';
 import { sample } from './fixtures.js';
@@ -50,6 +50,7 @@ describe('the mocked notifier socket', () => {
 
 	it('serves an event’s public channel without a ticket: ready, then each change', async () => {
 		resetAvailabilityFeed();
+		vi.useFakeTimers({ toFake: ['Date'] });
 		const start = publishAvailability(mixedEvent, availabilityFor);
 		const heard = await new Promise<unknown[]>((resolve, reject) => {
 			const got: unknown[] = [];
@@ -58,7 +59,11 @@ describe('the mocked notifier socket', () => {
 			);
 			ws.onmessage = (e) => {
 				got.push(JSON.parse(String(e.data)));
-				if (got.length === 1) publishAvailability(mixedEvent, availabilityFor);
+				if (got.length === 1) {
+					// A second later the mock's simulated buyer has moved (venues.ts): a change.
+					vi.setSystemTime(Date.now() + 1000);
+					publishAvailability(mixedEvent, availabilityFor);
+				}
 				if (got.length === 2) {
 					ws.close();
 					resolve(got);
@@ -66,6 +71,7 @@ describe('the mocked notifier socket', () => {
 			};
 			ws.onerror = () => reject(new Error('refused'));
 		});
+		vi.useRealTimers();
 		expect(heard[0]).toEqual({ type: 'ready' });
 		expect(heard[1]).toMatchObject({
 			type: 'availability',
