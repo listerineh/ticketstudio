@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
 import { makeCode, turnOff } from './referral-codes.js';
@@ -6,13 +7,35 @@ import { EVENT } from './sample-event.js';
 // F5 slice c, task c4: a buyer a link brought sees the discount at checkout, pays the total
 // shown, and finds the same lines on the order; a 100% code needs no card; a code turned off
 // while checkout is open shows the new price to confirm, with JavaScript off too. Places in Pista
-// (15 each), so these tests never race the seat tests for Platea or Balcón seats.
+// (15 each), so these tests never race the seat tests for Platea or Balcón seats. axe runs on
+// checkout and the order with a discount, in both themes and both languages.
 const run = Date.now().toString(36).slice(-5).toUpperCase();
 const ORDER = /\/orders\/[0-9a-f-]{36}$/;
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+/** axe at 0 on the page now open, in both themes and both languages (checkpoint c). */
+async function expectNoAxeViolations(page: Page) {
+	const path = new URL(page.url()).pathname;
+	for (const url of [path, `/es${path}`])
+		for (const colorScheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme });
+			await page.goto(url);
+			await page.addScriptTag({ path: axePath });
+			const found = await page.evaluate(async () => {
+				const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+				const results = await axe.run(document, { resultTypes: ['violations'] });
+				return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+			});
+			expect(found, `${url}, ${colorScheme}`).toEqual([]);
+		}
+	await page.emulateMedia({ colorScheme: 'light' });
+	await page.goto(path);
+}
 
 /** A new buyer who opened `code`'s link, holding `places` in Pista, on checkout. */
 async function buyerAtCheckout(browser: Browser, code: string, places: number) {
-	const context = await browser.newContext();
+	// axe goes in as an inline script, which the app's CSP rightly refuses (guards.e2e.ts checks it).
+	const context = await browser.newContext({ bypassCSP: true });
 	const page = await context.newPage();
 	await registerBuyer(page);
 	await page.goto(`/r/${code}`);
@@ -52,6 +75,7 @@ test.describe('c4: the discount at checkout', () => {
 		await expect(lines(checkout).locator('[data-discount]')).toHaveText('−$6');
 		await expect(lines(checkout)).toContainText(`${label} discount`);
 		await expect(lines(checkout).locator('[data-total]')).toHaveText('$24');
+		await expectNoAxeViolations(checkout);
 
 		await checkout.getByRole('radio', { name: 'Approved card' }).check();
 		await checkout.getByRole('button', { name: 'Pay $24' }).click();
@@ -61,6 +85,7 @@ test.describe('c4: the discount at checkout', () => {
 		});
 		await expect(checkout.locator('[data-discount]')).toHaveText('−$6');
 		await expect(checkout.locator('[data-total]')).toHaveText('$24');
+		await expectNoAxeViolations(checkout);
 	});
 
 	test('a 100% code: no card, "Get tickets", paid at once', async ({ page, browser }) => {
