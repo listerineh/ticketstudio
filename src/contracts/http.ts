@@ -38,6 +38,7 @@ import {
 	OrderPage,
 	Referral,
 	ReferralPage,
+	ReferralResults,
 	ReferralVisit,
 	ReferralVisitInput,
 	Registered,
@@ -237,7 +238,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			'PATCH /v1/business/events/{id}/referrals/{code} → 200'
 		],
 		description:
-			"A referral code for one of the caller's business's published events. `code` is unique across the platform (409 `code_taken`), so `/r/{code}` names one event. `discount` is null, a fixed amount off each ticket in the event's currency, or a percentage of the whole order (1 to 100). `maxTickets` caps the discounted tickets, or is null. PATCH is a JSON merge patch of `label`, `discount`, `maxTickets` and `active`; a new discount on a code an order used (`used`) is 409 `referral_used`. A draft or another business's event is 404. Business members only.",
+			"A referral code for one of the caller's business's published events. `code` is unique across the platform (409 `code_taken`), so `/r/{code}` names one event; an event holds at most 100 codes (409 `too_many_codes`). `discount` is null, a fixed amount off each ticket in the event's currency, or a percentage of the whole order (1 to 100). `maxTickets` caps the discounted tickets, or is null. PATCH is a JSON merge patch of `label`, `discount`, `maxTickets` and `active`; a new discount on a code an order used (`used`) is 409 `referral_used`. A draft or another business's event is 404. Business members only.",
 		schema: Referral,
 		example: sampleReferral
 	},
@@ -249,6 +250,39 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			"An event's referral codes, the newest first: a page of C16 codes and the opaque cursor of the next page or null. Business members only.",
 		schema: ReferralPage,
 		example: { items: [sampleReferral, plainReferral], nextCursor: null }
+	},
+	{
+		name: 'promotions.referral-results',
+		contract: 'C19',
+		sentBy: ['GET /v1/business/events/{id}/referrals/results → 200'],
+		description:
+			"Results per referral code of one of the caller's business's published events: every code, on and off, the newest first, with its visits (C17's, one per visitor and UTC day), its paid orders, their tickets and the discount they were given, and a total row. Not paged: an event holds at most 100 codes (the 101st create is 409 `too_many_codes`). Counted from `orders.order.paid`, each order once, so a payment shows a few seconds later. A draft or another business's event is 404. Business members only.",
+		schema: ReferralResults,
+		example: {
+			eventId: sampleReferral.eventId,
+			currency: 'USD',
+			items: [
+				{
+					code: sampleReferral.code,
+					label: sampleReferral.label,
+					active: true,
+					visits: 42,
+					paidOrders: 5,
+					tickets: 9,
+					discountCents: 6300
+				},
+				{
+					code: plainReferral.code,
+					label: plainReferral.label,
+					active: false,
+					visits: 7,
+					paidOrders: 1,
+					tickets: 2,
+					discountCents: 0
+				}
+			],
+			total: { visits: 49, paidOrders: 6, tickets: 11, discountCents: 6300 }
+		}
 	},
 	{
 		name: 'promotions.visit',

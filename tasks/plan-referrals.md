@@ -142,7 +142,8 @@ A business sees, per code of an event, its visits, paid orders, tickets and the 
 
 ### Tasks
 
-- [ ] **d1, C19 in the contract and the mock (TicketStudio).** `promotions.referral-results` and its example, `too_many_codes`, the mock's counts from its paid orders, tests. Size: S.
+- [x] **d1, C19 in the contract and the mock (TicketStudio).** `promotions.referral-results` and its example, `too_many_codes`, the mock's counts from its paid orders, tests. Size: S.
+  - Done 2026-12-16: `promotions.referral-results` (schema and example) and `too_many_codes` in C16's description; the mock counts each paid order with a code once (`countPaidOrder`, fed by its settle step) and serves the results; 8 new server tests (641 passed). The schema has no gateway client yet: d3 adds it with the page.
 - [ ] **d2, results in `promotions` (ticketmesh).** A migration for the paid rows, the consumer on `orders.order.paid` (idempotent by order), the route behind the gateway's referrals wildcard, the 100-code cap; unit and integration tests (a redelivered paid event counts once); the schema mapped in `e2e/contract_test.go`; e2e through the gateway (a link visited, an order paid with its code, the counts). Size: M.
 - [ ] **d3, the results page (TicketStudio).** The route, its links, the table and its empty state, both languages; server tests; e2e on both stacks (a link opened, an order paid, the row and the total), with and without JavaScript; axe at 0; budget measured. Size: M.
 

@@ -530,6 +530,41 @@ export type ReferralVisit = z.infer<typeof ReferralVisit>;
 
 /** How many codes a page of `GET …/referrals` holds: `limit` is 1 to 100, 50 by default. */
 export const REFERRAL_PAGE = { min: 1, max: 100, default: 50 } as const;
+/** The most codes an event holds (F5 slice d, decision 3): the next create is 409 `too_many_codes`. */
+export const MAX_CODES_PER_EVENT = 100;
+
+const resultCounts = {
+	/** Visits counted on the code's link (C17): one per visitor and UTC day. */
+	visits: z.number().int().min(0),
+	/** Paid orders that carried the code, each counted once. */
+	paidOrders: z.number().int().min(0),
+	/** Tickets in those orders, seats and standing places alike. */
+	tickets: z.number().int().min(0),
+	/** The discount those orders were given, in the event's currency. */
+	discountCents: cents
+};
+
+/**
+ * `GET /v1/business/events/{id}/referrals/results` (C19, F5 slice d): every code of the event,
+ * on and off, the newest first, with its counts and a total row. Not paged: an event holds at
+ * most 100 codes. Counted by ticketmesh from `orders.order.paid`, a few seconds behind.
+ */
+export const ReferralResults = z.object({
+	eventId: uuid,
+	currency,
+	items: z
+		.array(
+			z.object({
+				code: ReferralCode,
+				label: z.string().min(1).max(80),
+				active: z.boolean(),
+				...resultCounts
+			})
+		)
+		.max(MAX_CODES_PER_EVENT),
+	total: z.object(resultCounts)
+});
+export type ReferralResults = z.infer<typeof ReferralResults>;
 
 // ── inventory: /v1/inventory ──────────────────────────────────────────────────────────────
 

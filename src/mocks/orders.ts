@@ -21,7 +21,13 @@ import type {
 } from '#lib/api/schemas.js';
 import { confirmHold, getHold } from './holds.js';
 import { publish } from './notifier.js';
-import { discountOn, redeemReferral, referralTerms, releaseRedemption } from './referrals.js';
+import {
+	countPaidOrder,
+	discountOn,
+	redeemReferral,
+	referralTerms,
+	releaseRedemption
+} from './referrals.js';
 
 interface MockOrder {
 	order: Order;
@@ -244,6 +250,14 @@ function settle(o: MockOrder) {
 		o.order = { ...order, status: 'expired' };
 	}
 	if (o.order.status !== 'paid') releaseRedemption(order.orderId);
+	// What ticketmesh's orders.order.paid carries for slice d: the code, its tickets, its discount.
+	else if (order.referral)
+		countPaidOrder(
+			order.orderId,
+			order.referral.code,
+			order.seatIds.length + order.zones.reduce((n, z) => n + z.quantity, 0),
+			order.discountCents ?? 0
+		);
 	publish(o.buyerId, {
 		id: crypto.randomUUID(),
 		orderId: order.orderId,

@@ -7,10 +7,15 @@
  * - A new discount on a code an order used is 409 `referral_used`; the label, the cap and on or
  *   off always change (SPEC-referrals decision 4).
  * - The list is the newest first, by an opaque cursor over `createdAt` and code.
+ * - An event holds at most 100 codes: the next is 409 `too_many_codes` (slice d, decision 3).
+ * - Results (C19, slice d) count each paid order with a code once, as ticketmesh does from
+ *   `orders.order.paid`, and the visits C17 counted.
  */
 import {
 	type Discount,
+	MAX_CODES_PER_EVENT,
 	Referral,
+	type ReferralResults,
 	type ReferralInput,
 	type ReferralPatch,
 	type ReferralVisit
@@ -46,12 +51,15 @@ const store = new Map<string, Referral>();
 const visits = new Set<string>();
 /** Discounted tickets reserved against a code's cap, by order (C18, decision 3). */
 const redemptions = new Map<string, { code: string; tickets: number }>();
+/** Paid orders with a code, by order: each counts once however often it is told (C19). */
+const paid = new Map<string, { code: string; tickets: number; discountCents: number }>();
 
 /** The seeded codes: two on the sample business's box-office event. */
 export function resetReferrals() {
 	store.clear();
 	visits.clear();
 	redemptions.clear();
+	paid.clear();
 	for (const referral of [sampleReferral, plainReferral]) store.set(referral.code, referral);
 }
 resetReferrals();
@@ -68,7 +76,12 @@ const publishedOf = (eventId: string, businessId: string) =>
 export type ReferralResult =
 	| { ok: true; referral: Referral }
 	| { ok: false; status: 404; message: string }
-	| { ok: false; status: 409; code: 'code_taken' | 'referral_used'; message: string };
+	| {
+			ok: false;
+			status: 409;
+			code: 'code_taken' | 'referral_used' | 'too_many_codes';
+			message: string;
+	  };
 
 /** `POST /v1/business/events/{id}/referrals`: a new, active code on a published event. */
 export function createReferral(
@@ -81,6 +94,13 @@ export function createReferral(
 		return { ok: false, status: 404, message: `event ${eventId} not found` };
 	if (store.has(input.code))
 		return { ok: false, status: 409, code: 'code_taken', message: `code ${input.code} is taken` };
+	if ([...store.values()].filter((r) => r.eventId === eventId).length >= MAX_CODES_PER_EVENT)
+		return {
+			ok: false,
+			status: 409,
+			code: 'too_many_codes',
+			message: `event ${eventId} already has ${MAX_CODES_PER_EVENT} codes`
+		};
 	const at = now.toISOString();
 	const referral = Referral.parse({
 		...input,
@@ -257,3 +277,56 @@ export function releaseRedemption(orderId: string) {
 
 /** Discounted tickets a code has reserved (tests read this). */
 export const redeemedOn = reservedOn;
+
+/**
+ * A paid order that carried a code (C19): its tickets and discount count toward the code's
+ * results, once per order, as ticketmesh counts `orders.order.paid`. A code with no discount, or
+ * whose cap was reached, still counts the order with a discount of 0.
+ */
+export function countPaidOrder(
+	orderId: string,
+	code: string,
+	tickets: number,
+	discountCents: number
+) {
+	if (!paid.has(orderId)) paid.set(orderId, { code, tickets, discountCents });
+}
+
+/**
+ * `GET /v1/business/events/{id}/referrals/results` (C19): every code of the event, the newest
+ * first, with its visits, paid orders, tickets and discount, and their total; null for a draft or
+ * another business's event (404).
+ */
+export function referralResults(eventId: string, businessId: string): ReferralResults | null {
+	const event = draftOf(eventId, businessId);
+	if (event?.status !== 'published') return null;
+	const orders = [...paid.values()];
+	const items = [...store.values()]
+		.filter((r) => r.eventId === eventId)
+		.sort(newestFirst)
+		.map((r) => {
+			const mine = orders.filter((o) => o.code === r.code);
+			return {
+				code: r.code,
+				label: r.label,
+				active: r.active,
+				visits: visitsOf(r.code),
+				paidOrders: mine.length,
+				tickets: mine.reduce((n, o) => n + o.tickets, 0),
+				discountCents: mine.reduce((n, o) => n + o.discountCents, 0)
+			};
+		});
+	const sum = (key: 'visits' | 'paidOrders' | 'tickets' | 'discountCents') =>
+		items.reduce((n, i) => n + i[key], 0);
+	return {
+		eventId,
+		currency: event.currency,
+		items,
+		total: {
+			visits: sum('visits'),
+			paidOrders: sum('paidOrders'),
+			tickets: sum('tickets'),
+			discountCents: sum('discountCents')
+		}
+	};
+}

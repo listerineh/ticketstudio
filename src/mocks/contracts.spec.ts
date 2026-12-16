@@ -185,6 +185,20 @@ describe('the mock keeps the contract', () => {
 		expectContract('error', repriced.body);
 	});
 
+	it('results per code, and the 404 another business gets (C19)', async () => {
+		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
+		const path = `/v1/business/events/${sampleReferral.eventId}/referrals/results`;
+		const results = await call('GET', path, { buyer: member });
+		expect(results.status).toBe(200);
+		expectContract('promotions.referral-results', results.body);
+		const rival = mockJwt('member-2', ['business'], 900, Date.now(), {
+			business_id: '00000000-0000-4000-8000-0000000000ff'
+		});
+		const hidden = await call('GET', path, { buyer: rival });
+		expect(hidden.status).toBe(404);
+		expectContract('error', hidden.body);
+	});
+
 	it('a referral link opened: where it leads, counted once, and the errors (C17)', async () => {
 		const body = { visitorHash: 'c'.repeat(64) };
 		expectContract('promotions.visit', body);

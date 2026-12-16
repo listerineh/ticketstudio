@@ -11,6 +11,7 @@ import {
 	discountOn,
 	patchReferral,
 	redeemedOn,
+	referralResults,
 	resetReferrals,
 	sampleReferral
 } from './referrals.js';
@@ -218,5 +219,34 @@ describe('POST /v1/orders with a code (C18)', () => {
 		const placed = await order('buyer-f', { holdId, referralCode: twenty.code });
 		expect(placed.status).toBe(422);
 		expect(placed.body.error).toMatchObject({ code: 'payment_required' });
+	});
+});
+
+describe('paid orders feed the results per code (C19)', () => {
+	const row = (code: string) =>
+		referralResults(MIXED_EVENT_ID, BUSINESS_ID)?.items.find((i) => i.code === code);
+
+	it('counts a paid order once with its code, tickets and discount; never a declined one', async () => {
+		// A declined card first, then another card on the same hold, as checkout allows.
+		const holdId = await holdTwo('buyer-r');
+		await order('buyer-r', { holdId, paymentToken: 'tok_declined', referralCode: twenty.code });
+		settleOrders();
+		expect(row(twenty.code)).toMatchObject({ paidOrders: 0, tickets: 0, discountCents: 0 });
+		await order('buyer-r', {
+			holdId,
+			paymentToken: 'tok_ok',
+			referralCode: twenty.code,
+			expectedTotalCents: subtotal - fifth()
+		});
+		settleOrders();
+		settleOrders();
+		expect(row(twenty.code)).toMatchObject({ paidOrders: 1, tickets: 2, discountCents: fifth() });
+	});
+
+	it('counts an order whose code gives no discount, at 0', async () => {
+		const holdId = await holdTwo('buyer-r');
+		await order('buyer-r', { holdId, paymentToken: 'tok_ok', referralCode: plain.code });
+		settleOrders();
+		expect(row(plain.code)).toMatchObject({ paidOrders: 1, tickets: 2, discountCents: 0 });
 	});
 });

@@ -25,7 +25,13 @@ import {
 	ReferralVisitInput
 } from '#lib/api/schemas.js';
 import { createVenue, listVenues, putVenue, venueOf } from './venue-library.js';
-import { createReferral, listReferrals, patchReferral, recordVisit } from './referrals.js';
+import {
+	createReferral,
+	listReferrals,
+	patchReferral,
+	recordVisit,
+	referralResults
+} from './referrals.js';
 import { mockSearch } from './geocoder.js';
 import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
@@ -364,6 +370,14 @@ export const handlers = [
 		if (page === 'invalid_cursor')
 			return errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 		return HttpResponse.json(page);
+	}),
+	// C19: results per code (promotions, F5 slice d), every code of the event, not paged.
+	http.get(`${GATEWAY}/v1/business/events/:id/referrals/results`, ({ request, params }) => {
+		const member = businessMember(request);
+		if (member instanceof Response) return member;
+		const results = referralResults(String(params.id), member);
+		if (!results) return errorResponse(404, 'not_found', `event ${params.id} not found`);
+		return HttpResponse.json(results);
 	}),
 	http.post(`${GATEWAY}/v1/business/events/:id/referrals`, async ({ request, params }) => {
 		const member = businessMember(request);

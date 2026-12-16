@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ReferralInput, ReferralPatch } from '#lib/api/schemas.js';
+import { MAX_CODES_PER_EVENT, ReferralInput, ReferralPatch } from '#lib/api/schemas.js';
 import { DRAFT_EVENT_ID, resetCatalog } from './catalog.js';
 import { BUSINESS_ID, EVENT_ID, QUIET_BUSINESS_ID } from './fixtures.js';
 import {
@@ -8,7 +8,9 @@ import {
 	markReferralUsed,
 	patchReferral,
 	plainReferral,
+	countPaidOrder,
 	recordVisit,
+	referralResults,
 	resetReferrals,
 	sampleReferral,
 	visitsOf
@@ -134,5 +136,67 @@ describe('the mock referral visits (C17)', () => {
 
 	it('knows no code it never made', () => {
 		expect(recordVisit('NOPE-123', ana, noon)).toBeNull();
+	});
+});
+
+describe('the mock results per code (C19)', () => {
+	const ana = 'a'.repeat(64);
+
+	it('counts visits, each paid order once, its tickets and discount, with a total', () => {
+		recordVisit(sampleReferral.code, ana);
+		countPaidOrder('order-1', sampleReferral.code, 2, 1400);
+		countPaidOrder('order-1', sampleReferral.code, 2, 1400);
+		countPaidOrder('order-2', sampleReferral.code, 1, 700);
+		countPaidOrder('order-3', plainReferral.code, 3, 0);
+		expect(referralResults(EVENT_ID, BUSINESS_ID)).toEqual({
+			eventId: EVENT_ID,
+			currency: 'USD',
+			items: [
+				{
+					code: sampleReferral.code,
+					label: sampleReferral.label,
+					active: true,
+					visits: 1,
+					paidOrders: 2,
+					tickets: 3,
+					discountCents: 2100
+				},
+				{
+					code: plainReferral.code,
+					label: plainReferral.label,
+					active: true,
+					visits: 0,
+					paidOrders: 1,
+					tickets: 3,
+					discountCents: 0
+				}
+			],
+			total: { visits: 1, paidOrders: 3, tickets: 6, discountCents: 2100 }
+		});
+	});
+
+	it('lists a code that is off, with its results kept (F2)', () => {
+		countPaidOrder('order-1', plainReferral.code, 1, 0);
+		patchReferral(EVENT_ID, plainReferral.code, { active: false }, BUSINESS_ID);
+		expect(referralResults(EVENT_ID, BUSINESS_ID)?.items[1]).toMatchObject({
+			code: plainReferral.code,
+			active: false,
+			paidOrders: 1
+		});
+	});
+
+	it('a draft or another business’s event has no results', () => {
+		expect(referralResults(EVENT_ID, QUIET_BUSINESS_ID)).toBeNull();
+		expect(referralResults(DRAFT_EVENT_ID, BUSINESS_ID)).toBeNull();
+	});
+
+	it('an event holds at most 100 codes: the next is 409 too_many_codes', () => {
+		for (let n = 2; n < MAX_CODES_PER_EVENT; n++)
+			expect(createReferral(EVENT_ID, code(`MANY-${n}`), BUSINESS_ID).ok).toBe(true);
+		expect(createReferral(EVENT_ID, code('MANY-LAST'), BUSINESS_ID)).toMatchObject({
+			ok: false,
+			status: 409,
+			code: 'too_many_codes'
+		});
 	});
 });
