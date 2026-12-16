@@ -17,6 +17,7 @@
 	} from '#lib/components/hold-bar/countdown.js';
 	import { RadioCards, type RadioCardOption } from '#lib/components/radio-cards/index.js';
 	import { eventDate, money } from '#lib/format.js';
+	import PriceLines from '#lib/orders/PriceLines.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
@@ -51,10 +52,20 @@
 			case 'lapsed':
 			case 'paid':
 				return ''; // the page reloads into the matching state
+			case 'price_changed':
+				return price
+					? m.pay_price_changed({ total: money(price.totalCents, price.currency, locale) })
+					: '';
 			default:
 				return m.pay_unavailable();
 		}
 	}
+	// What the buyer pays: ticketmesh's quote, or the new price a refused order brought back
+	// (decision 2), which the next submit confirms.
+	// svelte-ignore state_referenced_locally
+	let changed = $state(form?.price ?? null);
+	const price = $derived(changed ?? data.price);
+	const free = $derived(price?.totalCents === 0);
 	// svelte-ignore state_referenced_locally
 	let notice = $state(noticeFor(form?.failure));
 
@@ -119,10 +130,10 @@
 				{eventDate(event.startsAt, locale)} · {event.venue.name}, {event.venue.city}
 			</p>
 			<p class="mt-3 font-semibold">{hold.seats.join(', ')}</p>
-			<div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-				<p class="numeric text-2xl font-bold">
-					{money(hold.totalCents, hold.currency, locale)}
-				</p>
+			<div class="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+				<div class="min-w-56 flex-1">
+					<PriceLines {...price!} />
+				</div>
 				<p
 					role="timer"
 					aria-label={m.hold_timer_label()}
@@ -148,25 +159,35 @@
 					if (result.type !== 'failure') return;
 					const failure = result.data?.failure as PayFailure | undefined;
 					if (typeof result.data?.attempt === 'number') attempt = result.data.attempt;
+					if (failure === 'price_changed' && result.data?.price)
+						changed = result.data.price as typeof changed;
 					// The hold changed under the page: read it again, so the page shows what it is.
 					if (failure === 'gone' || failure === 'lapsed' || failure === 'paid') await refreshAll();
 					else notice = noticeFor(failure);
 				};
 			}}
 		>
-			<RadioCards
-				legend={m.checkout_cards()}
-				hint={m.checkout_cards_hint()}
-				name="card"
-				options={cards}
-				bind:value={card}
-				required
-			/>
+			{#if free}
+				<p class="font-semibold">{m.checkout_free()}</p>
+			{:else}
+				<RadioCards
+					legend={m.checkout_cards()}
+					hint={m.checkout_cards_hint()}
+					name="card"
+					options={cards}
+					bind:value={card}
+					required
+				/>
+			{/if}
+			<input type="hidden" name="expected" value={price!.totalCents} />
+			{#if data.code}<input type="hidden" name="code" value={data.code} />{/if}
 			<input type="hidden" name="page" value={data.payPage} />
 			<input type="hidden" name="attempt" value={attempt} />
 			<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
 			<Button type="submit" size="lg" full loading={paying}>
-				{m.checkout_pay({ total: money(hold.totalCents, hold.currency, locale) })}
+				{free
+					? m.checkout_get_tickets()
+					: m.checkout_pay({ total: money(price!.totalCents, price!.currency, locale) })}
 			</Button>
 		</form>
 		<p class="mt-6">

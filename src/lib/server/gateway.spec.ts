@@ -216,6 +216,47 @@ describe('gateway client: happy paths against the mock', () => {
 		expect(result.ok && result.value.status).toBe('rejected');
 		expect(result.ok && result.status).toBe(409);
 	});
+
+	const quote = {
+		holdId: sample.order.orderId,
+		subtotalCents: 5000,
+		discountCents: 1000,
+		totalCents: 4000,
+		currency: 'USD',
+		referral: { code: 'RADIO-K7Q', label: 'Radio K', capReached: false }
+	};
+
+	it('asks for a quote with the code (C18)', async () => {
+		let sent: unknown;
+		mockGateway.use(
+			http.post(`${GATEWAY}/v1/orders/quote`, async ({ request }) => {
+				sent = await request.json();
+				return HttpResponse.json(quote);
+			})
+		);
+		const body = { holdId: quote.holdId, referralCode: 'RADIO-K7Q' };
+		const result = await gateway({ strict: true }).quoteOrder('t', body);
+		expect(result.ok && result.value).toEqual(quote);
+		expect(sent).toEqual(body);
+	});
+
+	it('a changed price is an error that carries the new quote', async () => {
+		mockGateway.use(
+			http.post(`${GATEWAY}/v1/orders`, () =>
+				HttpResponse.json(
+					{ error: { code: 'price_changed', message: 'm', request_id: 'r', details: quote } },
+					{ status: 409 }
+				)
+			)
+		);
+		const result = await gateway({ strict: true }).placeOrder(
+			't',
+			{ holdId: quote.holdId, paymentToken: 'tok_ok', expectedTotalCents: 5000 },
+			'key-12345678'
+		);
+		expect(!result.ok && result.error.code).toBe('price_changed');
+		expect(!result.ok && result.error.details).toEqual(quote);
+	});
 });
 
 describe('gateway client: every error maps to its kind', () => {

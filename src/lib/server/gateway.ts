@@ -34,6 +34,8 @@ import {
 	Order,
 	OrderPage,
 	type OrderInput,
+	OrderQuote,
+	type OrderQuoteInput,
 	Referral,
 	type ReferralInput,
 	ReferralPage,
@@ -410,6 +412,12 @@ export function createGateway(options: GatewayOptions) {
 				idempotencyKey,
 				alsoAccept: [404, 409]
 			}),
+		/**
+		 * What an order from the buyer's own hold would cost with a referral code (C18), reserving
+		 * nothing. A code that does not apply is ignored: `referral` is null.
+		 */
+		quoteOrder: (token: string, body: OrderQuoteInput) =>
+			call({ method: 'POST', path: '/v1/orders/quote', schema: OrderQuote, token, body }),
 		getOrder: (token: string, id: string) =>
 			call({ method: 'GET', path: `/v1/orders/${seg(id)}`, schema: Order, token }),
 		/** The caller's orders, newest first (C6): one page, and the next one's cursor. */

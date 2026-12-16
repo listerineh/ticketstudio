@@ -1,9 +1,7 @@
 import { createRequire } from 'node:module';
-import { type Browser, type Page, expect, test } from '@playwright/test';
-import { gatewayClient } from '../scripts/sample-gateway.js';
-import { MIXED_EVENT_ID } from '../src/mocks/sample-events.js';
-import { ORGANIZER, REAL, logIn } from './accounts.js';
-import { EVENT, EVENT_SLUG } from './sample-event.js';
+import { type Browser, expect, test } from '@playwright/test';
+import { eventId, makeCode } from './referral-codes.js';
+import { EVENT } from './sample-event.js';
 
 // F5 slice b, task b3: a promoter's link `/r/{code}` lands the visitor on the event's own page,
 // remembers the code for that event and needs no JavaScript anywhere. The organizer makes the
@@ -11,35 +9,7 @@ import { EVENT, EVENT_SLUG } from './sample-event.js';
 // signed out and with JavaScript off. Counting is checked by the server tests and ticketmesh's
 // e2e: nothing in the browser shows it until slice d's results.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
-const GATEWAY = process.env.GATEWAY_URL ?? 'http://localhost:8080';
 const run = Date.now().toString(36).slice(-5).toUpperCase();
-
-async function eventId(): Promise<string> {
-	if (!REAL) return MIXED_EVENT_ID;
-	const found = await gatewayClient(GATEWAY)(`/v1/events/slug/${EVENT_SLUG}`);
-	if (found.status !== 200) throw new Error(`sample event: ${found.status}`);
-	return found.body.id;
-}
-
-/** The organizer makes a code for the sample event, and turns it off when asked. */
-async function makeCode(page: Page, label: string, off = false): Promise<string> {
-	await page.goto('/auth/login');
-	await logIn(page, ORGANIZER);
-	await expect(page).toHaveURL(/\/studio$/);
-	await page.goto(`/studio/events/${await eventId()}/referrals`);
-	await page.getByLabel(/^Who it is for/).fill(label);
-	const field = page.getByRole('textbox', { name: 'Code', exact: true });
-	await expect(field).not.toHaveValue('');
-	const code = await field.inputValue();
-	await page.getByRole('button', { name: 'Create the code' }).click();
-	const row = page.locator(`li[data-code="${code}"]`);
-	await expect(row).toBeVisible();
-	if (off) {
-		await row.getByRole('button', { name: `Turn off ${code}` }).click();
-		await expect(row.getByRole('button', { name: `Turn on ${code}` })).toBeVisible();
-	}
-	return code;
-}
 
 /** A visitor of their own: signed out, JavaScript off. */
 const visitor = (browser: Browser) => browser.newContext({ javaScriptEnabled: false });

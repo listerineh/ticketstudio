@@ -4,7 +4,17 @@ import { blocksOf } from '#lib/api/layout.js';
 import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
 import { layoutBlocks } from '#lib/components/seat-map/seat-model.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
+import {
+	type CheckoutPrice,
+	changedPrice,
+	codeForEvent,
+	holdPrice,
+	orderBody,
+	parseCode,
+	parseExpected
+} from '#lib/server/checkout-price.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
+import { REFERRAL_COOKIE } from '#lib/server/referral-link.js';
 import { orderKey, parseAttempt, parsePageNonce } from '#lib/server/hold-key.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,7 +26,7 @@ const CARDS = ['tok_ok', 'tok_declined', 'tok_flaky'] as const;
 export type HoldGone = 'gone' | 'lapsed' | 'paid';
 
 export type PayFailure =
-	'card' | 'gone' | 'lapsed' | 'paid' | 'in_progress' | 'busy' | 'unavailable';
+	'card' | 'gone' | 'lapsed' | 'paid' | 'in_progress' | 'busy' | 'unavailable' | 'price_changed';
 
 /**
  * Checkout (S6): the buyer's own hold, with the same countdown as the hold bar, and the sample
@@ -59,6 +69,17 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			h.status === 'confirmed' ? 'paid' : h.status === 'expired' ? 'lapsed' : 'gone';
 		return { gone, event: summary };
 	}
+
+	// With a code a link left for this event, ticketmesh prices the order (C18, decision 1); a
+	// quote that does not answer shows the hold's own price, and the order then says if it differs.
+	const code = codeForEvent(cookies.get(REFERRAL_COOKIE), h.eventId);
+	let price: CheckoutPrice = holdPrice(h);
+	if (code) {
+		const quote = await gateway.quoteOrder(session.token, { holdId: h.holdId, referralCode: code });
+		if (quote.ok) price = quote.value;
+		else if (quote.error.kind === 'unauthorized')
+			sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
+	}
 	return {
 		gone: null,
 		event: summary,
@@ -70,13 +91,20 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			totalCents: h.totalCents,
 			currency: h.currency
 		},
+		price,
+		code,
 		// Goes into the order's Idempotency-Key (hold-key.ts), like the hold's page nonce.
 		payPage: crypto.randomUUID()
 	};
 };
 
-const payFailure = (status: number, failure: PayFailure, card: string, attempt?: number) =>
-	fail(status, { failure, card, attempt });
+const payFailure = (
+	status: number,
+	failure: PayFailure,
+	card: string,
+	attempt?: number,
+	price?: CheckoutPrice
+) => fail(status, { failure, card, attempt, price });
 
 /**
  * Pays the hold (C5): orders takes the hold as it is, no second hold. A plain form post, so it
@@ -90,7 +118,13 @@ export const actions: Actions = {
 		if (!locals.session) redirect(303, loginRedirect(localizeHref('/auth/login'), url.pathname));
 		const holdId = z.uuid().safeParse(params.holdId);
 		if (!holdId.success) error(404, 'not_found');
-		if (!(CARDS as readonly string[]).includes(card)) return payFailure(400, 'card', card);
+		// The total the page showed: the order must cost exactly that (decision 2). A total of 0
+		// needs no card (decision 6).
+		const expected = parseExpected(form.get('expected'));
+		if (expected === null) return payFailure(400, 'unavailable', card);
+		const code = parseCode(form.get('code'));
+		const paid = expected > 0;
+		if (paid && !(CARDS as readonly string[]).includes(card)) return payFailure(400, 'card', card);
 
 		const { token, userId } = locals.session;
 		const gateway = gatewayFor(fetch);
@@ -99,8 +133,8 @@ export const actions: Actions = {
 		for (let tries = 0; tries < 3; tries++, attempt++) {
 			const result = await gateway.placeOrder(
 				token,
-				{ holdId: holdId.data, paymentToken: card },
-				orderKey(userId, holdId.data, card, page, attempt)
+				orderBody(holdId.data, expected, paid ? card : null, code),
+				orderKey(userId, holdId.data, paid ? card : 'free', page, attempt)
 			);
 			if (result.ok) {
 				const order = result.value;
@@ -124,6 +158,15 @@ export const actions: Actions = {
 					return payFailure(409, 'in_progress', card, attempt + 1);
 				case 'idempotency_key_reused':
 					continue;
+				case 'price_changed': {
+					// The price moved under the page (a code turned off, its cap ran out, or no
+					// answer from promotions): show the new one and let the buyer confirm it.
+					const price = changedPrice(e);
+					if (price) return payFailure(409, 'price_changed', card, attempt + 1, price);
+					break;
+				}
+				case 'payment_required':
+					return payFailure(422, 'card', card);
 			}
 			if (e.kind === 'rate_limited') return payFailure(429, 'busy', card);
 			return payFailure(e.kind === 'unavailable' ? 503 : 400, 'unavailable', card);

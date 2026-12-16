@@ -51,6 +51,10 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			seats: pickLabels(layout, o.seatIds, o.zones),
 			totalCents: o.totalCents,
 			currency: o.currency,
+			// Frozen when the order was placed (C18, decision 7); absent on older orders.
+			subtotalCents: o.subtotalCents ?? o.totalCents,
+			discountCents: o.discountCents ?? 0,
+			referral: o.referral ? { label: o.referral.label } : null,
 			cancellationReason: o.cancellationReason
 		},
 		event: {

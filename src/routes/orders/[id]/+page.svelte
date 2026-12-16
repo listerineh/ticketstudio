@@ -6,7 +6,8 @@
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
 	import { Button } from '#lib/components/button/index.js';
-	import { eventDate, money } from '#lib/format.js';
+	import { eventDate } from '#lib/format.js';
+	import PriceLines from '#lib/orders/PriceLines.svelte';
 	import { browserSocket, followOrder } from '#lib/orders/follow.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
@@ -112,9 +113,15 @@
 		</p>
 		<p class="mt-3 font-semibold">{order.seats.join(', ')}</p>
 		{#if order.totalCents !== null && order.currency}
-			<p class="numeric mt-2 text-2xl font-bold">
-				{money(order.totalCents, order.currency, locale)}
-			</p>
+			<div class="mt-2">
+				<PriceLines
+					subtotalCents={order.subtotalCents ?? order.totalCents}
+					discountCents={order.discountCents}
+					totalCents={order.totalCents}
+					currency={order.currency}
+					referral={order.referral}
+				/>
+			</div>
 		{/if}
 	</section>
 
