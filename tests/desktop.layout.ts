@@ -1,0 +1,165 @@
+import { createRequire } from 'node:module';
+import { type Page, type TestInfo, expect, test } from '@playwright/test';
+import { BUSINESS, ORGANIZER, REAL, logIn, registerBuyer } from './accounts.js';
+import { eventId } from './referral-codes.js';
+import { EVENT as event } from './sample-event.js';
+
+// Desktop pass, task a2 (tasks/plan-desktop.md, decision 5): the `desktop` project runs this
+// file at 1440 × 900. On every page a visitor, a buyer and a business member can open, the
+// content starts at the logo's left edge (decision 1, the page grid), within 1 px. Layout is
+// asserted with boxes, not pixels: a screenshot of each page is attached to the report for a
+// person to look at, never compared. axe runs on each page at this width in both themes.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+/** Against the mock, the seeded business the wizard's drafts go to; against ticketmesh, this run's. */
+const WORKSHOP = REAL ? BUSINESS : { email: 'workshop@sample.test', password: 'sample-password-1' };
+
+/**
+ * Where the page's words start, against the logo: the logo link's left edge, and the leftmost
+ * visible text or form field in `main`. Full-width bands count by their words, not their colour,
+ * and text that is only for screen readers (a 1 px box) is left out.
+ */
+async function edges(page: Page) {
+	return page.evaluate(() => {
+		const logo = document.querySelector('header a')!.getBoundingClientRect().left;
+		const main = document.querySelector('main')!;
+		const lefts: number[] = [];
+		const seen = (r: DOMRect) => r.width > 2 && r.height > 2;
+		const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+			if (!node.textContent?.trim()) continue;
+			const host = node.parentElement!;
+			if (host.closest('[aria-hidden="true"], [hidden]')) continue;
+			if (getComputedStyle(host).visibility !== 'visible') continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			for (const r of range.getClientRects()) if (seen(r)) lefts.push(r.left);
+		}
+		for (const field of main.querySelectorAll('input:not([type=hidden]), select, textarea')) {
+			const r = field.getBoundingClientRect();
+			if (seen(r)) lefts.push(r.left);
+		}
+		return { logo, content: Math.min(...lefts) };
+	});
+}
+
+async function expectNoAxeViolations(page: Page, label: string) {
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await page.addScriptTag({ path: axePath });
+		const found = await page.evaluate(async () => {
+			const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+			const results = await axe.run(document, { resultTypes: ['violations'] });
+			return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+		});
+		expect(found, `${label}, ${colorScheme}`).toEqual([]);
+	}
+	await page.emulateMedia({ colorScheme: 'light' });
+}
+
+/** Opens each page: aligned to the grid, no sideways scroll, axe at 0, a screenshot attached. */
+async function checkPages(page: Page, info: TestInfo, paths: string[]) {
+	for (const path of paths) {
+		await page.goto(path);
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
+		const { logo, content } = await edges(page);
+		expect(
+			Math.abs(content - logo),
+			`${path}: content at ${content}, logo at ${logo}`
+		).toBeLessThanOrEqual(1);
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow, `${path}: sideways scroll`).toBe(0);
+		await info.attach(`${path} at 1440`, {
+			body: await page.screenshot({ fullPage: true }),
+			contentType: 'image/png'
+		});
+		await expectNoAxeViolations(page, path);
+	}
+}
+
+// axe goes in as an inline script, which the app's CSP rightly refuses (guards.e2e.ts checks it).
+test.use({ bypassCSP: true });
+
+test('a visitor’s pages start under the logo', async ({ page }, info) => {
+	await checkPages(page, info, [
+		'/',
+		'/es',
+		event,
+		`${event}/platea`,
+		`${event}/pista?zones=pista:2`,
+		'/auth/login',
+		'/auth/register',
+		'/no-such-page'
+	]);
+});
+
+test('a buyer’s pages start under the logo: the hold, checkout, the order, My tickets', async ({
+	page
+}, info) => {
+	await registerBuyer(page);
+	await page.goto(`${event}/pista?zones=pista:1`);
+	await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
+	const bar = page.getByRole('complementary', { name: 'Held for you' });
+	await bar.getByRole('link', { name: 'Pay' }).click();
+	await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
+	const checkout = new URL(page.url()).pathname;
+	await checkPages(page, info, [`${event}/pista`, checkout]);
+	await page.goto(checkout);
+	await page.getByRole('radio', { name: 'Approved card' }).check();
+	await page.getByRole('button', { name: /^Pay / }).click();
+	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	await checkPages(page, info, [new URL(page.url()).pathname, '/orders']);
+});
+
+test('the Studio’s event pages start under the logo', async ({ page }, info) => {
+	await page.goto('/auth/login');
+	await logIn(page, ORGANIZER);
+	await expect(page).toHaveURL(/\/studio$/);
+	const id = await eventId();
+	await checkPages(page, info, [
+		'/studio',
+		`/studio/events/${id}`,
+		`/studio/events/${id}/referrals`,
+		`/studio/events/${id}/referrals/results`
+	]);
+});
+
+test('the Studio’s venues, a new event and the wizard start under the logo', async ({
+	page
+}, info) => {
+	await page.goto('/auth/login');
+	await logIn(page, WORKSHOP);
+	await expect(page).toHaveURL(/\/studio$/);
+	const run = Date.now().toString(36);
+
+	await page.goto('/studio/venues/new');
+	await page.getByRole('textbox', { name: 'Name', exact: true }).fill(`E2E desktop venue ${run}`);
+	await page.getByRole('textbox', { name: 'Address' }).fill('Calle Larga 7-12');
+	await page.getByRole('textbox', { name: 'City' }).fill('Cuenca');
+	// The editor's first section is there once the page is ready to save.
+	await expect(
+		page.getByRole('list', { name: 'Blocks' }).getByRole('button', { name: /^Section/ })
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Create venue' }).click();
+	await expect(page).toHaveURL(/\/studio\/venues\/[0-9a-f-]{36}$/);
+	const venue = new URL(page.url()).pathname;
+
+	await page.goto('/studio/events/new');
+	await page.getByRole('textbox', { name: 'Event name' }).fill(`E2E desktop ${run}`);
+	await page.getByLabel('Date').fill('2027-06-12');
+	await page.getByLabel('Time').fill('20:00');
+	await page.getByRole('textbox', { name: 'Description' }).fill('One page grid.');
+	await page.getByRole('button', { name: 'Create the draft' }).click();
+	await expect(page).toHaveURL(/\/studio\/events\/[0-9a-f-]{36}\/edit\/layout$/);
+	const layout = new URL(page.url()).pathname;
+
+	await checkPages(page, info, [
+		'/studio/venues',
+		'/studio/venues/new',
+		venue,
+		'/studio/events/new',
+		layout
+	]);
+});

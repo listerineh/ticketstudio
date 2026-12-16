@@ -25,6 +25,15 @@ export default defineConfig({
 	},
 	// With E2E_GATEWAY=real, a fresh sample event per run (paid seats stay sold).
 	globalSetup: './tests/global-setup.ts',
-	testMatch: '**/*.e2e.{ts,js}'
+	projects: [
+		// Every behaviour spec, at Playwright's default 1280 × 720.
+		{ name: 'default', testMatch: '**/*.e2e.{ts,js}' },
+		// The desktop pass (tasks/plan-desktop.md, decision 5): the layout spec at 1440 × 900.
+		{
+			name: 'desktop',
+			testMatch: '**/*.layout.{ts,js}',
+			use: { viewport: { width: 1440, height: 900 } }
+		}
+	]
 	// The lapse tests need holds that last seconds: their own server, playwright.lapse.config.ts.
 });
