@@ -45,7 +45,11 @@ async function edges(page: Page) {
 
 async function expectNoAxeViolations(page: Page, label: string) {
 	for (const colorScheme of ['light', 'dark'] as const) {
+		// The theme set before the page loads, as the a11y specs do: switched on an open page,
+		// its colours are still mid-transition when axe reads them.
 		await page.emulateMedia({ colorScheme });
+		await page.reload();
+		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
 		await page.addScriptTag({ path: axePath });
 		const found = await page.evaluate(async () => {
 			const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
