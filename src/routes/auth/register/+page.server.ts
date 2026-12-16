@@ -47,7 +47,7 @@ export const actions: Actions = {
 		const token = await gateway.token(parsed.data);
 		if (!token.ok)
 			redirect(303, `${localizeHref('/auth/login')}?next=${encodeURIComponent(next ?? '')}`);
-		startSession(cookies, token.value, Math.floor(Date.now() / 1000));
+		startSession(cookies, token.value, Math.floor(Date.now() / 1000), parsed.data.email);
 		redirect(303, destination(next));
 	}
 };

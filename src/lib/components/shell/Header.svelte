@@ -9,7 +9,7 @@
 	import { deLocalizeHref, localizeHref } from '#lib/paraglide/runtime.js';
 	import LanguageLinks from './LanguageLinks.svelte';
 
-	let { user }: { user: { studio: boolean; tickets: boolean } | null } = $props();
+	let { user }: { user: { studio: boolean; tickets: boolean; email?: string } | null } = $props();
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
@@ -60,6 +60,12 @@
 		{/if}
 		<LanguageLinks only="others" class="text-sm {nav.length ? '' : 'ml-auto'}" />
 		{#if user}
+			{#if user.email}
+				<!-- Who is signed in (a4, P2), from 1024 px: a phone's row is full. -->
+				<span class="hidden max-w-56 truncate text-sm text-muted lg:inline" title={user.email}
+					>{user.email}</span
+				>
+			{/if}
 			<form method="POST" action={link('/auth/logout')}>
 				<button type="submit" class={item}>{m.auth_logout()}</button>
 			</form>

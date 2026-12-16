@@ -11,6 +11,11 @@ import { type AccessToken, Role } from '#lib/api/schemas.js';
 
 export const SESSION_COOKIE = 'ts_session';
 export const REFRESH_COOKIE = 'ts_refresh';
+/**
+ * The email typed at login or registration, for the top bar (desktop pass a4, P2): ticketmesh's
+ * access token carries none. Display only, never an identity: the token says who is signed in.
+ */
+export const ACCOUNT_COOKIE = 'ts_account';
 
 /** The access token is renewed when it has less than this left, in seconds. */
 export const REFRESH_LEEWAY_SECONDS = 60;
@@ -55,9 +60,16 @@ export function decodeSession(token: string | undefined, nowSeconds: number): Se
 
 /**
  * Stores what `POST /v1/auth/token` or `/refresh` answered. The access cookie dies when the
- * token does, whichever comes first; the refresh cookie lives as long as its token.
+ * token does, whichever comes first; the refresh cookie lives as long as its token. `email`, at
+ * login or registration, goes in the account cookie for as long as the session can last; a
+ * refresh passes none and leaves it as it is.
  */
-export function startSession(cookies: Cookies, tokens: AccessToken, nowSeconds: number) {
+export function startSession(
+	cookies: Cookies,
+	tokens: AccessToken,
+	nowSeconds: number,
+	email?: string
+) {
 	const session = decodeSession(tokens.access_token, nowSeconds);
 	const maxAge = Math.max(
 		0,
@@ -69,12 +81,24 @@ export function startSession(cookies: Cookies, tokens: AccessToken, nowSeconds: 
 			...COOKIE,
 			maxAge: tokens.refresh_expires_in
 		});
+	if (email)
+		cookies.set(ACCOUNT_COOKIE, email, {
+			...COOKIE,
+			maxAge: tokens.refresh_expires_in ?? maxAge
+		});
 	return session;
 }
 
 export function endSession(cookies: Cookies) {
 	cookies.delete(SESSION_COOKIE, COOKIE);
 	cookies.delete(REFRESH_COOKIE, COOKIE);
+	cookies.delete(ACCOUNT_COOKIE, COOKIE);
+}
+
+/** The account cookie's email, when it looks like one (it is shown, so it is checked). */
+export function readAccount(cookies: Cookies): string | undefined {
+	const email = cookies.get(ACCOUNT_COOKIE);
+	return email && email.length <= 254 && z.email().safeParse(email).success ? email : undefined;
 }
 
 /** True when there is a refresh token and the access token is gone or about to go. */

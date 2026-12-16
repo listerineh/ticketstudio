@@ -32,7 +32,7 @@ export const actions: Actions = {
 			const { status, error } = authFailure(result.error, 'credentials');
 			return fail(status, { email, error });
 		}
-		const session = startSession(cookies, result.value, Math.floor(Date.now() / 1000));
+		const session = startSession(cookies, result.value, Math.floor(Date.now() / 1000), email);
 		redirect(303, destination(next, session));
 	}
 };

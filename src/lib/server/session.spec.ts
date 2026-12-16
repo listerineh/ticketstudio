@@ -2,11 +2,13 @@ import type { Cookies } from '@sveltejs/kit';
 import { describe, expect, it, vi } from 'vitest';
 import { mockJwt } from '../../mocks/fixtures.js';
 import {
+	ACCOUNT_COOKIE,
 	REFRESH_COOKIE,
 	SESSION_COOKIE,
 	canUseStudio,
 	decodeSession,
 	endSession,
+	readAccount,
 	startSession
 } from './session.js';
 
@@ -103,10 +105,47 @@ describe('startSession / endSession', () => {
 		});
 	});
 
-	it('deletes both cookies on logout', () => {
+	// Desktop pass a4 (P2): the bar shows who is signed in. ticketmesh's token carries no email,
+	// so the BFF keeps the one typed at login or registration, as long as the session can last.
+	it('keeps the email typed at login in its own httpOnly cookie, as long as the refresh token', () => {
+		const cookies = fakeCookies();
+		startSession(
+			cookies,
+			{
+				...tokens(mockJwt('user-1', ['buyer'], 900, at(NOW)), 900),
+				refresh_token: 'refresh-1',
+				refresh_expires_in: 3600
+			},
+			NOW,
+			'ana@sample.test'
+		);
+		expect(cookies.set).toHaveBeenCalledWith(ACCOUNT_COOKIE, 'ana@sample.test', {
+			path: '/',
+			httpOnly: true,
+			secure: true,
+			sameSite: 'lax',
+			maxAge: 3600
+		});
+	});
+
+	it('leaves the email alone when a refresh starts the session again without one', () => {
+		const cookies = fakeCookies();
+		startSession(cookies, tokens(mockJwt('user-1', ['buyer'], 900, at(NOW)), 900), NOW);
+		expect(cookies.set.mock.calls.map((c) => c[0])).not.toContain(ACCOUNT_COOKIE);
+	});
+
+	it('reads back only something shaped like an email', () => {
+		const jar = (value?: string) => ({ get: () => value }) as unknown as Cookies;
+		expect(readAccount(jar('ana@sample.test'))).toBe('ana@sample.test');
+		expect(readAccount(jar(undefined))).toBeUndefined();
+		expect(readAccount(jar('not an email'))).toBeUndefined();
+		expect(readAccount(jar(`${'a'.repeat(250)}@b.test`))).toBeUndefined();
+	});
+
+	it('deletes all three cookies on logout', () => {
 		const cookies = fakeCookies();
 		endSession(cookies);
-		for (const name of [SESSION_COOKIE, REFRESH_COOKIE])
+		for (const name of [SESSION_COOKIE, REFRESH_COOKIE, ACCOUNT_COOKIE])
 			expect(cookies.delete).toHaveBeenCalledWith(name, expect.objectContaining({ path: '/' }));
 	});
 });
