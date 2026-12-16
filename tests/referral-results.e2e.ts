@@ -37,6 +37,8 @@ async function expectNoAxeViolations(page: Page) {
 
 test.describe('d3: results per referral code', () => {
 	test.describe.configure({ mode: 'serial' });
+	// axe goes in as an inline script, which the app's CSP rightly refuses (guards.e2e.ts checks it).
+	test.use({ bypassCSP: true });
 
 	test('a link opened and an order paid show in the code’s row and the total', async ({
 		page,
