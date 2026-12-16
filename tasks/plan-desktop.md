@@ -37,6 +37,14 @@ What already works at desktop and stays: the wizard's rail, the block editor's t
 
 The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, it does not use the space well"): slice (a)'s narrow pages sit at the grid's left edge in a 720 px column with the right side empty. That is what slices (b) and (c) are for; the owner chose to finish a4 first, then (b) and (c). Their done line: no page at 1280 or 1440 is a phone column with empty space beside it; each uses the width (two columns, tables, a side panel) or is a form that is narrow on purpose, centred in its own layout.
 
+**A desktop sidebar** (raised by the owner on 2026-12-16 after a5: "let's analyse having a sidebar on desktop"). Analysis and decisions, **proposed** 2026-12-16:
+
+- **Where it fits.** The Studio is a tool a business works in (lists, editors, settings), where a sidebar is the expected shape and its sections will grow (events, venues, and later the profile, notifications, team). The box office is browsed and bought from: a buyer moves through one event at a time, and a sidebar would take ~240 px from the seat map and the event page for links a buyer rarely uses.
+- **S1. A sidebar in the Studio only, from 1024 px.** It replaces the Studio's row (Events · Venues, a4 P1): the area's sections at the top, the account (email, Log out) and the language and theme at the bottom, the current section marked. Below 1024 px there is no sidebar: the row stays, and the header's menu as today. The box office keeps the top bar and the menu.
+- **S2. The grid in the Studio.** The sidebar sits at the window's left edge (fixed width, 15 rem), the bar's logo over it; the Studio's pages fill the rest, so the "under the logo" assertion (decision 1) becomes "on the content column's edge" for Studio pages. The 720 px column the owner flagged goes: each Studio page's desktop layout (decision 4) is built in the space beside the sidebar.
+- **S3. When.** The first task of slice (c), since slice (c)'s pages are laid out in the space it leaves; the a5 menu stays for phones and for the box office.
+- **S4. Budgets.** The sidebar lives in the Studio's layout, not the root one, so only Studio routes pay for it; it replaces the row, so the cost is the difference. Its labels come rendered from the server as the shell's do (a5). New event has 0.38 KB of room, an event's Studio page 1.27 KB, the codes 1.07 KB; measured before it lands.
+
 ## Slice (a): the grid
 
 ### Tasks
