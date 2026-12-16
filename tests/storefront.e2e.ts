@@ -744,6 +744,8 @@ test.describe('b4: holding the pick', () => {
 			// The form, posted twice as a double tap would: one order, the same redirect.
 			const form = {
 				card: 'tok_ok',
+				// The total the page showed (C18): the order must cost exactly that.
+				expected: (await page.locator('input[name="expected"]').getAttribute('value')) ?? '',
 				page: (await page.locator('input[name="page"]').getAttribute('value')) ?? '',
 				attempt: (await page.locator('input[name="attempt"]').getAttribute('value')) ?? '0'
 			};
