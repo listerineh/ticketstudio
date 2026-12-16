@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BUSINESS, logIn, registerBuyer } from './accounts.js';
 
 test('the header language switch keeps the current page', async ({ page }) => {
 	await page.goto('/auth/register?from=test');
@@ -77,3 +78,43 @@ for (const width of [320, 1440]) {
 		}
 	});
 }
+
+// Desktop pass a4 (P2, P4): who is signed in shows in the bar from 1024 px, and each area's
+// footer leads to the other; the box office's says on every page that events are sample data.
+test('the bar names the account from 1024 px, and not on a phone', async ({ page }) => {
+	const buyer = await registerBuyer(page);
+	const bar = page.getByRole('banner');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/orders');
+	await expect(bar.getByText(buyer.email)).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(bar.getByText(buyer.email)).toBeHidden();
+	await bar.getByRole('button', { name: 'Log out' }).click();
+	await expect(bar.getByText(buyer.email)).toHaveCount(0);
+});
+
+test('each area’s footer leads to the other, and the box office’s says it is sample data', async ({
+	page
+}) => {
+	const footer = page.getByRole('contentinfo');
+	for (const path of ['/', '/auth/login', '/no-such-page']) {
+		await page.goto(path);
+		await expect(footer).toContainText('nothing is really on sale');
+		await expect(footer.getByRole('link', { name: 'For businesses' })).toHaveAttribute(
+			'href',
+			'/studio'
+		);
+	}
+	await page.goto('/es');
+	await expect(footer.getByRole('link', { name: 'Para negocios' })).toHaveAttribute(
+		'href',
+		'/es/studio'
+	);
+
+	await page.goto('/auth/login');
+	await logIn(page, BUSINESS);
+	await expect(page).toHaveURL(/\/studio$/);
+	await expect(footer).not.toContainText('nothing is really on sale');
+	await footer.getByRole('link', { name: 'Go to the box office' }).click();
+	await expect(page).toHaveURL(/\/$/);
+});

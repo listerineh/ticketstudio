@@ -53,6 +53,8 @@
 	"error_title": "Algo salió mal",
 	"error_message": "Es de nuestro lado, no del tuyo. Intenta de nuevo en un momento.",
 	"error_home": "Ir al inicio",
+	"footer_business": "Para negocios",
+	"footer_box_office": "Ir a la boletería",
 	"built_by": "Hecho por",
 	"auth_login": "Entrar",
 	"auth_logout": "Salir",

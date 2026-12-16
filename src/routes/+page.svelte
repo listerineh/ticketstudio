@@ -25,8 +25,8 @@
 </script>
 
 <!--
-	The box office's front: the poster hero, then what is on sale. Sample data is labelled once,
-	above the list, because every event is sample data while the product is being built.
+	The box office's front: the poster hero, then what is on sale. That every event is sample data
+	while the product is being built is said in the box office's footer, on every page.
 -->
 <div class="pb-16">
 	<p
@@ -129,7 +129,6 @@
 					{m.near_notice({ radius: data.near.radiusKm })}
 				</p>
 			{/if}
-			<p class="mt-2 max-w-[65ch] text-sm text-muted">{m.home_sample_notice()}</p>
 			<ul class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each data.events as event, i (event.slug)}
 					<li class="flex">

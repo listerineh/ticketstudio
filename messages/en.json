@@ -53,6 +53,8 @@
 	"error_title": "Something went wrong",
 	"error_message": "It's on our side, not yours. Try again in a moment.",
 	"error_home": "Go to the home page",
+	"footer_business": "For businesses",
+	"footer_box_office": "Go to the box office",
 	"built_by": "Built by",
 	"auth_login": "Log in",
 	"auth_logout": "Log out",
