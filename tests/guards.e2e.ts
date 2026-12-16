@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { registerBuyer } from './accounts.js';
+import { registerBuyer, menu } from './accounts.js';
 
 /** An unsigned JWT like the mock's, with any expiry. */
 const jwt = (exp: number) => {
@@ -59,7 +59,7 @@ test('the app runs under the CSP: no violations while using it', async ({ page }
 		if (/Content Security Policy/i.test(msg.text())) violations.push(msg.text());
 	});
 	await page.goto('/');
-	await page.getByRole('button', { name: 'Dark' }).click();
+	await (await menu(page)).getByRole('button', { name: 'Dark' }).click();
 	await page.goto('/auth/login');
 	await page.getByRole('button', { name: 'Show password' }).click();
 	expect(violations).toEqual([]);

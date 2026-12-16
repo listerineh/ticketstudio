@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
-import { registerBuyer } from './accounts.js';
+import { menu, registerBuyer } from './accounts.js';
 import { EVENT as event } from './sample-event.js';
 
 // Checkpoint F2: axe at 0 on every box-office page, in both languages and both themes. The
@@ -76,6 +76,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				await page.goto(url);
 				await expectNoAxeViolations(page, url);
 			}
+		});
+
+		// Desktop pass a5: the header's menu, open, signed in and not, at both widths.
+		test('the header’s menu, open', async ({ page }) => {
+			for (const width of [1280, 390]) {
+				await page.setViewportSize({ width, height: 800 });
+				for (const url of ['/', es('/')]) {
+					await page.goto(url);
+					await menu(page);
+					await expectNoAxeViolations(page, `${url} menu at ${width}`);
+				}
+			}
+			await registerBuyer(page);
+			await page.goto('/orders');
+			await menu(page);
+			await expectNoAxeViolations(page, '/orders menu, signed in');
 		});
 	});
 }

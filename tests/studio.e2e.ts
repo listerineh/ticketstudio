@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount, gatewayClient, organizerAuth } from '../scripts/sample-gateway.js';
 import { mixedEventData } from '../src/mocks/sample-events.js';
-import { ADMIN, BUSINESS, REAL, logIn } from './accounts.js';
+import { ADMIN, BUSINESS, REAL, logIn, menu } from './accounts.js';
 
 // F3 task a5: the Studio door. A business member (C8) logs in and lands on the Studio; the
 // session outlives its access token through the refresh token (C9). A buyer's 403 is in
@@ -169,7 +169,7 @@ test('an event made through the gateway shows as a draft, then on sale; another 
 	await expect(rows(page).first()).toContainText(/220 of 220 left/);
 
 	const other = await emptyBusiness();
-	await page.getByRole('banner').getByRole('button', { name: 'Log out' }).click();
+	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
 	await logInAsBusiness(page, other);
 	await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
 	await expect(page.getByText(`Studio e2e ${slug}`)).toHaveCount(0);

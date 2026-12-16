@@ -1,46 +1,42 @@
 <script lang="ts">
-	// The footer (desktop pass a4, P4): per area, the way to the other one; in the box office, the
-	// note that every event is sample data, so it is on every page. One row from 1024 px: the
-	// credit and the links on the left, the language and the theme on the right.
+	// The footer (desktop pass a4, P4; a5): what this area is and the way to the other one, then
+	// the credit, quiet, under a rule. Language and theme live in the header's menu (owner, a5).
 	import type { Path } from '$app/types';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { deLocalizeHref, localizeHref } from '#lib/paraglide/runtime.js';
-	import type { Theme } from '#lib/design/theme.js';
-	import LanguageLinks from './LanguageLinks.svelte';
-	import ThemeSwitch from './ThemeSwitch.svelte';
+	import type { ShellLabels } from './labels.js';
 
-	let { theme }: { theme: Theme } = $props();
+	let { notice, shell }: { notice: string; shell: ShellLabels } = $props();
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
 	const studio = $derived(here === '/studio' || here.startsWith('/studio/'));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
-	const linkClass = 'font-semibold underline underline-offset-4 hover:text-muted';
+	const onward =
+		'inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline';
 </script>
 
-<footer class="border-t border-line">
-	<div class="page flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-6 text-sm">
-		<div class="flex flex-col gap-2">
-			<p>
-				{m.app_name()} · {m.built_by()}
-				<a href="https://listerineh.dev" rel="author" class={linkClass}>listerineh</a>
-				· {m.powered_by()}
-			</p>
+<footer class="border-t border-line text-sm">
+	<div class="page grid gap-6 py-8">
+		<div class="max-w-[60ch]">
 			{#if studio}
-				<p><a href={link('/')} class={linkClass}>{m.footer_box_office()}</a></p>
+				<a href={link('/')} class={onward}>{shell.back} <span aria-hidden="true">→</span></a>
 			{:else}
-				<p class="max-w-[65ch] text-muted">
-					{m.home_sample_notice()}
-					<a href={link('/studio')} class="{linkClass} whitespace-nowrap text-text"
-						>{m.footer_business()}</a
-					>
-				</p>
+				<p class="mb-2 text-muted">{notice}</p>
+				<a href={link('/studio')} class={onward}
+					>{shell.business} <span aria-hidden="true">→</span></a
+				>
 			{/if}
 		</div>
-		<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
-			<nav aria-label={m.language_label()}><LanguageLinks /></nav>
-			<ThemeSwitch {theme} />
-		</div>
+		<p class="border-t border-line pt-6 text-muted">
+			{m.app_name()} · {shell.builtBy}
+			<a
+				href="https://listerineh.dev"
+				rel="author"
+				class="font-semibold text-text underline underline-offset-4 hover:text-muted">listerineh</a
+			>
+			· {shell.poweredBy}
+		</p>
 	</div>
 </footer>

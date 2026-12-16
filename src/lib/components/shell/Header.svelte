@@ -1,18 +1,42 @@
 <script lang="ts">
-	// The top bar: the brand home, the areas this visitor can use, a one-tap language switch and
-	// the account action. One row from 320 px, so the show starts right under it on a phone.
+	// The top bar (desktop pass a5): the brand home and the area's name on the left; on the right,
+	// from 1024 px, the areas this visitor can use, then the menu. The menu is an HTML popover
+	// (the browser opens it, closes it on Esc or an outside click and moves focus, with or without
+	// JavaScript), a panel with the pages, the language and theme, and the account.
+	import { Menu, X } from '@lucide/svelte';
 	import type { Path } from '$app/types';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Logo } from '#lib/brand/index.js';
+	import type { Theme } from '#lib/design/theme.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { deLocalizeHref, localizeHref } from '#lib/paraglide/runtime.js';
 	import LanguageLinks from './LanguageLinks.svelte';
+	import ThemeSwitch from './ThemeSwitch.svelte';
+	import type { ShellLabels } from './labels.js';
 
-	let { user }: { user: { studio: boolean; tickets: boolean; email?: string } | null } = $props();
+	let {
+		user,
+		theme,
+		shell
+	}: {
+		user: { studio: boolean; tickets: boolean; email?: string } | null;
+		theme: Theme;
+		/** The menu's fixed labels, rendered by the root layout's server load. */
+		shell: ShellLabels;
+	} = $props();
+
+	let panel: HTMLElement | undefined = $state();
+	// A link in the panel navigates on the client; the popover would stay open over the new page.
+	afterNavigate(() => panel?.hidePopover?.());
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const current = (path: string) =>
+		(path === '/' ? here === '/' : here === path || here.startsWith(`${path}/`))
+			? 'page'
+			: undefined;
 	const nav = $derived([
 		...(user?.tickets ? [{ path: '/orders', label: m.nav_tickets }] : []),
 		...(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : [])
@@ -26,15 +50,25 @@
 					: `?next=${encodeURIComponent(page.url.pathname + page.url.search)}`)) as Path
 		)
 	);
-	const item =
-		'inline-flex min-h-11 items-center text-sm font-semibold tracking-wide uppercase underline-offset-4 hover:underline';
 </script>
+
+<!-- The same links in the bar (from 1024 px) and in the panel, in each one's look. -->
+{#snippet links(list: { path: string; label: () => string }[], look: string, row: string)}
+	<ul class={row}>
+		{#each list as entry (entry.path)}
+			<li>
+				<a href={link(entry.path)} aria-current={current(entry.path)} class={look}
+					>{entry.label()}</a
+				>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <header class="border-b border-line">
 	<div class="page flex h-14 items-center gap-4 sm:gap-5">
-		<a href={link('/')} class="-my-2 py-2" aria-current={here === '/' ? 'page' : undefined}>
-			<!-- More items in the bar (the studio link) means the name gives way sooner. -->
-			<Logo size="s" hideNameBelow={nav.length ? 400 : 360} />
+		<a href={link('/')} class="-my-2 py-2" aria-current={current('/')}>
+			<Logo size="s" hideNameBelow={360} />
 		</a>
 		{#if here === '/studio' || here.startsWith('/studio/')}
 			<!-- The area (a4, P3): a business sees it is in the back office; the logo is the storefront's. -->
@@ -42,37 +76,51 @@
 				>{m.nav_studio()}</span
 			>
 		{/if}
-		{#if nav.length}
-			<nav aria-label={m.nav_main()} class="ml-auto">
-				<ul class="flex gap-5">
-					{#each nav as entry (entry.path)}
-						{@const current = here === entry.path || here.startsWith(`${entry.path}/`)}
-						<li>
-							<a
-								href={link(entry.path)}
-								aria-current={current ? 'page' : undefined}
-								class="{item} aria-[current]:underline">{entry.label()}</a
-							>
-						</li>
-					{/each}
-				</ul>
-			</nav>
-		{/if}
-		<LanguageLinks only="others" class="text-sm {nav.length ? '' : 'ml-auto'}" />
-		{#if user}
-			{#if user.email}
-				<!-- Who is signed in (a4, P2), from 1024 px: a phone's row is full. -->
-				<span class="hidden max-w-56 truncate text-sm text-muted lg:inline" title={user.email}
-					>{user.email}</span
-				>
+		<div class="ml-auto flex items-center gap-6">
+			{#if nav.length}
+				<nav aria-label={m.nav_main()} class="hidden lg:block">
+					{@render links(nav, 'bar-item', 'flex gap-6')}
+				</nav>
 			{/if}
-			<form method="POST" action={link('/auth/logout')}>
-				<button type="submit" class={item}>{m.auth_logout()}</button>
-			</form>
-		{:else}
-			<a href={loginHref} class={item} aria-current={here === '/auth/login' ? 'page' : undefined}
-				>{m.auth_login()}</a
+			<button type="button" popovertarget="menu" class="bar-item">
+				<Menu size={18} aria-hidden="true" />{shell.menu}
+			</button>
+		</div>
+	</div>
+	<div id="menu" popover bind:this={panel} class="menu" role="dialog" aria-label={shell.menu}>
+		<div class="flex items-center justify-between">
+			<p class="caption">{shell.menu}</p>
+			<button
+				type="button"
+				popovertarget="menu"
+				popovertargetaction="hide"
+				aria-label={shell.close}
+				class="menu-close"
 			>
-		{/if}
+				<X size={20} aria-hidden="true" />
+			</button>
+		</div>
+		<nav aria-label={shell.menu}>
+			{@render links([{ path: '/', label: () => shell.boxOffice }, ...nav], 'menu-big', '')}
+		</nav>
+		<div>
+			<p class="caption">{shell.language}</p>
+			<nav aria-label={shell.language}><LanguageLinks /></nav>
+		</div>
+		<div>
+			<p class="caption">{shell.theme}</p>
+			<ThemeSwitch {theme} labels={shell} />
+		</div>
+		<div class="border-t border-line pt-6">
+			<p class="caption">{shell.account}</p>
+			{#if user}
+				{#if user.email}<p class="mb-2 truncate text-muted">{user.email}</p>{/if}
+				<form method="POST" action={link('/auth/logout')}>
+					<button type="submit" class="bar-item">{shell.logout}</button>
+				</form>
+			{:else}
+				<a href={loginHref} class="bar-item" aria-current={current('/auth/login')}>{shell.login}</a>
+			{/if}
+		</div>
 	</div>
 </header>

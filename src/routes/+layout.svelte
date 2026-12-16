@@ -35,9 +35,9 @@
 >
 
 <div class="flex min-h-dvh flex-col">
-	<Header user={data.user} />
+	<Header user={data.user} theme={data.theme} shell={data.shell} />
 	<main id="main" tabindex="-1" class="flex-1 outline-none">
 		{@render children()}
 	</main>
-	<Footer theme={data.theme} />
+	<Footer notice={data.notice} shell={data.shell} />
 </div>

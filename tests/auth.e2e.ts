@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { ORGANIZER, logIn as logInAs } from './accounts.js';
+import { ORGANIZER, expectSignedIn, logIn as logInAs, menu } from './accounts.js';
 
 const logIn = (page: Page, email: string, password: string) => logInAs(page, { email, password });
 
@@ -14,7 +14,7 @@ test('registering signs the buyer in, with a safe session cookie', async ({ page
 	await page.getByRole('button', { name: 'Create account' }).click();
 
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expectSignedIn(page);
 	// A buyer does not see the studio.
 	await expect(page.getByRole('link', { name: 'Studio', exact: true })).toHaveCount(0);
 
@@ -80,8 +80,8 @@ test('next never leads off the site', async ({ page }) => {
 test('logging out ends the session', async ({ page }) => {
 	await page.goto('/auth/login');
 	await logIn(page, ORGANIZER.email, ORGANIZER.password);
-	await page.getByRole('banner').getByRole('button', { name: 'Log out' }).click();
-	await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toBeVisible();
+	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	expect(await sessionCookie(page)).toBeUndefined();
 });
 
@@ -98,8 +98,7 @@ test.describe('without JavaScript', () => {
 	test('login and logout still work', async ({ page }) => {
 		await page.goto('/auth/login');
 		await logIn(page, ORGANIZER.email, ORGANIZER.password);
-		await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible();
-		await page.getByRole('banner').getByRole('button', { name: 'Log out' }).click();
-		await expect(page.getByRole('banner').getByRole('link', { name: 'Log in' })).toBeVisible();
+		await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+		await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	});
 });

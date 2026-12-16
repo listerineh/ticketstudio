@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { BUSINESS, logIn, registerBuyer } from './accounts.js';
+import { BUSINESS, logIn, menu, registerBuyer } from './accounts.js';
 
 test('the header language switch keeps the current page', async ({ page }) => {
 	await page.goto('/auth/register?from=test');
-	await page.getByRole('banner').getByRole('link', { name: 'Español' }).click();
+	await (await menu(page)).getByRole('link', { name: 'Español' }).click();
 	await expect(page).toHaveURL(/\/es\/auth\/register\?from=test$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Crea tu cuenta');
 });
@@ -33,13 +33,14 @@ test('the skip link is the first stop and lands on the page content', async ({ p
 test('the theme switch applies at once and is remembered', async ({ page }) => {
 	await page.emulateMedia({ colorScheme: 'light' });
 	await page.goto('/auth/login');
-	await page.getByRole('button', { name: 'Dark' }).click();
+	const panel = await menu(page);
+	await panel.getByRole('button', { name: 'Dark' }).click();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-	await expect(page.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+	await expect(panel.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
-	await page.getByRole('button', { name: 'Match the device' }).click();
+	await (await menu(page)).getByRole('button', { name: 'Match the device' }).click();
 	await page.reload();
 	await expect(page.locator('html')).toHaveAttribute('data-theme', '');
 });
@@ -79,18 +80,38 @@ for (const width of [320, 1440]) {
 	});
 }
 
-// Desktop pass a4 (P2, P4): who is signed in shows in the bar from 1024 px, and each area's
-// footer leads to the other; the box office's says on every page that events are sample data.
-test('the bar names the account from 1024 px, and not on a phone', async ({ page }) => {
+// Desktop pass a5: the header's menu holds the pages, the language and theme, and the account
+// (who is signed in, Log out); from 1024 px the bar also shows the areas. Esc closes it, and a
+// link in it closes it on arrival. Each area's footer leads to the other (a4, P4).
+test('the menu holds the pages, the preferences and the account, at both widths', async ({
+	page
+}) => {
 	const buyer = await registerBuyer(page);
 	const bar = page.getByRole('banner');
-	await page.setViewportSize({ width: 1280, height: 800 });
-	await page.goto('/orders');
-	await expect(bar.getByText(buyer.email)).toBeVisible();
-	await page.setViewportSize({ width: 390, height: 844 });
-	await expect(bar.getByText(buyer.email)).toBeHidden();
-	await bar.getByRole('button', { name: 'Log out' }).click();
-	await expect(bar.getByText(buyer.email)).toHaveCount(0);
+	for (const width of [1280, 390]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/orders');
+		await expect(bar.getByRole('navigation', { name: 'Main' })).toBeVisible({
+			visible: width === 1280
+		});
+		const panel = await menu(page);
+		await expect(panel.getByText(buyer.email)).toBeVisible();
+		await expect(panel.getByRole('link', { name: 'My tickets' })).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		await expect(panel.getByRole('navigation', { name: 'Language' })).toBeVisible();
+		await expect(panel.getByRole('button', { name: 'Dark' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(panel).toBeHidden();
+	}
+	const panel = await menu(page);
+	await panel.getByRole('link', { name: 'Box office' }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(panel).toBeHidden();
+	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
+	await expect(page.getByRole('dialog').getByText(buyer.email)).toHaveCount(0);
 });
 
 test('each area’s footer leads to the other, and the box office’s says it is sample data', async ({

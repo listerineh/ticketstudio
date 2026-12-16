@@ -26,6 +26,26 @@ export const BUSINESS =
 		? { email: process.env.E2E_BUSINESS_EMAIL, password: process.env.E2E_BUSINESS_PASSWORD ?? '' }
 		: ORGANIZER;
 
+/**
+ * Opens the header's menu (desktop pass a5) and returns its panel: the pages, the language and
+ * theme, and the account (Log out, or Log in). Works with and without JavaScript (a popover).
+ */
+export async function menu(page: Page) {
+	await page
+		.getByRole('banner')
+		.getByRole('button', { name: /^(Menu|Menú)$/ })
+		.click();
+	const panel = page.getByRole('dialog', { name: /^(Menu|Menú)$/ });
+	await expect(panel).toBeVisible();
+	return panel;
+}
+
+/** Signed in: the menu offers Log out. Closes the menu again. */
+export async function expectSignedIn(page: Page) {
+	await expect((await menu(page)).getByRole('button', { name: 'Log out' })).toBeVisible();
+	await page.keyboard.press('Escape');
+}
+
 export async function logIn(page: Page, who: { email: string; password: string }) {
 	await page.getByLabel(/^Email/).fill(who.email);
 	await page.getByLabel(/^Password/).fill(who.password);
@@ -42,6 +62,7 @@ export async function registerBuyer(page: Page) {
 	await page.getByLabel(/^Email/).fill(buyer.email);
 	await page.getByLabel(/^Password/).fill(buyer.password);
 	await page.getByRole('button', { name: 'Create account' }).click();
-	await expect(page.getByRole('banner').getByRole('button', { name: 'Log out' })).toBeVisible();
+	await expect(page).not.toHaveURL(/\/auth\/register/);
+	await expectSignedIn(page);
 	return buyer;
 }

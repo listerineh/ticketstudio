@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { menu } from './accounts.js';
 
 test('home renders in English by default', async ({ page }) => {
 	await page.goto('/');
@@ -9,7 +10,9 @@ test('home renders in English by default', async ({ page }) => {
 
 test('the language switch keeps the page and changes the text', async ({ page }) => {
 	await page.goto('/');
-	await page
+	await (
+		await menu(page)
+	)
 		.getByRole('navigation', { name: 'Language' })
 		.getByRole('link', { name: 'Español' })
 		.click();
@@ -17,11 +20,12 @@ test('the language switch keeps the page and changes the text', async ({ page })
 	await expect(
 		page.getByText('Asientos para cada función, vendidos de forma justa.')
 	).toBeVisible();
+	const panel = await menu(page);
 	await expect(
-		page.getByRole('navigation', { name: 'Idioma' }).getByRole('link', { name: 'Español' })
+		panel.getByRole('navigation', { name: 'Idioma' }).getByRole('link', { name: 'Español' })
 	).toHaveAttribute('aria-current', 'true');
 
-	await page
+	await panel
 		.getByRole('navigation', { name: 'Idioma' })
 		.getByRole('link', { name: 'English' })
 		.click();
