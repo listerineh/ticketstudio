@@ -18,7 +18,9 @@ export default defineConfig({
 			// Inline the stylesheet (30 KB raw, 7 KB gzip today) so it stops blocking the first
 			// paint (LCP). The threshold counts raw bytes; tests/first-paint.e2e.ts fails once
 			// the CSS outgrows it.
-			inlineStyleThreshold: 40 * 1024,
+			// 40 KB until the desktop pass (2026-12-16): the shell's menu, sidebar and motion took the
+			// CSS past it; raised by the owner to 56 KB (M1).
+			inlineStyleThreshold: 56 * 1024,
 			// Scripts run only from this site or with this response's nonce: no 'unsafe-inline'.
 			// Styles allow inline attributes (Svelte's style: directives and transitions write them).
 			csp: {

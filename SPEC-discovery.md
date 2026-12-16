@@ -51,7 +51,7 @@ New contracts continue the numbering of [SPEC-studio.md](SPEC-studio.md) (C8–C
 6. **The home page becomes the discovery list.** `/` keeps its URL and its edge cache. Anonymous pages are cached per `city` and per rounded `near`. With a session, they stay `private, no-store` as today. The JS budget is the public event page's (≤ 60 KB gzip), since the home page shares the shell.
 7. **Confirmed by the owner on 2026-12-11: a rendered image per event (`satori` + `resvg`, server only; versions checked against the cooldown before install).** **Social previews:** in v1, each event gets its own `og:title`, `og:description` (date, venue, city, the price from) and `og:image`. The image is one rendered by the BFF from the event's name, date and city on the brand's poster style, as a PNG cached at the edge for a day. That needs an image renderer, which is a new dependency (`satori` + `resvg`, about 2 MB on the server, none in the browser). The no-dependency alternative is the brand image that every page uses today, with the event's text in the title and description.
 8. **Sharing from the event page** reuses the Studio's share and copy code, moved to a shared component in the design system. No tracking parameters (that comes with referrals, F5).
-9. **Budgets, confirmed by the owner on 2026-12-11:** discovery list LCP ≤ 1.5 s and public event page LCP ≤ 1.2 s (SPEC, now measured with Lighthouse CI); home JS ≤ 60 KB gzip. ticketmesh's k6 for C12–C14 at 200 reads/s with a warm cache: p95 ≤ 150 ms by city, ≤ 200 ms near a point, no errors.
+9. **Budgets, confirmed by the owner on 2026-12-11:** discovery list LCP ≤ 1.5 s and public event page LCP ≤ 1.2 s (SPEC, now measured with Lighthouse CI); home JS ≤ 60 KB gzip (64 KB since 2026-12-16, desktop pass M1). ticketmesh's k6 for C12–C14 at 200 reads/s with a warm cache: p95 ≤ 150 ms by city, ≤ 200 ms near a point, no errors.
 
 ## Commands
 
@@ -85,7 +85,7 @@ src/lib/components/map-pin/        the pin picker, loaded on demand (D6, decisio
 ## Success criteria
 
 - D1–D7 pass e2e against the mock in CI and against ticketmesh locally, with axe at 0, both languages and both themes.
-- The discovery list's LCP is ≤ 1.5 s and the shared event page's LCP is ≤ 1.2 s (Lighthouse CI, mobile profile); the home page's JS is ≤ 60 KB gzip.
+- The discovery list's LCP is ≤ 1.5 s and the shared event page's LCP is ≤ 1.2 s (Lighthouse CI, mobile profile); the home page's JS is ≤ 64 KB gzip (60 until 2026-12-16, desktop pass M1).
 - ticketmesh B14 passes its own tests (distance order, city key, cache headers) and its k6 thresholds.
 - The fix for the past-events follow-up: the home page never lists an event that started more than 3 hours ago.
 

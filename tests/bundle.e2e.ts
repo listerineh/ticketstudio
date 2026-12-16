@@ -76,14 +76,18 @@ function firstLoad(page: string): Set<string> {
 	return files;
 }
 
-test('the home page ships at most 60 KB of JavaScript, gzipped (SPEC-discovery budget, F4 a3)', () => {
+test('the home page ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// The discovery list: the cards, the city picker (a plain form) and the empty state.
 	const kb = routeJsGzip('/') / 1024;
 	console.log(`home JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('the event page ships at most 64 KB of JavaScript, gzipped (SPEC budget)', () => {
+test('the event page ships at most 68 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// 60 KB until f4 (2026-12-08): following the event's live channel added 1.37 KB. 61 KB until
 	// F3 c5 (2026-12-10): the Studio's venue editor shares the seat map, and the shared code splits
 	// into more chunks (23 to 30), 61.8 KB with no new code here. Raised by the owner. 62 KB until
@@ -94,10 +98,12 @@ test('the event page ships at most 64 KB of JavaScript, gzipped (SPEC budget)', 
 	// page grows the route table, 64.00 KB and just over. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]') / 1024;
 	console.log(`event page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(64.5);
+	expect(kb).toBeLessThanOrEqual(68);
 });
 
-test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC budget)', () => {
+test('a section’s seat picker ships at most 73 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// The map, the pick and the hold live here, so the shared event link stays small. 65 KB
 	// until e3 (2026-12-08): /orders put it 75 B over, from the route table every page loads.
 	// 66 KB until f4 (same day): following the event's live channel added 1.37 KB. 67 KB until
@@ -107,41 +113,51 @@ test('a section’s seat picker ships at most 69 KB of JavaScript, gzipped (SPEC
 	// route table, 69.1 KB. Raised by the owner.
 	const kb = routeJsGzip('/events/[slug]/[section]') / 1024;
 	console.log(`seat picker JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(69.5);
+	expect(kb).toBeLessThanOrEqual(73);
 });
 
-test('checkout ships at most 60 KB of JavaScript, gzipped (budget set in c3)', () => {
+test('checkout ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// Measured at 56.3 KB on its first build (2026-12-04): the hold, the countdown, the cards.
 	const kb = routeJsGzip('/checkout/[holdId]') / 1024;
 	console.log(`checkout JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('the order page ships at most 60 KB of JavaScript, gzipped (budget set in c4)', () => {
+test('the order page ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// Measured at 53.5 KB on its first build (2026-12-04): the status, the socket, the polling.
 	const kb = routeJsGzip('/orders/[id]') / 1024;
 	console.log(`order page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('my tickets ships at most 60 KB of JavaScript, gzipped (budget set in e3)', () => {
+test('my tickets ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// Measured at 55.3 KB on its first build (2026-12-08): the list, the held rows' countdown.
 	const kb = routeJsGzip('/orders') / 1024;
 	console.log(`my tickets JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('the Studio list ships at most 60 KB of JavaScript, gzipped (budget set in F3 b3)', () => {
+test('the Studio list ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// The list of my business's events, its badges and "Show more" (T2).
 	const kb = routeJsGzip('/studio') / 1024;
 	console.log(`studio list JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('the venue list ships at most 60 KB of JavaScript, gzipped (budget set in F3 c5)', () => {
+test('the venue list ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	const kb = routeJsGzip('/studio/venues') / 1024;
 	console.log(`venue list JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
 test('the venue editor ships at most 90 KB of JavaScript, gzipped (budget set in F3 c5)', () => {
@@ -172,13 +188,17 @@ test('the wizard ships at most 90 KB of JavaScript, gzipped (SPEC-studio budget,
 	expect(kb).toBeLessThanOrEqual(90);
 });
 
-test('a new event ships at most 60 KB of JavaScript, gzipped (SPEC-studio budget, F3 d3)', () => {
+test('a new event ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	const kb = routeJsGzip('/studio/events/new') / 1024;
 	console.log(`new event JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('an event’s referral codes ship at most 65 KB of JavaScript, gzipped (owner, desktop a4)', () => {
+test('an event’s referral codes ship at most 68 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// The list with each code's share component, and the form with its suggestion. 60 KB as the
 	// other Studio pages until its first build (2026-12-15): 62.8 KB, half the page's own 5.5 KB
 	// its en/es text. Raised by the owner. Slice d's link to the results takes it to 62.999 KB;
@@ -188,20 +208,24 @@ test('an event’s referral codes ship at most 65 KB of JavaScript, gzipped (own
 	// savings.
 	const kb = routeJsGzip('/studio/events/[id]/referrals') / 1024;
 	console.log(`referral codes JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(65);
+	expect(kb).toBeLessThanOrEqual(68);
 });
 
-test('an event’s referral results ship at most 60 KB of JavaScript, gzipped (F5 d, decision 5)', () => {
+test('an event’s referral results ship at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// A plain table and its notes: nothing on it needs JavaScript beyond the app's own.
 	const kb = routeJsGzip('/studio/events/[id]/referrals/results') / 1024;
 	console.log(`referral results JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(60);
+	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('an event’s Studio page ships at most 65 KB of JavaScript, gzipped (owner, F3 e3)', () => {
+test('an event’s Studio page ships at most 68 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
+	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
+	// speed budgets (LCP, INP) are unchanged. Earlier history below.
 	// Status, tickets left, copy and share, and the details that save themselves (autosave and
 	// the toaster are about 2 KB of it). Raised from 60 KB by the owner on 2026-12-10.
 	const kb = routeJsGzip('/studio/events/[id]') / 1024;
 	console.log(`event studio page JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(65);
+	expect(kb).toBeLessThanOrEqual(68);
 });

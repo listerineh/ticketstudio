@@ -44,7 +44,7 @@ New contracts continue the numbering of [SPEC-storefront.md](SPEC-storefront.md)
 - **The layout is data, the editor edits data:** blocks validated by the same zod schema the contract exports (`layout v2`); the preview renders from that object, so what the business sees is what the buyer gets.
 - **Autosave** through form actions with a debounce, each save idempotent; works without JavaScript as plain forms per step (slower, still complete).
 - **No new runtime dependency.** The venue's coordinates are typed (or taken from the browser's location); a map pin picker comes with discovery (F4), see open questions.
-- **Budgets** (SPEC Performance): Studio INP ≤ 200 ms on any interaction, including the preview of a 2,000-seat layout while editing; the 3-minute walkthrough timed in e2e. Studio JS: ≤ 90 KB gzip for the wizard and the block editor, ≤ 60 KB for the other Studio pages (owner, 2026-12-09), except an event's Studio page, ≤ 65 KB (owner, 2026-12-10: its autosaved details and copy/share measured 63.3 KB).
+- **Budgets** (SPEC Performance): Studio INP ≤ 200 ms on any interaction, including the preview of a 2,000-seat layout while editing; the 3-minute walkthrough timed in e2e. Studio JS: ≤ 90 KB gzip for the wizard and the block editor, ≤ 64 KB for the other Studio pages, ≤ 68 KB for an event's Studio page and its referral codes (owner, 2026-12-16, desktop pass M1: room for motion and UI craft; before, 60, 65 and 65 KB).
 
 ## Commands
 
@@ -97,7 +97,7 @@ src/lib/components/block-editor/  the editor's list and forms; the preview reuse
 2. **Business members:** one per business in v1 (the one the admin creates); invitations later.
 3. **Email verification:** a later slice, with a mail catcher in Compose; F3 does not depend on it.
 4. **The venue's location:** typed address, city and coordinates (or the browser's location) in v1; the OpenStreetMap pin picker comes with discovery (F4), with its map library.
-5. **Studio JS budget:** ≤ 90 KB gzip for the wizard and the block editor, ≤ 65 KB for an event's Studio page, ≤ 65 KB for an event's referral codes (owner, 2026-12-15, F5 a4: 62.8 KB on its first build, so 63; raised to 65 on 2026-12-16 for the desktop pass's Studio row, 63.6 KB), ≤ 60 KB for the other Studio pages.
+5. **Studio JS budget:** ≤ 90 KB gzip for the wizard and the block editor, ≤ 68 KB for an event's Studio page and its referral codes, ≤ 64 KB for the other Studio pages (owner, 2026-12-16, desktop pass M1; before: the event's Studio page 65, the codes 63 then 65, the others 60).
 6. **After publishing:** layout and prices are locked (inventory is created from them); name, date and description stay editable.
 
 ## Open questions

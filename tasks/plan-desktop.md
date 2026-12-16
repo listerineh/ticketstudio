@@ -37,7 +37,7 @@ What already works at desktop and stays: the wizard's rail, the block editor's t
 
 The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, it does not use the space well"): slice (a)'s narrow pages sit at the grid's left edge in a 720 px column with the right side empty. That is what slices (b) and (c) are for; the owner chose to finish a4 first, then (b) and (c). Their done line: no page at 1280 or 1440 is a phone column with empty space beside it; each uses the width (two columns, tables, a side panel) or is a form that is narrow on purpose, centred in its own layout.
 
-**A desktop sidebar** (raised by the owner on 2026-12-16 after a5: "let's analyse having a sidebar on desktop"). Analysis and decisions, **proposed** 2026-12-16:
+**A desktop sidebar** (raised by the owner on 2026-12-16 after a5: "let's analyse having a sidebar on desktop"). Analysis and decisions, proposed 2026-12-16, **confirmed by the owner the same day**:
 
 - **Where it fits.** The Studio is a tool a business works in (lists, editors, settings), where a sidebar is the expected shape and its sections will grow (events, venues, and later the profile, notifications, team). The box office is browsed and bought from: a buyer moves through one event at a time, and a sidebar would take ~240 px from the seat map and the event page for links a buyer rarely uses.
 - **S1. A sidebar in the Studio only, from 1024 px.** It replaces the Studio's row (Events · Venues, a4 P1): the area's sections at the top, the account (email, Log out) and the language and theme at the bottom, the current section marked. Below 1024 px there is no sidebar: the row stays, and the header's menu as today. The box office keeps the top bar and the menu.
@@ -88,7 +88,7 @@ The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, 
 
 ## Motion and room for it (raised by the owner on 2026-12-16)
 
-The owner: "more size budget to work on the UI/UX, some animations, so the user feels a very optimised, FAST but also friendly app; find the balance". Decisions, **proposed** 2026-12-16:
+The owner: "more size budget to work on the UI/UX, some animations, so the user feels a very optimised, FAST but also friendly app; find the balance". Decisions, proposed 2026-12-16, **confirmed by the owner the same day**:
 
 - **M1. Speed budgets stay; byte budgets grow.** What the user feels as fast is what SPEC already measures and does not change: the event page's LCP ≤ 1.2 s, the seat tap's INP ≤ 100 ms, any Studio interaction ≤ 200 ms, the first paint never waits for a font or a stylesheet. The JavaScript and CSS budgets, which today leave 0.2 to 0.4 KB on the busiest pages, get room for craft:
 
@@ -107,6 +107,8 @@ The owner: "more size budget to work on the UI/UX, some animations, so the user 
 - **M2. Motion that costs CSS, not JavaScript.** Page changes with the View Transitions API (SvelteKit's `onNavigate`, a few lines): a cross-fade, and the event card growing into the event page's heading. The menu slides in and its backdrop fades (`@starting-style`, no JavaScript). Seats pop when picked, the held bar slides up, a status that changes ("Paid") settles in. All on the existing tokens (`--ease-out`, 120 / 220 / 420 ms), all off under `prefers-reduced-motion` (the tokens already go to 0). No animation library.
 - **M3. Motion confirms, it never delays.** An action's result is on screen at once and the motion plays over it; nothing waits for an animation to end, and the e2e timings (tap → hold p95, Pay → Paid) stay within their budgets.
 - **M4. Where it goes.** M2's shell pieces (page transitions, the menu) first, with the Studio sidebar (S1–S4); the rest in slices (b) and (c), page by page.
+
+Confirmed by the owner on 2026-12-16 ("Yes, all"), with the Studio sidebar S1–S4. M1 applied the same day: `tests/bundle.e2e.ts`, `inlineStyleThreshold` (56 KB) in `vite.config.ts`, `AGENTS.md`, SPEC-storefront, SPEC-studio, SPEC-discovery.
 
 ## Risks
 
