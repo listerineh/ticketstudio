@@ -72,7 +72,6 @@
 <!-- No data preloading: the details must be read at the version they have when the page opens. -->
 <div class="page-narrow flex flex-col gap-10 pt-8 pb-16" data-sveltekit-preload-data="off">
 	<div class="flex flex-col items-start gap-4">
-		<Button href={link('/studio')} variant="ghost">{m.studio_back()}</Button>
 		<Badge tone={onSale ? 'green' : 'neutral'}>
 			{onSale ? m.studio_status_published() : m.studio_status_cancelled()}
 		</Badge>

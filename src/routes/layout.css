@@ -124,6 +124,32 @@
 		A band that runs the full width (the poster's coloured bands) with its words on the grid.
 		On a phone it keeps its own inset (--band-pad, 1.25rem unless set).
 	*/
+	/* A section's own row of links under the top bar (the Studio's Events · Venues), on the grid. */
+	.tabs {
+		border-bottom: 1px solid var(--color-line);
+	}
+	.tabs > div {
+		display: flex;
+		gap: 1.5rem;
+		overflow-x: auto;
+	}
+	.tabs a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 2.75rem;
+		margin-bottom: -1px;
+		border-bottom: 2px solid transparent;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		letter-spacing: var(--tracking-wide, 0.025em);
+		text-transform: uppercase;
+	}
+	.tabs a:hover {
+		border-bottom-color: var(--color-muted);
+	}
+	.tabs a[aria-current] {
+		border-bottom-color: var(--color-text);
+	}
 	.band-inset {
 		padding-inline: var(--band-pad, 1.25rem);
 	}

@@ -84,7 +84,10 @@ test('a new business sees the empty state, and "Create an event" leads to what c
 	await page.getByRole('link', { name: 'Create an event' }).click();
 	await expect(page).toHaveURL(/\/studio\/events\/new$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('New event');
-	await page.getByRole('link', { name: 'Back to your events' }).click();
+	await page
+		.getByRole('navigation', { name: 'Studio' })
+		.getByRole('link', { name: 'Events' })
+		.click();
 	await expect(page).toHaveURL(/\/studio$/);
 });
 
@@ -170,4 +173,37 @@ test('an event made through the gateway shows as a draft, then on sale; another 
 	await logInAsBusiness(page, other);
 	await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
 	await expect(page.getByText(`Studio e2e ${slug}`)).toHaveCount(0);
+});
+
+// Desktop pass a4 (P1, P3): the Studio has its own row, Events · Venues, the current list
+// marked on every page under it, and the bar names the area. The storefront has neither.
+test('the Studio’s row marks the list a page belongs to, and the bar names the area', async ({
+	page
+}) => {
+	await logInAsBusiness(page);
+	const row = page.getByRole('navigation', { name: 'Studio' });
+	const bar = page.getByRole('banner');
+	for (const [path, current] of [
+		['/studio', 'Events'],
+		['/studio/events/new', 'Events'],
+		['/studio/venues', 'Venues'],
+		['/studio/venues/new', 'Venues']
+	] as const) {
+		await page.goto(path);
+		await expect(row.getByRole('link', { name: current })).toHaveAttribute('aria-current', 'page');
+		await expect(row.locator('[aria-current]')).toHaveCount(1);
+		// The area's name after the logo, besides the bar's Studio link.
+		await expect(bar.locator('span', { hasText: /^Studio$/ })).toBeVisible();
+	}
+	await row.getByRole('link', { name: 'Events' }).click();
+	await expect(page).toHaveURL(/\/studio$/);
+
+	await page.goto('/es/studio/venues');
+	await expect(
+		page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Eventos' })
+	).toBeVisible();
+
+	await page.goto('/');
+	await expect(page.getByRole('navigation', { name: 'Studio' })).toHaveCount(0);
+	await expect(page.getByRole('banner').locator('span', { hasText: /^Studio$/ })).toHaveCount(0);
 });

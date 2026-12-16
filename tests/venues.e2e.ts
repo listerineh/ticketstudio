@@ -41,7 +41,10 @@ const unique = (what: string) => `E2E ${what} ${Date.now().toString(36)}`;
 
 test('the Studio leads to the venues, and a new business sees where to start', async ({ page }) => {
 	await logInAs(page);
-	await page.getByRole('link', { name: 'Venues', exact: true }).click();
+	await page
+		.getByRole('navigation', { name: 'Studio' })
+		.getByRole('link', { name: 'Venues' })
+		.click();
 	await expect(page).toHaveURL(/\/studio\/venues$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Venues');
 	await expect(page.getByRole('link', { name: 'Add a venue' }).first()).toBeVisible();

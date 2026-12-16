@@ -24,8 +24,7 @@
 </svelte:head>
 
 <div class="page-narrow pt-8 pb-16">
-	<Button href={link('/studio')} variant="ghost">{m.studio_back()}</Button>
-	<div class="mt-4 flex flex-wrap items-end justify-between gap-4">
+	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
 			<h1
 				class="font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"

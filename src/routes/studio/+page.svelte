@@ -52,7 +52,6 @@
 			<p class="mt-1 text-lg text-muted">{m.studio_events()}</p>
 		</div>
 		<div class="flex flex-wrap gap-3">
-			<Button href={link('/studio/venues')} variant="outline">{m.studio_venues_link()}</Button>
 			{#if data.events?.length || data.more}
 				<Button href={link('/studio/events/new')}>{m.studio_create()}</Button>
 			{/if}

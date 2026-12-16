@@ -36,6 +36,12 @@
 			<!-- More items in the bar (the studio link) means the name gives way sooner. -->
 			<Logo size="s" hideNameBelow={nav.length ? 400 : 360} />
 		</a>
+		{#if here === '/studio' || here.startsWith('/studio/')}
+			<!-- The area (a4, P3): a business sees it is in the back office; the logo is the storefront's. -->
+			<span class="-ml-2 text-sm font-semibold tracking-wide text-muted uppercase sm:-ml-3"
+				>{m.nav_studio()}</span
+			>
+		{/if}
 		{#if nav.length}
 			<nav aria-label={m.nav_main()} class="ml-auto">
 				<ul class="flex gap-5">
