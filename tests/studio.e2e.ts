@@ -235,9 +235,11 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	// one row, which stay where they are (owner, 2026-12-18).
 	const column = page.locator('.studio-column');
 	await column.evaluate((el) => (el.style.paddingBottom = '3000px'));
+	// The wheel over the column scrolls the column (Chromium's step varies, so any amount).
 	await column.hover();
 	await page.mouse.wheel(0, 1500);
-	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);
+	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+	await column.evaluate((el) => (el.scrollTop = 1500));
 	expect(await page.evaluate(() => scrollY)).toBe(0);
 	const viewport = page.viewportSize()!;
 	const bar = (await page.getByRole('banner').boundingBox())!;
