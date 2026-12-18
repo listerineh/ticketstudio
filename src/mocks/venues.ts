@@ -90,9 +90,9 @@ export function availabilityFor(event: CatalogEvent, { buyer = true } = {}): Ava
 		}
 		// One more seat of each section looks held on every read, as if another buyer acted (the
 		// map's polling has something to show). It is display only: a hold on it still succeeds.
-		// The simulated buyer only takes seats in the back half of a section, so tests that pick
-		// the first free seats never race it; a picked seat it takes would leave the pick, as on
-		// the real stack. Per section, so a section's map changes however the run has filled the
+		// The simulated buyer only takes seats in the back half of a section, past the first free
+		// seats, so tests that pick those never race it; a picked seat it takes would leave the
+		// pick, as on the real stack. Per section, so a section's map changes however the run has filled the
 		// room. The seat follows the clock, one step a second along the back half's seats in
 		// layout order, not the number of reads: a map's two reads 5 s apart then show different
 		// seats however many other tests read the event in between (a7 failed when the reads in
@@ -101,7 +101,9 @@ export function availabilityFor(event: CatalogEvent, { buyer = true } = {}): Ava
 		if (!buyer) continue;
 		const ids = seatsOf(block).map((seat) => seat.id);
 		const backHalf = ids.slice(Math.floor(ids.length / 2));
-		const spare = new Set(free.slice(0, -2));
+		// Nor the first 13 free seats: tests pick the first free ones outside b3 (7 seats), at
+		// most an order's 6, and once a run has taken the front half those are in the back half.
+		const spare = new Set(free.slice(13, -2));
 		const step = Math.floor(Date.now() / 1000) % (backHalf.length || 1);
 		for (let k = 0; k < backHalf.length; k++) {
 			const id = backHalf[(step + k) % backHalf.length];
