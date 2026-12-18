@@ -98,7 +98,7 @@ The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, 
 
 The done line from the slices above: no page at 1280 or 1440 is a phone column with empty space beside it.
 
-### Decisions (proposed 2026-12-18, for the owner to confirm)
+### Decisions (proposed 2026-12-18; all five confirmed by the owner on 2026-12-18)
 
 - **B1. One split, in CSS.** `.split` (from a1) becomes the box office's desktop layout: a main column and a 22rem aside, 2rem apart, from 1024 px; below it, one column in the phone's order. The aside is sticky under the bar (`top: var(--bar-height)` plus 1.5rem), so the total, the pick and the Pay or Hold button stay in view while the main column scrolls. No new component and no template logic (decision 3).
 - **B2. What goes where.**
@@ -128,7 +128,7 @@ The done line from the slices above: no page at 1280 or 1440 is a phone column w
 
 The Studio's column now runs the window's width beside the sidebar (the owner, 2026-12-18). Slice (c) lays each page out for that width.
 
-### Decisions (proposed 2026-12-18, for the owner to confirm)
+### Decisions (proposed 2026-12-18; all five confirmed by the owner on 2026-12-18)
 
 - **C1. Lists are tables.** The events list from 1024 px: date, name, venue, tickets left (with a bar of what is sold), status, each row a link to the event's Studio page; Create an event stays above it, at the right. The venues list the same: name, city, layouts, last changed. `.table` (B3); below 1024 px, the cards. No sorting or filtering in this pass (a business has few events; noted as a follow-up if the owner wants it).
 - **C2. An event's Studio page in two columns.** Main, the details form (it saves itself); aside, the facts (status, tickets left, the date), Share and the links to the referral codes and the public page. `.split` (B1), with the aside sticky.
