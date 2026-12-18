@@ -48,7 +48,7 @@
 	>{m.skip_to_content()}</a
 >
 
-<div class="flex min-h-dvh flex-col">
+<div class="app flex min-h-dvh flex-col">
 	<Header user={data.user} theme={data.theme} shell={data.shell} />
 	<main id="main" tabindex="-1" class="flex-1 outline-none">
 		{@render children()}

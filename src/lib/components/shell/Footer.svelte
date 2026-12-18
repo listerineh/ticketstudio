@@ -17,7 +17,8 @@
 		'inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 hover:underline';
 </script>
 
-<footer class="border-t border-line text-sm">
+<!-- In the Studio, from 1024 px, one slim row fixed under the page (owner, 2026-12-18). -->
+<footer class="border-t border-line text-sm" class:foot-studio={studio}>
 	<div class="page grid gap-6 py-8">
 		<div class="max-w-[60ch]">
 			{#if studio}
@@ -29,7 +30,7 @@
 				>
 			{/if}
 		</div>
-		<p class="border-t border-line pt-6 text-muted">
+		<p class="credit border-t border-line pt-6 text-muted">
 			{m.app_name()} · {shell.builtBy}
 			<a
 				href="https://listerineh.dev"

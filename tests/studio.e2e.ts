@@ -210,8 +210,9 @@ test('the Studio’s row marks the list a page belongs to, and the bar names the
 });
 
 // Desktop pass S1, S2: from 1024 px the Studio's sections, the language, the theme and the
-// account are in a sidebar at the window's left edge, under the logo; the bar and the sidebar
-// stay put while the page scrolls. Below 1024 px, the row and the header's menu instead.
+// account are in a sidebar at the window's left edge, under the logo; the bar, the sidebar and a
+// one-row footer stay put while the column scrolls. Below 1024 px, the row and the header's menu
+// instead, and the page scrolls as everywhere else.
 test('from 1024 px a sidebar holds the sections, the preferences and the account', async ({
 	page
 }) => {
@@ -226,13 +227,23 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	const first = await side.getByRole('link', { name: 'Events' }).boundingBox();
 	expect(Math.abs(first!.x - logo!.x)).toBeLessThanOrEqual(1);
 
-	// Scrolled, the bar is still at the top and the sidebar right under it.
-	await page.locator('.studio-column').evaluate((el) => (el.style.paddingBottom = '3000px'));
+	// The window does not scroll: the column does, between the bar, the sidebar and the footer's
+	// one row, which stay where they are (owner, 2026-12-18).
+	const column = page.locator('.studio-column');
+	await column.evaluate((el) => (el.style.paddingBottom = '3000px'));
+	await column.hover();
 	await page.mouse.wheel(0, 1500);
-	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
-	expect((await page.getByRole('banner').boundingBox())!.y).toBe(0);
+	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(1000);
+	expect(await page.evaluate(() => scrollY)).toBe(0);
+	const viewport = page.viewportSize()!;
 	const bar = (await page.getByRole('banner').boundingBox())!;
-	expect(Math.round((await side.boundingBox())!.y)).toBe(Math.round(bar.y + bar.height));
+	const foot = (await page.getByRole('contentinfo').boundingBox())!;
+	expect(bar.y).toBe(0);
+	expect(Math.round(foot.y + foot.height)).toBe(viewport.height);
+	expect(foot.height).toBeLessThan(64);
+	const sideBox = (await side.boundingBox())!;
+	expect(Math.round(sideBox.y)).toBe(Math.round(bar.y + bar.height));
+	expect(Math.round(sideBox.y + sideBox.height)).toBe(Math.round(foot.y));
 	await expect(side.getByRole('button', { name: 'Log out' })).toBeInViewport();
 
 	await side.getByRole('link', { name: 'Venues' }).click();

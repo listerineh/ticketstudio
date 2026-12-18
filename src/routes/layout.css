@@ -391,3 +391,50 @@
 	animation-duration: var(--duration-base);
 	animation-timing-function: var(--ease-out);
 }
+
+/*
+	The Studio as an app from 1024 px (owner, 2026-12-18: "the top bar, the sidebar and the footer
+	fixed, and only the page's content scrolls"): the window stops scrolling; the bar on top, the
+	footer as one slim row at the bottom, the sidebar beside the column, and the column scrolls.
+	Outside any layer, so it wins over the utilities the footer's markup carries.
+*/
+@media (width >= 64rem) {
+	.app:has(.studio) {
+		height: 100dvh;
+		min-height: 0;
+	}
+	.app:has(.studio) > main {
+		display: flex;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.studio {
+		flex: 1;
+		grid-template-rows: minmax(0, 1fr);
+		min-height: 0;
+	}
+	.studio .side {
+		position: static;
+		align-self: stretch;
+		height: auto;
+	}
+	.studio-column {
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.foot-studio {
+		view-transition-name: shell-foot;
+	}
+	.foot-studio > .page {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.5rem;
+		max-width: none;
+		padding-block: 0;
+	}
+	.foot-studio .credit {
+		padding-top: 0;
+		border-top: 0;
+	}
+}
