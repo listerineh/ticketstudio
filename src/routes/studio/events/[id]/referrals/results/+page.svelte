@@ -24,8 +24,6 @@
 	const count = (n: number) => new Intl.NumberFormat(locale).format(n);
 	const cash = (cents: number) =>
 		money(cents, data.results?.currency ?? data.event.currency, locale);
-
-	const num = 'px-3 py-3 text-right tabular-nums whitespace-nowrap';
 </script>
 
 <svelte:head>
@@ -63,47 +61,42 @@
 		<!-- On a narrow screen the table scrolls sideways, so the region takes the keyboard's focus
 		     to scroll it (axe's scrollable-region-focusable); a labelled region is the WAI pattern. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div
-			class="overflow-x-auto border-t-2 border-line-strong"
-			role="region"
-			aria-labelledby="results-caption"
-			tabindex="0"
-		>
-			<table class="w-full border-collapse text-left">
+		<div class="table-wrap" role="region" aria-labelledby="results-caption" tabindex="0">
+			<table class="table">
 				<caption id="results-caption" class="sr-only">{m.results_caption()}</caption>
 				<thead>
-					<tr class="border-b border-line text-sm">
-						<th scope="col" class="py-3 pr-3 font-semibold">{m.results_code()}</th>
-						<th scope="col" class="{num} font-semibold">{m.results_visits()}</th>
-						<th scope="col" class="{num} font-semibold">{m.results_orders()}</th>
-						<th scope="col" class="{num} font-semibold">{m.results_tickets()}</th>
-						<th scope="col" class="{num} pr-0 font-semibold">{m.results_discount()}</th>
+					<tr>
+						<th scope="col">{m.results_code()}</th>
+						<th scope="col" class="num">{m.results_visits()}</th>
+						<th scope="col" class="num">{m.results_orders()}</th>
+						<th scope="col" class="num">{m.results_tickets()}</th>
+						<th scope="col" class="num">{m.results_discount()}</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each data.results.items as r (r.code)}
-						<tr class="border-b border-line" data-code={r.code}>
-							<th scope="row" class="py-3 pr-3 text-left font-normal">
+						<tr data-code={r.code}>
+							<th scope="row">
 								<span class="block font-bold">{r.label}</span>
 								<span class="flex flex-wrap items-center gap-2">
 									<span class="font-mono text-sm">{r.code}</span>
 									{#if !r.active}<Badge>{m.referrals_off()}</Badge>{/if}
 								</span>
 							</th>
-							<td class={num}>{count(r.visits)}</td>
-							<td class={num}>{count(r.paidOrders)}</td>
-							<td class={num}>{count(r.tickets)}</td>
-							<td class="{num} pr-0">{cash(r.discountCents)}</td>
+							<td class="num">{count(r.visits)}</td>
+							<td class="num">{count(r.paidOrders)}</td>
+							<td class="num">{count(r.tickets)}</td>
+							<td class="num">{cash(r.discountCents)}</td>
 						</tr>
 					{/each}
 				</tbody>
 				<tfoot>
-					<tr class="border-t-2 border-line-strong font-bold" data-total>
-						<th scope="row" class="py-3 pr-3 text-left">{m.results_total()}</th>
-						<td class={num}>{count(data.results.total.visits)}</td>
-						<td class={num}>{count(data.results.total.paidOrders)}</td>
-						<td class={num}>{count(data.results.total.tickets)}</td>
-						<td class="{num} pr-0">{cash(data.results.total.discountCents)}</td>
+					<tr data-total>
+						<th scope="row">{m.results_total()}</th>
+						<td class="num">{count(data.results.total.visits)}</td>
+						<td class="num">{count(data.results.total.paidOrders)}</td>
+						<td class="num">{count(data.results.total.tickets)}</td>
+						<td class="num">{cash(data.results.total.discountCents)}</td>
 					</tr>
 				</tfoot>
 			</table>

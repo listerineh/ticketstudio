@@ -359,6 +359,71 @@
 			padding-inline: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter)));
 		}
 	}
+
+	/*
+		Desktop pass B1: a page's main column and a 22rem aside beside it from 1024 px, the aside
+		kept in view while the main column scrolls; below 1024 px one column, in the page's order.
+	*/
+	.split {
+		display: grid;
+		gap: 2rem;
+	}
+	@media (width >= 64rem) {
+		.split {
+			grid-template-columns: minmax(0, 1fr) 22rem;
+			align-items: start;
+		}
+		.split-aside {
+			position: sticky;
+			top: calc(var(--bar-height) + 1.5rem);
+		}
+	}
+
+	/*
+		Desktop pass B3: a table's look in one class, so a page's JavaScript does not carry it.
+		Wrap it in .table-wrap, which scrolls sideways on a narrow screen. Numbers take .num.
+	*/
+	.table-wrap {
+		overflow-x: auto;
+		border-top: 2px solid var(--color-line-strong);
+	}
+	.table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: left;
+	}
+	.table :is(th, td) {
+		padding: 0.75rem;
+		text-align: left;
+	}
+	.table :is(th, td):first-child {
+		padding-inline-start: 0;
+	}
+	.table :is(th, td):last-child {
+		padding-inline-end: 0;
+	}
+	.table thead tr {
+		border-bottom: 1px solid var(--color-line);
+		font-size: var(--text-sm);
+	}
+	.table thead th {
+		font-weight: 600;
+	}
+	.table tbody tr {
+		border-bottom: 1px solid var(--color-line);
+	}
+	.table tbody th {
+		font-weight: 400;
+	}
+	.table tfoot tr {
+		border-top: 2px solid var(--color-line-strong);
+		font-weight: 700;
+	}
+	.table .num {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
 }
 
 /*
@@ -421,6 +486,10 @@
 	.studio-column {
 		min-height: 0;
 		overflow-y: auto;
+	}
+	/* In the Studio the column scrolls, not the window, so an aside sticks to the column's top. */
+	.studio-column .split-aside {
+		top: 1.5rem;
 	}
 	/* The pages take the column's whole width (owner, 2026-12-18), on the gutter. */
 	.studio-column :is(.page, .page-narrow) {
