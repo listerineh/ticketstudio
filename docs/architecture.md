@@ -67,6 +67,10 @@ The browser never holds a token. The BFF keeps ticketmesh's access token in an h
 | Everything else, sign-in included                                                             | no cache header (not cached)                                       |                                                                                                                                                                                                                           |
 | Built assets (`/_app/immutable/…`)                                                            | immutable, from the build                                          | Their file names change with their content.                                                                                                                                                                               |
 
+## The shell (desktop pass, slice (a))
+
+The root layout draws the shell for every route: the top bar, the menu and the footer. Their fixed labels come rendered from its server load (`ShellLabels`), so the messages are not in every route's JavaScript; a language switch reloads the page. The menu is an HTML `popover`, so it opens, closes on Esc and moves focus with or without JavaScript. The Studio's layout adds the sidebar, so only Studio routes pay for it. From 1024 px the Studio's window stops scrolling: the bar, the sidebar and a one-row footer stay put and the column scrolls (`.app:has(.studio)` in `src/routes/layout.css`). Everywhere else the window scrolls and the bar is sticky. Motion is CSS on the design tokens (120, 220 and 420 ms, all 0 under `prefers-reduced-motion`): page changes cross-fade through the View Transitions API (`onNavigate` in the root layout), with the bar and the sidebar kept out of the fade, and the menu slides in with `@starting-style`. No animation library. The plan and its decisions: [tasks/plan-desktop.md](../tasks/plan-desktop.md).
+
 ## Level 3: the BFF
 
 ```mermaid
