@@ -19,6 +19,9 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 
 ## Follow-ups
 
+- [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) The theme switch is in two places in the Studio (the menu below 1024 px, the sidebar above it), and each keeps its own state: switching in one and then resizing past 1024 px shows the other with the old choice until a reload. Share the state (one store) or render one switch.
+- [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) One run of `npx vitest run --project server` in the sandbox had one failure that two reruns did not repeat; the test was not identified. If it comes back, keep its output.
+- [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) After the mock's preview server restarts, the first visit to `/studio` lands on `/`, though the session cookie is still there (the mock's sessions live in memory and are gone; a stale session should go to log in with `next`, not home). Check what the guard does with a session the gateway no longer knows.
 - [ ] (Raised by the owner 2026-12-16, desktop pass a5.) A user profile: edit your data, your ticket history (My tickets today), notification preferences. Needs ticketmesh endpoints that do not exist yet (profile read and update, notification preferences), so it is a module of its own in both repos, spec first. The header's menu (a5) has the account group it will live in.
 
 - [ ] The event page's JavaScript is at 64.0 KB of its 64 KB budget since F5 b3 (2026-12-15): the root error page's two new messages (a referral link's 404 and the 429) added 0.1 KB to every route that loads it. Slice (c) does not touch the event page, but the next byte there breaks the budget. Options for the owner: move the error page's rare messages out of the shared chunk, find another saving, or raise the budget (the owner's call).

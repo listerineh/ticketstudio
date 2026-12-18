@@ -82,10 +82,71 @@ The owner, 2026-12-16, on the Studio list at 1440 after a1 ("it is not centred, 
 
 ### Checkpoint (a)
 
-- [ ] Both CIs green; `contracts/http` unchanged.
-- [ ] e2e on both stacks, the desktop project included; axe at 0 at both widths; every budget measured.
-- [ ] Docs: this plan, `docs/architecture.md` if the shell's structure changed, the READMEs' status; verified facts.
-- [ ] Review; slice (b)'s tasks detailed.
+- [ ] Both CIs green; `contracts/http` unchanged (checked 2026-12-18: the 72 files of `contracts/http` are identical in both repos; ticketmesh's CI green at `00e842d`; TicketStudio's at `1f2853c` running).
+- [x] e2e on both stacks, the desktop project included; axe at 0 at both widths; every budget measured (2026-12-18, the owner: 183 on the mock with the sidebar spec fixed in `433734f`, 178 against ticketmesh, lapse 3 of 3 on both; see verified facts).
+- [x] Docs: this plan, `docs/architecture.md` (a section on the shell), the READMEs' status and roadmap in both languages, ticketmesh's READMEs (no backend change); verified facts.
+- [x] Review (below); slices (b) and (c) detailed (below), their decisions proposed.
+
+**Review (2026-12-18).**
+
+- **Design against the docs.** The shell is as `docs/architecture.md` now describes it: labels from the root layout's server load, the menu a `popover`, the sidebar in the Studio's layout only, motion in CSS on the tokens. The audit's decision 1 (one grid) holds in the box office; in the Studio, after the owner's changes, the grid is the column beside the sidebar, at its full width, and `tests/desktop.layout.ts` asserts that edge. SPEC's design principle "phone first" holds: below 1024 px nothing in the Studio changed but the row's name.
+- **What the owner's changes leave for (c).** Studio pages now run the column's full width (at 1440, about 1150 px of content). The pages laid out for a 720 px column (one card per row, one long column of forms) look emptier at that width than before, which is what slice (c) is for; until it lands, the Studio's lists are wide rows.
+- **Flaky or slow, found in this slice.** Two, both fixed: the mock's simulated buyer could take the seat a test had just picked (`2cc813f`), and the sidebar spec asked one wheel turn for more scroll than Chromium gives (`433734f`). New follow-ups in `tasks/todo.md`: the two theme switches (menu and sidebar) keep their own state; one server vitest run had a failure that two reruns did not repeat; after the preview server restarts, the first visit to `/studio` lands on `/`.
+- **Budgets after slice (a)** (owner's run): event page 64.8 of 68, seat picker 69.9 of 73, codes 65.0 of 68, an event's Studio page 64.8 of 68, wizard 83.9 of 90; CSS 45.2 of 56. Slice (a) spent about 0.5 KB on the event page and the seat picker (the shell, motion), leaving 3.2 and 3.1 KB for slice (b).
+
+## Slice (b): the box office at desktop (proposed 2026-12-18)
+
+The done line from the slices above: no page at 1280 or 1440 is a phone column with empty space beside it.
+
+### Decisions (proposed 2026-12-18, for the owner to confirm)
+
+- **B1. One split, in CSS.** `.split` (from a1) becomes the box office's desktop layout: a main column and a 22rem aside, 2rem apart, from 1024 px; below it, one column in the phone's order. The aside is sticky under the bar (`top: var(--bar-height)` plus 1.5rem), so the total, the pick and the Pay or Hold button stay in view while the main column scrolls. No new component and no template logic (decision 3).
+- **B2. What goes where.**
+  - _Event page:_ main, the room plan (and the description under it); aside, the facts (date, venue, from price, the limit) and Share. The title band stays as today (decision 6, option a).
+  - _Section picker:_ main, the seat map (or the standing zone's stepper), so it is in the first viewport at 1440 × 900; aside, the plan as a small locator, the pick (seats, places, total) and Hold. On a phone, unchanged (the hold bar at the bottom).
+  - _Checkout:_ main, what is held (seats, places, the time left) and the referral code; aside, the total and the cards with Pay.
+  - _An order:_ main, the tickets; aside, the status (live), the total and the hold's link back.
+  - _My tickets:_ a table from 1024 px (date, event, venue, tickets, status, total), each row a link to its order; cards below 1024 px (the risks table).
+- **B3. Tables are a CSS class.** `.table` in `layout.css` (the referral results' table moves onto it), so My tickets and slice (c)'s lists share one look and no JavaScript; on a phone, the cards as today.
+- **B4. Motion per page (M2's rest), on the tokens and off under reduced motion.** The event card grows into the event page's title (`view-transition-name` per event); a seat pops when picked (a scale on the seat's own `transition`); the hold bar slides up; "Paid" settles in. None waits: the result is on screen first (M3), and the tap → hold and Pay → "Paid" timings keep their budgets.
+- **B5. How it is guarded.** `tests/desktop.layout.ts` gains: the seat map beside the plan and inside 1440 × 900's first viewport; checkout's total beside the cards and in view after scrolling; My tickets' table with its columns. Screenshots attached, not compared (decision 5). axe at 0 at both widths.
+
+### Tasks
+
+- [ ] **b1, the split and the table classes.** `.split` with its sticky aside and `.table`; the referral results move onto `.table`. Acceptance: no visible change on any page but the results (the same table, from the class); budgets unchanged within 0.1 KB. Verify: gate, the layout spec.
+- [ ] **b2, the event page.** B2's event page, and the card-to-title transition (B4). Acceptance: at 1440 the plan and the facts side by side, the facts in view while the plan scrolls; LCP measured, ≤ 1.2 s; the event page ≤ 68 KB. Verify: layout spec, e2e, Lighthouse by the owner.
+- [ ] **b3, the section picker.** B2's picker and the seat pop. Acceptance: the seat map's top inside the first viewport at 1440 × 900; the pick and Hold in the aside; on a phone, as today; tap → hold p95 within budget; ≤ 73 KB. Verify: layout spec, the picker's e2e, INP probe.
+- [ ] **b4, checkout and an order.** B2's two pages, the hold bar's slide and "Paid" settling. Acceptance: the total and Pay in view at 1440 while the held list scrolls; Pay → "Paid" within its bound; ≤ 64 KB each. Verify: layout spec, checkout and order e2e.
+- [ ] **b5, My tickets as a table.** Acceptance: from 1024 px a table, each row a link; below it, the cards; ≤ 64 KB. Verify: layout spec, `my-tickets` e2e.
+
+### Checkpoint (b)
+
+- [ ] Both CIs green; contracts unchanged. e2e on both stacks, axe at 0 at both widths, every budget measured, LCP of the event page by the owner.
+- [ ] Docs: this plan, READMEs' status, verified facts (what each task spent, M1's rule). Review; slice (c) re-checked.
+
+## Slice (c): the Studio at desktop (proposed 2026-12-18)
+
+The Studio's column now runs the window's width beside the sidebar (the owner, 2026-12-18). Slice (c) lays each page out for that width.
+
+### Decisions (proposed 2026-12-18, for the owner to confirm)
+
+- **C1. Lists are tables.** The events list from 1024 px: date, name, venue, tickets left (with a bar of what is sold), status, each row a link to the event's Studio page; Create an event stays above it, at the right. The venues list the same: name, city, layouts, last changed. `.table` (B3); below 1024 px, the cards. No sorting or filtering in this pass (a business has few events; noted as a follow-up if the owner wants it).
+- **C2. An event's Studio page in two columns.** Main, the details form (it saves itself); aside, the facts (status, tickets left, the date), Share and the links to the referral codes and the public page. `.split` (B1), with the aside sticky.
+- **C3. Referral codes beside the form.** Main, the codes (a table: code, who it is for, discount, cap, visits, on/off); aside, the form to make one, so making a code does not mean scrolling past every code. The results page keeps its table, now on `.table` at the column's width.
+- **C4. Forms keep a measure.** At 100% width, a form's fields would run 1,100 px wide; a form keeps its own reading width (about 40rem) at the column's left edge, and the space beside it holds the page's aside (C2, C3) or stays empty for the new event form, which has nothing to show beside it. The wizard and the block editor keep their layouts (the rail, the three columns), now at the column's width.
+- **C5. Motion.** A row opening its page cross-fades with the rest (no shared element); a saved form says so in place (as today). Nothing new beyond M2's shell.
+
+### Tasks
+
+- [ ] **c1, the events and venues lists as tables** (C1). Acceptance: from 1024 px tables with those columns, rows as links, keyboard reachable; below it, the cards; ≤ 64 KB each. Verify: layout spec (columns present, the table at the column's edge), Studio e2e.
+- [ ] **c2, an event's Studio page** (C2, C4). Acceptance: at 1440 the form and the aside side by side, the aside in view while the form scrolls; ≤ 68 KB. Verify: layout spec, `studio-event` e2e.
+- [ ] **c3, the referral codes and results** (C3). Acceptance: the codes as a table beside the form; the results on `.table`; ≤ 68 KB and ≤ 64 KB. Verify: layout spec, referrals e2e, axe.
+- [ ] **c4, the venue pages and the wizard at the new width** (C4). Acceptance: the venue list as C1; the block editor and the wizard use the width without a field wider than its measure; budgets unchanged within 0.5 KB. Verify: layout spec, venue and wizard e2e, the editor's INP probe.
+
+### Checkpoint (c), the desktop pass's last
+
+- [ ] Both CIs green; contracts unchanged; e2e on both stacks; axe at 0 at both widths; every budget and the speed budgets measured.
+- [ ] Docs in both repos improved (READMEs en/es: the pass done, screenshots at 1440 if the owner wants them), architecture, SPEC's design principle "phone first" extended with the desktop layouts; verified facts. Review; F6's plan next.
 
 ## Motion and room for it (raised by the owner on 2026-12-16)
 
