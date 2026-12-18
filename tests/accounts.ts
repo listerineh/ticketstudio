@@ -40,6 +40,16 @@ export async function menu(page: Page) {
 	return panel;
 }
 
+/**
+ * Where the account is: in the Studio from 1024 px the sidebar (desktop pass S1), which has
+ * replaced the bar's menu there; anywhere else the header's menu, opened.
+ */
+export async function account(page: Page) {
+	const side = page.locator('.side');
+	if (await side.isVisible()) return side;
+	return menu(page);
+}
+
 /** Signed in: the menu offers Log out. Closes the menu again. */
 export async function expectSignedIn(page: Page) {
 	await expect((await menu(page)).getByRole('button', { name: 'Log out' })).toBeVisible();

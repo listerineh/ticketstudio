@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { ORGANIZER, expectSignedIn, logIn as logInAs, menu } from './accounts.js';
+import { ORGANIZER, account, expectSignedIn, logIn as logInAs, menu } from './accounts.js';
 
 const logIn = (page: Page, email: string, password: string) => logInAs(page, { email, password });
 
@@ -65,9 +65,9 @@ test('logging in returns to the page that asked, in its language', async ({ page
 	await page.getByLabel(/^Contraseña/).fill(ORGANIZER.password);
 	await page.getByRole('button', { name: 'Entrar' }).click();
 	await expect(page).toHaveURL(/\/es\/studio$/);
-	// The organizer sees the studio in the main navigation.
+	// The organizer is in the Studio: at 1280 its sidebar, in Spanish, marks the events.
 	await expect(
-		page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Estudio' })
+		page.getByRole('navigation', { name: 'Estudio' }).getByRole('link', { name: 'Eventos' })
 	).toHaveAttribute('aria-current', 'page');
 });
 
@@ -83,7 +83,7 @@ test('logging out ends the session', async ({ page }) => {
 	// The menu is opened once the login has landed, or it opens over the login page and closes
 	// on arrival.
 	await expect(page).not.toHaveURL(/\/auth\/login/);
-	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+	await (await account(page)).getByRole('button', { name: 'Log out' }).click();
 	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	expect(await sessionCookie(page)).toBeUndefined();
 });
@@ -101,7 +101,8 @@ test.describe('without JavaScript', () => {
 	test('login and logout still work', async ({ page }) => {
 		await page.goto('/auth/login');
 		await logIn(page, ORGANIZER.email, ORGANIZER.password);
-		await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+		await expect(page).not.toHaveURL(/\/auth\/login/);
+		await (await account(page)).getByRole('button', { name: 'Log out' }).click();
 		await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	});
 });

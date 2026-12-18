@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount, gatewayClient, organizerAuth } from '../scripts/sample-gateway.js';
 import { mixedEventData } from '../src/mocks/sample-events.js';
-import { ADMIN, BUSINESS, REAL, logIn, menu } from './accounts.js';
+import { ADMIN, BUSINESS, REAL, account, logIn, menu } from './accounts.js';
 
 // F3 task a5: the Studio door. A business member (C8) logs in and lands on the Studio; the
 // session outlives its access token through the refresh token (C9). A buyer's 403 is in
@@ -33,8 +33,9 @@ const rows = (page: Page) =>
 test('a business member logs in and lands on the Studio', async ({ page }) => {
 	await logInAsBusiness(page);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Studio');
+	// At 1280 the Studio's sidebar marks where it is (the bar keeps only the logo and the area).
 	await expect(
-		page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Studio' })
+		page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Events' })
 	).toHaveAttribute('aria-current', 'page');
 });
 
@@ -169,7 +170,7 @@ test('an event made through the gateway shows as a draft, then on sale; another 
 	await expect(rows(page).first()).toContainText(/220 of 220 left/);
 
 	const other = await emptyBusiness();
-	await (await menu(page)).getByRole('button', { name: 'Log out' }).click();
+	await (await account(page)).getByRole('button', { name: 'Log out' }).click();
 	await logInAsBusiness(page, other);
 	await expect(page.getByRole('heading', { name: 'No events yet' })).toBeVisible();
 	await expect(page.getByText(`Studio e2e ${slug}`)).toHaveCount(0);
@@ -220,6 +221,9 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	const side = page.locator('.side');
 	await expect(side.getByRole('navigation', { name: 'Studio' })).toBeVisible();
 	await expect(side.getByRole('link', { name: 'Events' })).toHaveAttribute('aria-current', 'page');
+	// The bar keeps the logo and the area's name: no menu and no links beside the sidebar.
+	await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeHidden();
+	await expect(page.getByRole('banner').getByRole('navigation', { name: 'Main' })).toBeHidden();
 	await expect(side.getByRole('navigation', { name: 'Language' })).toBeVisible();
 	await expect(side.getByRole('button', { name: 'Dark' })).toBeVisible();
 	if (!REAL) await expect(side).toContainText(BUSINESS.email);
@@ -253,6 +257,7 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(side).toBeHidden();
 	await expect(page.locator('.tabs').getByRole('link', { name: 'Venues' })).toBeVisible();
+	await expect(page.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeVisible();
 	await page.setViewportSize({ width: 1280, height: 720 });
 
 	await side.getByRole('button', { name: 'Log out' }).click();

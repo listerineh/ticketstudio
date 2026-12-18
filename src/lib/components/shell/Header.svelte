@@ -80,11 +80,11 @@
 		{/if}
 		<div class="ml-auto flex items-center gap-6">
 			{#if nav.length}
-				<nav aria-label={m.nav_main()} class="hidden lg:block">
+				<nav aria-label={m.nav_main()} class="bar-nav hidden lg:block">
 					{@render links(nav, 'bar-item', 'flex gap-6')}
 				</nav>
 			{/if}
-			<button type="button" popovertarget="menu" class="bar-item">
+			<button type="button" popovertarget="menu" class="bar-item bar-menu">
 				<Menu size={18} aria-hidden="true" />{shell.menu}
 			</button>
 		</div>

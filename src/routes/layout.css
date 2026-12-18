@@ -425,6 +425,11 @@
 	.foot-studio {
 		view-transition-name: shell-foot;
 	}
+	/* The sidebar has the sections, the preferences and the account: the bar keeps only the
+	   logo and the area's name (owner, 2026-12-18). */
+	.studio-bar :is(.bar-nav, .bar-menu) {
+		display: none;
+	}
 	.foot-studio > .page {
 		display: flex;
 		align-items: center;
