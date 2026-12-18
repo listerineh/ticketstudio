@@ -422,6 +422,10 @@
 		min-height: 0;
 		overflow-y: auto;
 	}
+	/* The pages take the column's whole width (owner, 2026-12-18), on the gutter. */
+	.studio-column :is(.page, .page-narrow) {
+		max-width: none;
+	}
 	.foot-studio {
 		view-transition-name: shell-foot;
 	}
