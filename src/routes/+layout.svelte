@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Footer, Header } from '#lib/components/shell/index.js';
@@ -9,6 +10,19 @@
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
+
+	// Page changes cross-fade where the browser has View Transitions (desktop pass M2); the bar
+	// and the Studio's sidebar stay put (their view-transition-name in layout.css). The new page
+	// is in the DOM as soon as it loads; only the old one's snapshot fades over it (M3).
+	onNavigate((navigation) => {
+		if (!document.startViewTransition) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await navigation.complete;
+			});
+		});
+	});
 </script>
 
 <svelte:head>

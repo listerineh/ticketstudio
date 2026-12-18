@@ -32,6 +32,7 @@
 	afterNavigate(() => panel?.hidePopover?.());
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
+	const studio = $derived(here === '/studio' || here.startsWith('/studio/'));
 	const link = (path: string) => resolve(localizeHref(path) as Path);
 	const current = (path: string) =>
 		(path === '/' ? here === '/' : here === path || here.startsWith(`${path}/`))
@@ -65,12 +66,13 @@
 	</ul>
 {/snippet}
 
-<header class="border-b border-line">
-	<div class="page flex h-14 items-center gap-4 sm:gap-5">
+<header class="shell-bar border-b border-line">
+	<!-- In the Studio, from 1024 px, the bar runs the window's width: the logo over the sidebar (S2). -->
+	<div class="page flex h-14 items-center gap-4 sm:gap-5" class:studio-bar={studio}>
 		<a href={link('/')} class="-my-2 py-2" aria-current={current('/')}>
 			<Logo size="s" hideNameBelow={360} />
 		</a>
-		{#if here === '/studio' || here.startsWith('/studio/')}
+		{#if studio}
 			<!-- The area (a4, P3): a business sees it is in the back office; the logo is the storefront's. -->
 			<span class="-ml-2 text-sm font-semibold tracking-wide text-muted uppercase sm:-ml-3"
 				>{m.nav_studio()}</span

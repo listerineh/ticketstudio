@@ -176,7 +176,8 @@ test('an event made through the gateway shows as a draft, then on sale; another 
 });
 
 // Desktop pass a4 (P1, P3): the Studio has its own row, Events · Venues, the current list
-// marked on every page under it, and the bar names the area. The storefront has neither.
+// marked on every page under it, and the bar names the area. The storefront has neither. From
+// 1024 px the row is the sidebar's (S1), under the same name; this runs at 1280.
 test('the Studio’s row marks the list a page belongs to, and the bar names the area', async ({
 	page
 }) => {
@@ -206,4 +207,43 @@ test('the Studio’s row marks the list a page belongs to, and the bar names the
 	await page.goto('/');
 	await expect(page.getByRole('navigation', { name: 'Studio' })).toHaveCount(0);
 	await expect(page.getByRole('banner').locator('span', { hasText: /^Studio$/ })).toHaveCount(0);
+});
+
+// Desktop pass S1, S2: from 1024 px the Studio's sections, the language, the theme and the
+// account are in a sidebar at the window's left edge, under the logo; the bar and the sidebar
+// stay put while the page scrolls. Below 1024 px, the row and the header's menu instead.
+test('from 1024 px a sidebar holds the sections, the preferences and the account', async ({
+	page
+}) => {
+	await logInAsBusiness(page);
+	const side = page.locator('.side');
+	await expect(side.getByRole('navigation', { name: 'Studio' })).toBeVisible();
+	await expect(side.getByRole('link', { name: 'Events' })).toHaveAttribute('aria-current', 'page');
+	await expect(side.getByRole('navigation', { name: 'Language' })).toBeVisible();
+	await expect(side.getByRole('button', { name: 'Dark' })).toBeVisible();
+	if (!REAL) await expect(side).toContainText(BUSINESS.email);
+	const logo = await page.getByRole('banner').getByRole('link').first().boundingBox();
+	const first = await side.getByRole('link', { name: 'Events' }).boundingBox();
+	expect(Math.abs(first!.x - logo!.x)).toBeLessThanOrEqual(1);
+
+	// Scrolled, the bar is still at the top and the sidebar right under it.
+	await page.locator('.studio-column').evaluate((el) => (el.style.paddingBottom = '3000px'));
+	await page.mouse.wheel(0, 1500);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+	expect((await page.getByRole('banner').boundingBox())!.y).toBe(0);
+	const bar = (await page.getByRole('banner').boundingBox())!;
+	expect(Math.round((await side.boundingBox())!.y)).toBe(Math.round(bar.y + bar.height));
+	await expect(side.getByRole('button', { name: 'Log out' })).toBeInViewport();
+
+	await side.getByRole('link', { name: 'Venues' }).click();
+	await expect(page).toHaveURL(/\/studio\/venues$/);
+	await expect(side.getByRole('link', { name: 'Venues' })).toHaveAttribute('aria-current', 'page');
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(side).toBeHidden();
+	await expect(page.locator('.tabs').getByRole('link', { name: 'Venues' })).toBeVisible();
+	await page.setViewportSize({ width: 1280, height: 720 });
+
+	await side.getByRole('button', { name: 'Log out' }).click();
+	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 });

@@ -150,6 +150,72 @@
 	.tabs a[aria-current] {
 		border-bottom-color: var(--color-text);
 	}
+	/*
+		The Studio's frame (desktop pass S1, S2). Below 1024 px its row (.tabs) and no sidebar;
+		from 1024 px a 15rem sidebar at the window's left edge, under the bar's logo, and the pages
+		in the column beside it, starting at its edge rather than centred in it.
+	*/
+	.side {
+		display: none;
+	}
+	@media (width >= 64rem) {
+		.studio {
+			display: grid;
+			grid-template-columns: 15rem minmax(0, 1fr);
+		}
+		.studio .tabs {
+			display: none;
+		}
+		.side {
+			position: sticky;
+			top: var(--bar-height);
+			align-self: start;
+			display: flex;
+			flex-direction: column;
+			gap: 2rem;
+			height: calc(100dvh - var(--bar-height));
+			padding: 1.5rem var(--gutter);
+			border-right: 1px solid var(--color-line);
+			overflow-y: auto;
+			view-transition-name: studio-side;
+		}
+		.studio-column :is(.page, .page-narrow) {
+			margin-inline-start: 0;
+		}
+		.studio-bar {
+			max-width: none;
+		}
+	}
+	.side-link {
+		position: relative;
+		display: flex;
+		align-items: center;
+		min-height: 2.75rem;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		letter-spacing: var(--tracking-wide, 0.025em);
+		text-transform: uppercase;
+		color: var(--color-muted);
+		transition: color var(--duration-fast);
+	}
+	.side-link:hover,
+	.side-link[aria-current] {
+		color: var(--color-text);
+	}
+	/* The current section: a bar at the window's edge, as the row's underline is. */
+	.side-link[aria-current]::before {
+		content: '';
+		position: absolute;
+		inset-block: 0.5rem;
+		left: calc(-1 * var(--gutter));
+		width: 3px;
+		background: var(--color-text);
+	}
+	.side-foot {
+		display: grid;
+		gap: 1.5rem;
+		margin-top: auto;
+	}
 	/* The segmented controls (language, theme): one shape, the choice filled. In CSS, not in each
 	   component's class string, because the footer is on every route and its JS is on every
 	   route's budget. */
@@ -208,6 +274,33 @@
 		align-content: start;
 		gap: 2rem;
 	}
+	/*
+		The menu slides in from its side and its backdrop fades (desktop pass M2): CSS only, on the
+		motion tokens, which are 0 under prefers-reduced-motion. It is usable the moment it opens;
+		the motion plays over it (M3).
+	*/
+	.menu,
+	.menu::backdrop {
+		transition:
+			transform var(--duration-base) var(--ease-out),
+			background-color var(--duration-base) var(--ease-out),
+			overlay var(--duration-base) allow-discrete,
+			display var(--duration-base) allow-discrete;
+	}
+	.menu {
+		transform: translateX(100%);
+	}
+	.menu:popover-open {
+		transform: none;
+	}
+	@starting-style {
+		.menu:popover-open {
+			transform: translateX(100%);
+		}
+		.menu:popover-open::backdrop {
+			background-color: rgb(0 0 0 / 0);
+		}
+	}
 	.bar-item {
 		display: inline-flex;
 		align-items: center;
@@ -245,7 +338,10 @@
 		margin-right: -0.75rem;
 	}
 	.menu::backdrop {
-		background: rgb(0 0 0 / 0.5);
+		background-color: rgb(0 0 0 / 0);
+	}
+	.menu:popover-open::backdrop {
+		background-color: rgb(0 0 0 / 0.5);
 	}
 	.caption {
 		margin-bottom: 0.5rem;
@@ -263,4 +359,35 @@
 			padding-inline: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter)));
 		}
 	}
+}
+
+/*
+	Page changes (desktop pass M2): a cross-fade on the motion tokens, so none under
+	prefers-reduced-motion. The bar keeps its place instead of fading with the page.
+*/
+/*
+	The bar stays at the top while the page scrolls under it (and in the Studio the sidebar beside
+	it): the window keeps the scroll, so anchors, the skip link and the browser's own find land
+	below the bar (scroll-padding). Its height is the h-14 row plus its 1px rule.
+*/
+:root {
+	--bar-height: calc(3.5rem + 1px);
+	scroll-padding-top: var(--bar-height);
+}
+.shell-bar {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	background: var(--color-ground);
+	view-transition-name: shell-bar;
+}
+/* Leaflet's panes carry z-indexes up to 1000: kept inside the map, under the bar. */
+.leaflet-container {
+	isolation: isolate;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+	animation-duration: var(--duration-base);
+	animation-timing-function: var(--ease-out);
 }

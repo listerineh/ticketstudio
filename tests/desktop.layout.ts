@@ -6,7 +6,9 @@ import { EVENT as event } from './sample-event.js';
 
 // Desktop pass, task a2 (tasks/plan-desktop.md, decision 5): the `desktop` project runs this
 // file at 1440 × 900. On every page a visitor, a buyer and a business member can open, the
-// content starts at the logo's left edge (decision 1, the page grid), within 1 px. Layout is
+// content starts at the logo's left edge (decision 1, the page grid), within 1 px. In the Studio
+// the sidebar (S2) sits under the logo, so its pages start at the content column's edge instead
+// (the column's left plus the gutter), and the sidebar's first link under the logo. Layout is
 // asserted with boxes, not pixels: a screenshot of each page is attached to the report for a
 // person to look at, never compared. axe runs on each page at this width in both themes.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -15,13 +17,20 @@ const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const WORKSHOP = REAL ? BUSINESS : { email: 'workshop@sample.test', password: 'sample-password-1' };
 
 /**
- * Where the page's words start, against the logo: the logo link's left edge, and the leftmost
- * visible text or form field in `main`. Full-width bands count by their words, not their colour,
- * and text that is only for screen readers (a 1 px box) is left out.
+ * Where the page's words start, against where they should: the logo link's left edge, or in the
+ * Studio the content column's edge; and the leftmost visible text or form field in `main`, the
+ * Studio's sidebar left out. Full-width bands count by their words, not their colour, and text
+ * that is only for screen readers (a 1 px box) is left out.
  */
 async function edges(page: Page) {
 	return page.evaluate(() => {
 		const logo = document.querySelector('header a')!.getBoundingClientRect().left;
+		const column = document.querySelector('.studio-column');
+		const gutter = parseFloat(
+			getComputedStyle(document.querySelector('header .page')!).paddingLeft
+		);
+		const anchor = column ? column.getBoundingClientRect().left + gutter : logo;
+		const side = document.querySelector('.side-link')?.getBoundingClientRect().left;
 		const main = document.querySelector('main')!;
 		const lefts: number[] = [];
 		const seen = (r: DOMRect) => r.width > 2 && r.height > 2;
@@ -29,17 +38,18 @@ async function edges(page: Page) {
 		for (let node = walker.nextNode(); node; node = walker.nextNode()) {
 			if (!node.textContent?.trim()) continue;
 			const host = node.parentElement!;
-			if (host.closest('[aria-hidden="true"], [hidden]')) continue;
+			if (host.closest('[aria-hidden="true"], [hidden], .side')) continue;
 			if (getComputedStyle(host).visibility !== 'visible') continue;
 			const range = document.createRange();
 			range.selectNodeContents(node);
 			for (const r of range.getClientRects()) if (seen(r)) lefts.push(r.left);
 		}
 		for (const field of main.querySelectorAll('input:not([type=hidden]), select, textarea')) {
+			if (field.closest('.side')) continue;
 			const r = field.getBoundingClientRect();
 			if (seen(r)) lefts.push(r.left);
 		}
-		return { logo, content: Math.min(...lefts) };
+		return { logo, anchor, side, content: Math.min(...lefts) };
 	});
 }
 
@@ -66,11 +76,16 @@ async function checkPages(page: Page, info: TestInfo, paths: string[]) {
 	for (const path of paths) {
 		await page.goto(path);
 		await expect(page.locator('[data-state="unknown"]')).toHaveCount(0);
-		const { logo, content } = await edges(page);
+		const { logo, anchor, side, content } = await edges(page);
 		expect(
-			Math.abs(content - logo),
-			`${path}: content at ${content}, logo at ${logo}`
+			Math.abs(content - anchor),
+			`${path}: content at ${content}, its edge at ${anchor}`
 		).toBeLessThanOrEqual(1);
+		if (side !== undefined)
+			expect(
+				Math.abs(side - logo),
+				`${path}: sidebar at ${side}, logo at ${logo}`
+			).toBeLessThanOrEqual(1);
 		const overflow = await page.evaluate(
 			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
 		);
@@ -117,7 +132,9 @@ test('a buyer’s pages start under the logo: the hold, checkout, the order, My 
 	await checkPages(page, info, [new URL(page.url()).pathname, '/orders']);
 });
 
-test('the Studio’s event pages start under the logo', async ({ page }, info) => {
+test('the Studio’s event pages start at the column’s edge, the sidebar under the logo', async ({
+	page
+}, info) => {
 	await page.goto('/auth/login');
 	await logIn(page, ORGANIZER);
 	await expect(page).toHaveURL(/\/studio$/);
@@ -130,7 +147,7 @@ test('the Studio’s event pages start under the logo', async ({ page }, info) =
 	]);
 });
 
-test('the Studio’s venues, a new event and the wizard start under the logo', async ({
+test('the Studio’s venues, a new event and the wizard start at the column’s edge', async ({
 	page
 }, info) => {
 	await page.goto('/auth/login');
