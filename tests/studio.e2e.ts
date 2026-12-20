@@ -241,10 +241,10 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 		tall.style.height = '3000px';
 		el.append(tall);
 	});
-	// The wheel over the column scrolls the column (Chromium's step varies, so any amount). The
-	// mouse goes to the column's centre by hand: hover() would scroll the page to it first.
-	const box = (await column.boundingBox())!;
-	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	// The wheel over the column scrolls the column (Chromium's step varies, so any amount).
+	// hover() waits until the column gets the pointer, so not while the login's page transition
+	// still covers the page.
+	await column.hover();
 	await page.mouse.wheel(0, 1500);
 	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 	await column.evaluate((el) => (el.scrollTop = 1500));
