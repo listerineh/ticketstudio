@@ -114,6 +114,19 @@ test('a visitor’s pages start under the logo', async ({ page }, info) => {
 	]);
 });
 
+// Slice b2 (decision B2): the room beside the price, the limit and Share, all in the first view.
+test('the event page puts the room beside the price and Share', async ({ page }) => {
+	await page.goto(event);
+	const room = (await page.locator('section[aria-labelledby="room"]').boundingBox())!;
+	const share = (await page.getByRole('heading', { name: 'Share' }).boundingBox())!;
+	const price = (await page.getByText(/^From /).boundingBox())!;
+	const viewport = page.viewportSize()!;
+	expect(share.x).toBeGreaterThan(room.x + room.width);
+	expect(price.x).toBeGreaterThan(room.x + room.width);
+	expect(Math.abs(price.y - room.y)).toBeLessThan(40);
+	expect(share.y + share.height).toBeLessThan(viewport.height);
+});
+
 test('a buyer’s pages start under the logo: the hold, checkout, the order, My tickets', async ({
 	page
 }, info) => {

@@ -42,7 +42,7 @@
 	<link rel="canonical" href={address} />
 </svelte:head>
 
-<section aria-labelledby="share" class="page-narrow mt-10">
+<section aria-labelledby="share">
 	<h2 id="share" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
 		{m.event_share_title()}
 	</h2>

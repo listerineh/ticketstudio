@@ -140,6 +140,7 @@
 								{fromLabel}
 								ink={inks[i % inks.length]}
 								distance={distance('distanceMetres' in event ? event.distanceMetres : undefined)}
+								transitionName="event-{event.slug}"
 							/>
 						</div>
 					</li>

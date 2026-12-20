@@ -86,7 +86,11 @@
 		<time datetime={event.startsAt}>{date}</time>
 	</p>
 	<header class="page pt-5">
-		<h1 class="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
+		<!-- The card's name on the home page grows into this title (desktop pass B4). -->
+		<h1
+			class="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl"
+			style:view-transition-name="event-{event.slug}"
+		>
 			{event.name}
 		</h1>
 		<p class="mt-3 text-lg text-muted">{event.venue.name} · {event.venue.city}</p>
@@ -97,28 +101,43 @@
 		<p class="mt-3 text-sm text-muted">{m.home_sample_notice()}</p>
 	</header>
 
-	<section aria-labelledby="room" class="page-narrow mt-10">
-		<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-			{m.plan_title()}
-		</h2>
-		{#if limit}<p class="mt-2 text-muted">{limit}</p>{/if}
-		<p class="mt-1 text-sm text-muted" aria-live="polite">
-			{live.failed ? m.map_unavailable() : live.loaded ? m.plan_hint() : m.map_checking()}
-		</p>
-		<div class="mt-5">
-			<VenuePlan
-				{layout}
-				states={live.states}
-				zones={live.zones}
-				currency={event.currency}
-				{locale}
-				{openId}
-				hrefFor={sectionHref}
-			/>
+	<!--
+		From 1024 px the room beside what a buyer weighs (desktop pass B2): the price and the limit,
+		then Share on the event page; that column stays in view while the plan scrolls. On a phone,
+		the same order in one column. A section's picker still comes after (slice b3).
+	-->
+	<div class="page split mt-10">
+		<section aria-labelledby="room" class="min-w-0">
+			<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
+				{m.plan_title()}
+			</h2>
+			<p class="mt-2 text-sm text-muted" aria-live="polite">
+				{live.failed ? m.map_unavailable() : live.loaded ? m.plan_hint() : m.map_checking()}
+			</p>
+			<div class="mt-5">
+				<VenuePlan
+					{layout}
+					states={live.states}
+					zones={live.zones}
+					currency={event.currency}
+					{locale}
+					{openId}
+					hrefFor={sectionHref}
+				/>
+			</div>
+		</section>
+		<div class="split-aside flex flex-col gap-10">
+			<div class="border-t-2 border-line-strong pt-4">
+				<p class="numeric text-2xl font-bold">
+					{m.home_from({ price: money(event.fromCents, event.currency, locale) })}
+				</p>
+				{#if limit}<p class="mt-1 text-muted">{limit}</p>{/if}
+			</div>
+			{#if !page.params.section}{@render children()}{/if}
 		</div>
-	</section>
+	</div>
 
-	{@render children()}
+	{#if page.params.section}{@render children()}{/if}
 
 	{#if hold}
 		<HoldBar
