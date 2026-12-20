@@ -235,12 +235,17 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	// one row, which stay where they are (owner, 2026-12-18).
 	const column = page.locator('.studio-column');
 	await column.evaluate((el) => (el.style.paddingBottom = '3000px'));
-	// The wheel over the column scrolls the column (Chromium's step varies, so any amount).
-	await column.hover();
+	// The wheel over the column scrolls the column (Chromium's step varies, so any amount). The
+	// mouse goes to the column's centre by hand: hover() would scroll the page to it first.
+	const box = (await column.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height, 600) / 2);
 	await page.mouse.wheel(0, 1500);
 	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 	await column.evaluate((el) => (el.scrollTop = 1500));
 	expect(await page.evaluate(() => scrollY)).toBe(0);
+	// Nothing around the column moves, even when code asks the page to scroll.
+	await page.locator('main').evaluate((el) => (el.scrollTop = 500));
+	expect(await page.locator('main').evaluate((el) => el.scrollTop)).toBe(0);
 	const viewport = page.viewportSize()!;
 	const bar = (await page.getByRole('banner').boundingBox())!;
 	const foot = (await page.getByRole('contentinfo').boundingBox())!;

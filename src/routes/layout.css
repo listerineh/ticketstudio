@@ -468,10 +468,12 @@
 		height: 100dvh;
 		min-height: 0;
 	}
+	/* clip, not hidden: a hidden box can still be scrolled by code (focus, scrollIntoView), and
+	   then the sidebar would move with the column; a clipped one cannot be scrolled at all. */
 	.app:has(.studio) > main {
 		display: flex;
 		min-height: 0;
-		overflow: hidden;
+		overflow: clip;
 	}
 	.studio {
 		flex: 1;
