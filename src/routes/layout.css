@@ -384,6 +384,8 @@
 		the main column, from the top, so it is in the first view; beside it the pick and Hold
 		first, so they are in view beside the map, then the price and the limit, then the room as
 		the locator. Below 1024 px one column in the page's order: room, price, map, pick.
+		The areas are set only inside .picker: the room keeps .picker-plan on the event page too,
+		where .split places it.
 	*/
 	.picker {
 		display: grid;
@@ -402,16 +404,16 @@
 			gap: 1.5rem 2rem;
 			align-items: start;
 		}
-		.picker-plan {
+		.picker > .picker-plan {
 			grid-area: plan;
 		}
-		.picker-facts {
+		.picker > .picker-facts {
 			grid-area: facts;
 		}
-		.picker-map {
+		.picker > .picker-map {
 			grid-area: map;
 		}
-		.picker-pick {
+		.picker > .picker-pick {
 			grid-area: pick;
 		}
 	}
