@@ -234,11 +234,17 @@ test('from 1024 px a sidebar holds the sections, the preferences and the account
 	// The window does not scroll: the column does, between the bar, the sidebar and the footer's
 	// one row, which stay where they are (owner, 2026-12-18).
 	const column = page.locator('.studio-column');
-	await column.evaluate((el) => (el.style.paddingBottom = '3000px'));
+	// Long content goes inside the column, as a page's would: padding on the column itself would
+	// make its own box 3000 px tall, and then nothing inside it would scroll.
+	await column.evaluate((el) => {
+		const tall = document.createElement('div');
+		tall.style.height = '3000px';
+		el.append(tall);
+	});
 	// The wheel over the column scrolls the column (Chromium's step varies, so any amount). The
 	// mouse goes to the column's centre by hand: hover() would scroll the page to it first.
 	const box = (await column.boundingBox())!;
-	await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height, 600) / 2);
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 	await page.mouse.wheel(0, 1500);
 	await expect.poll(() => column.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 	await column.evaluate((el) => (el.scrollTop = 1500));
