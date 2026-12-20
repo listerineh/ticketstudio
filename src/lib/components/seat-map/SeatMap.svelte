@@ -148,6 +148,16 @@
 </div>
 
 <style>
+	/* A seat pops when picked (desktop pass B4): its picked drawing is new, so it grows in from
+	   below its size, on the motion tokens (0 under reduced motion). The pick is already made. */
+	.seat[aria-selected='true'] :global(rect) {
+		transform-box: fill-box;
+		transform-origin: center;
+		transition: scale var(--duration-fast) var(--ease-out);
+		@starting-style {
+			scale: 0.6;
+		}
+	}
 	/* The focus ring drawn as part of the seat: SVG groups take no CSS outline. */
 	.seat:focus-visible :global(rect) {
 		stroke: var(--focus);

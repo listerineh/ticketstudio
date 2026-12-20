@@ -127,6 +127,21 @@ test('the event page puts the room beside the price and Share', async ({ page })
 	expect(share.y + share.height).toBeLessThan(viewport.height);
 });
 
+test('a section leads with its seat map, the room and the pick beside it', async ({ page }) => {
+	await page.goto(`${event}/platea`);
+	const map = page.getByRole('grid');
+	await expect(map).toBeVisible();
+	const mapBox = (await map.boundingBox())!;
+	const room = (await page.locator('section[aria-labelledby="room"]').boundingBox())!;
+	const viewport = page.viewportSize()!;
+	expect(mapBox.y).toBeLessThan(viewport.height / 2);
+	expect(room.x).toBeGreaterThan(mapBox.x + mapBox.width);
+	await map.locator('[data-state="available"]').first().click();
+	const hold = page.getByRole('button', { name: /^Hold/ });
+	await expect(hold).toBeInViewport();
+	expect((await hold.boundingBox())!.x).toBeGreaterThan(mapBox.x + mapBox.width);
+});
+
 test('a buyer’s pages start under the logo: the hold, checkout, the order, My tickets', async ({
 	page
 }, info) => {

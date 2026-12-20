@@ -79,6 +79,15 @@
 	name is the LCP element and is set in Geist, so the first paint never waits for Anton
 	(SPEC.md, phase 1 finding). Anton stays in the section titles.
 -->
+{#snippet facts()}
+	<div class="border-t-2 border-line-strong pt-4">
+		<p class="numeric text-2xl font-bold">
+			{m.home_from({ price: money(event.fromCents, event.currency, locale) })}
+		</p>
+		{#if limit}<p class="mt-1 text-muted">{limit}</p>{/if}
+	</div>
+{/snippet}
+
 <article class={hold ? 'pb-40 sm:pb-16' : 'pb-16'}>
 	<p
 		class="band-inset bg-band-hook py-2.5 text-lg font-bold tracking-wide text-band-text uppercase"
@@ -102,12 +111,14 @@
 	</header>
 
 	<!--
-		From 1024 px the room beside what a buyer weighs (desktop pass B2): the price and the limit,
-		then Share on the event page; that column stays in view while the plan scrolls. On a phone,
-		the same order in one column. A section's picker still comes after (slice b3).
+		From 1024 px (desktop pass B2): on the event page the room beside what a buyer weighs, the
+		price and the limit, then Share, a column that stays in view while the plan scrolls. On a
+		section's page the seat map leads and beside it the pick, the price and the limit, then the
+		room as the locator (`.picker`; the section page's two parts are its items).
+		On a phone, one column in the same order as before.
 	-->
-	<div class="page split mt-10">
-		<section aria-labelledby="room" class="min-w-0">
+	<div class={['page mt-10', page.params.section ? 'picker' : 'split']}>
+		<section aria-labelledby="room" class="picker-plan min-w-0">
 			<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
 				{m.plan_title()}
 			</h2>
@@ -126,18 +137,16 @@
 				/>
 			</div>
 		</section>
-		<div class="split-aside flex flex-col gap-10">
-			<div class="border-t-2 border-line-strong pt-4">
-				<p class="numeric text-2xl font-bold">
-					{m.home_from({ price: money(event.fromCents, event.currency, locale) })}
-				</p>
-				{#if limit}<p class="mt-1 text-muted">{limit}</p>{/if}
+		{#if page.params.section}
+			<div class="picker-facts">{@render facts()}</div>
+			{@render children()}
+		{:else}
+			<div class="split-aside flex flex-col gap-10">
+				{@render facts()}
+				{@render children()}
 			</div>
-			{#if !page.params.section}{@render children()}{/if}
-		</div>
+		{/if}
 	</div>
-
-	{#if page.params.section}{@render children()}{/if}
 
 	{#if hold}
 		<HoldBar

@@ -380,6 +380,43 @@
 	}
 
 	/*
+		Desktop pass B2, a section's picker: from 1024 px the seat map (or the standing places) is
+		the main column, from the top, so it is in the first view; beside it the pick and Hold
+		first, so they are in view beside the map, then the price and the limit, then the room as
+		the locator. Below 1024 px one column in the page's order: room, price, map, pick.
+	*/
+	.picker {
+		display: grid;
+		gap: 2rem;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (width >= 64rem) {
+		.picker {
+			grid-template-columns: minmax(0, 1fr) 22rem;
+			grid-template-rows: auto auto auto 1fr;
+			grid-template-areas:
+				'map pick'
+				'map facts'
+				'map plan'
+				'map .';
+			gap: 1.5rem 2rem;
+			align-items: start;
+		}
+		.picker-plan {
+			grid-area: plan;
+		}
+		.picker-facts {
+			grid-area: facts;
+		}
+		.picker-map {
+			grid-area: map;
+		}
+		.picker-pick {
+			grid-area: pick;
+		}
+	}
+
+	/*
 		Desktop pass B3: a table's look in one class, so a page's JavaScript does not carry it.
 		Wrap it in .table-wrap, which scrolls sideways on a narrow screen. Numbers take .num.
 	*/

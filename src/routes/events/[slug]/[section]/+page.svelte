@@ -189,7 +189,7 @@
 	<link rel="canonical" href={page.url.origin + page.url.pathname} />
 </svelte:head>
 
-<section id="section" aria-labelledby="section-title" class="page mt-8 scroll-mt-4">
+<section id="section" aria-labelledby="section-title" class="picker-map min-w-0 scroll-mt-4">
 	<h2 id="section-title" class="text-2xl font-bold">
 		{block.name}
 		<span class="font-normal text-muted"
@@ -246,9 +246,9 @@
 		count: tickets,
 		total: money(total, event.currency, locale)
 	})}
-	class="page mt-8"
+	class="picker-pick"
 >
-	<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
+	<p class="text-sm font-semibold text-danger empty:hidden" role="status">{notice}</p>
 	{#if hold}
 		<p class="mt-2 text-sm text-muted">{m.hold_active()}</p>
 	{:else if tickets}
