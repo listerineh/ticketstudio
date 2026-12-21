@@ -45,7 +45,7 @@ An admin logs in and lands in a console with the Studio's shell: a sidebar with 
 
 An admin finds any event on the platform, opens its admin page, unpublishes it with a reason, and reads what admins did. Ticketmesh's catalog grows the admin reads and the unpublish, inventory stops selling an unpublished event, and every admin action leaves an audit row written with the action.
 
-### Decisions this slice needs (proposed 2026-12-21, for the owner to confirm)
+### Decisions this slice needs (proposed 2026-12-21; all ten confirmed by the owner on 2026-12-21)
 
 1. **C21 lives in catalog, ordered by the event's date, latest first** (ties by id, cursor as C11's): `GET /v1/admin/events?status=&business=&q=&cursor=&limit=` answers C11's row plus `businessId`. `q` matches the name, case and accents ignored, 1–80 characters, escaped (no regular expression from the caller). Admins only.
 2. **Business names come from identity, not a copy in catalog:** C20 gains `ids=` (1–100 business ids, the same row shape), so the BFF names a page of events in one call. Catalog keeps no business names that could go stale.

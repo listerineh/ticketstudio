@@ -109,4 +109,4 @@ tests/admin.e2e.ts                         A1–A9 on both stacks; tests/desktop
 
 1. (Answered 2026-12-21: decisions 1–10 as proposed.)
 2. (Answered 2026-12-21: reports stay in F6, as decision 10 proposed.)
-3. Should the console be reachable on a phone as a full layout, or is desktop-first enough for admins (every page still works at 390 px either way)?
+3. (Answered 2026-12-21 with slice (b)'s decision 10: every console page works at 390 px with cards instead of tables, and is tested there; no phone-only design.)
