@@ -31,7 +31,8 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow flex flex-col gap-8 pt-8 pb-16 [--narrow:53rem]">
+<!-- The table at the column's width (desktop pass C3); the words above keep their measure. -->
+<div class="page flex flex-col gap-8 pt-8 pb-16">
 	<div class="flex flex-col items-start gap-4">
 		<Button href={link(codes)} variant="ghost">{m.results_back()}</Button>
 		<h1
@@ -44,19 +45,23 @@
 	</div>
 
 	{#if data.results === null}
-		<EmptyState title={m.results_error_title()} body={m.studio_error_body()}>
-			{#snippet action()}
-				<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
-					{m.studio_retry()}
-				</Button>
-			{/snippet}
-		</EmptyState>
+		<div class="max-w-[39rem]">
+			<EmptyState title={m.results_error_title()} body={m.studio_error_body()}>
+				{#snippet action()}
+					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+						{m.studio_retry()}
+					</Button>
+				{/snippet}
+			</EmptyState>
+		</div>
 	{:else if data.results.items.length === 0}
-		<EmptyState icon={ChartColumn} title={m.results_empty_title()} body={m.results_empty_body()}>
-			{#snippet action()}
-				<Button href={link(codes)} variant="outline">{m.results_empty_action()}</Button>
-			{/snippet}
-		</EmptyState>
+		<div class="max-w-[39rem]">
+			<EmptyState icon={ChartColumn} title={m.results_empty_title()} body={m.results_empty_body()}>
+				{#snippet action()}
+					<Button href={link(codes)} variant="outline">{m.results_empty_action()}</Button>
+				{/snippet}
+			</EmptyState>
+		</div>
 	{:else}
 		<!-- On a narrow screen the table scrolls sideways, so the region takes the keyboard's focus
 		     to scroll it (axe's scrollable-region-focusable); a labelled region is the WAI pattern. -->

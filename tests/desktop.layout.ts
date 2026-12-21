@@ -216,6 +216,22 @@ test('the Studio’s event pages start at the column’s edge, the sidebar under
 	expect((await codes.boundingBox())!.x).toBeGreaterThan(form.x + form.width);
 	await page.locator('.studio-column').evaluate((column) => (column.scrollTop = 400));
 	await expect(codes).toBeInViewport();
+	// The referral codes (C3): a table with the form to make one beside it, in the first screen.
+	await codes.click();
+	// One code at least, whatever the other specs have made on this event so far.
+	await page.getByRole('textbox', { name: /^Who it is for/ }).fill(`Desktop layout ${Date.now()}`);
+	await page.getByRole('button', { name: 'Create the code' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'created' })).toBeVisible();
+	await expect(page.getByRole('table', { name: 'Codes' }).getByRole('columnheader')).toHaveText([
+		'Code',
+		'Discount',
+		'Limit',
+		'Status'
+	]);
+	const list = (await page.getByRole('region', { name: 'Codes' }).boundingBox())!;
+	const label = page.getByRole('textbox', { name: /^Who it is for/ });
+	await expect(label).toBeInViewport();
+	expect((await label.boundingBox())!.x).toBeGreaterThan(list.x + list.width);
 	await checkPages(page, info, [
 		'/studio',
 		`/studio/events/${id}`,

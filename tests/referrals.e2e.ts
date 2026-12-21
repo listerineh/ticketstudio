@@ -27,7 +27,9 @@ async function openReferrals(page: Page, lang = '') {
 	await page.goto(`${lang}/studio/events/${await eventId()}`);
 }
 
-const codeRow = (page: Page, code: string) => page.locator(`li[data-code="${code}"]`);
+/** A code: its card, or from 1024 px its group of rows in the table (desktop pass C3). */
+const codeRow = (page: Page, code: string) =>
+	page.locator(`[data-code="${code}"]`).filter({ visible: true });
 /** The page's "Code … created" line; each code's share component has a status of its own. */
 const createdLine = (page: Page) =>
 	page.getByRole('status').filter({ hasText: /^Code .* created/ });
@@ -110,7 +112,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 					await page.getByRole('button', { name: 'Create the code' }).click();
 					await expect(createdLine(page)).toContainText('created');
 				}
-				await expect(page.locator('li[data-code]').first()).toBeVisible();
+				await expect(page.locator('[data-code]').filter({ visible: true }).first()).toBeVisible();
 				await page.addScriptTag({ path: axePath });
 				const found = await page.evaluate(async () => {
 					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
