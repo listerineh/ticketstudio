@@ -60,9 +60,13 @@ describe('the mocked notifier socket', () => {
 			ws.onmessage = (e) => {
 				got.push(JSON.parse(String(e.data)));
 				if (got.length === 1) {
-					// A second later the mock's simulated buyer has moved (venues.ts): a change.
-					vi.setSystemTime(Date.now() + 1000);
-					publishAvailability(mixedEvent, availabilityFor);
+					// The simulated buyer moves a seat a second but skips seats that are not free
+					// (venues.ts), so one second can leave the map as it was: step the clock until it
+					// changes. A fixed second made this test wait out its 5 s now and then (CI at 68a2f6c).
+					for (let step = 0; step < 100; step++) {
+						vi.setSystemTime(Date.now() + 1000);
+						if (publishAvailability(mixedEvent, availabilityFor).seq !== start.seq) break;
+					}
 				}
 				if (got.length === 2) {
 					ws.close();
