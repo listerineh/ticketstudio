@@ -39,7 +39,7 @@ export async function makeCode(
 		await page.getByLabel(/^Percentage off/).fill(String(percent));
 	}
 	await page.getByRole('button', { name: 'Create the code' }).click();
-	const row = page.locator(`li[data-code="${code}"]`);
+	const row = page.locator(`[data-code="${code}"]`).filter({ visible: true });
 	await expect(row).toBeVisible();
 	if (off) await turnOff(page, code);
 	return code;
@@ -48,7 +48,7 @@ export async function makeCode(
 /** Turns a code off from the list it is on. */
 export async function turnOff(page: Page, code: string) {
 	if (!page.url().includes('/referrals')) await referrals(page);
-	const row = page.locator(`li[data-code="${code}"]`);
+	const row = page.locator(`[data-code="${code}"]`).filter({ visible: true });
 	await row.getByRole('button', { name: `Turn off ${code}` }).click();
 	await expect(row.getByRole('button', { name: `Turn on ${code}` })).toBeVisible();
 }

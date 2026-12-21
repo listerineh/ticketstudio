@@ -228,6 +228,8 @@ test('the Studio’s event pages start at the column’s edge, the sidebar under
 		'Limit',
 		'Status'
 	]);
+	// Making the code kept the scroll at the form's button: the page as it opens.
+	await page.reload();
 	const list = (await page.getByRole('region', { name: 'Codes' }).boundingBox())!;
 	const label = page.getByRole('textbox', { name: /^Who it is for/ });
 	await expect(label).toBeInViewport();
