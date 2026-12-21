@@ -50,7 +50,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow pt-8 pb-16">
+<div class="page pt-8 pb-16">
 	<h1
 		class="font-display text-display-l leading-[var(--leading-display)] tracking-[var(--tracking-display)] uppercase"
 	>
@@ -58,7 +58,7 @@
 	</h1>
 
 	{#if data.holds.length}
-		<section aria-labelledby="held" class="mt-6">
+		<section aria-labelledby="held" class="mt-6 max-w-[39rem]">
 			<h2 id="held" class="sr-only">{m.orders_held()}</h2>
 			<ul class="flex flex-col gap-3">
 				{#each data.holds as h (h.holdId)}
@@ -83,21 +83,66 @@
 		{#if loading}
 			<Skeleton lines={6} label={m.orders_loading()} />
 		{:else if data.orders === null}
-			<EmptyState title={m.orders_error_title()} body={m.orders_error_body()}>
-				{#snippet action()}
-					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
-						{m.orders_retry()}
-					</Button>
-				{/snippet}
-			</EmptyState>
+			<!-- The empty and error states keep the narrow measure; only the table runs wide. -->
+			<div class="max-w-[39rem]">
+				<EmptyState title={m.orders_error_title()} body={m.orders_error_body()}>
+					{#snippet action()}
+						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+							{m.orders_retry()}
+						</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else if data.orders.length === 0 && !data.older}
-			<EmptyState icon={Ticket} title={m.orders_empty_title()} body={m.orders_empty_body()}>
-				{#snippet action()}
-					<Button href={link('/')}>{m.orders_empty_action()}</Button>
-				{/snippet}
-			</EmptyState>
+			<div class="max-w-[39rem]">
+				<EmptyState icon={Ticket} title={m.orders_empty_title()} body={m.orders_empty_body()}>
+					{#snippet action()}
+						<Button href={link('/')}>{m.orders_empty_action()}</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else}
-			<ul class="border-t-2 border-line-strong">
+			<!--
+				From 1024 px a table (desktop pass B3 and B5): a column for each fact, so the orders read
+				across; the event's name opens the order and the whole row is its target. Below, the
+				cards. Both are in the HTML; CSS shows one.
+			-->
+			<div class="table-wrap hidden lg:block">
+				<table class="table" aria-labelledby="orders">
+					<thead>
+						<tr>
+							<th scope="col">{m.orders_col_date()}</th>
+							<th scope="col">{m.orders_col_event()}</th>
+							<th scope="col">{m.orders_col_venue()}</th>
+							<th scope="col">{m.orders_col_tickets()}</th>
+							<th scope="col">{m.orders_col_status()}</th>
+							<th scope="col" class="num">{m.orders_col_total()}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.orders as o (o.orderId)}
+							{@const s = STATUS[o.status]}
+							<tr class="relative {s.settled ? 'text-muted' : ''}" data-status={o.status}>
+								<td class="whitespace-nowrap"
+									>{o.event ? eventDate(o.event.startsAt, locale) : ''}</td
+								>
+								<th scope="row" class="font-bold {s.settled ? '' : 'text-text'}">
+									<a
+										href={link(`/orders/${o.orderId}`)}
+										class="underline-offset-4 after:absolute after:inset-0 hover:underline"
+										>{o.event?.name ?? m.orders_some_event()}</a
+									>
+								</th>
+								<td>{o.event ? `${o.event.venue}, ${o.event.city}` : ''}</td>
+								<td>{o.lines.join(', ')}</td>
+								<td><Badge tone={s.tone}>{s.label()}</Badge></td>
+								<td class="num font-bold">{total(o.totalCents, o.currency)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<ul class="border-t-2 border-line-strong lg:hidden">
 				{#each data.orders as o (o.orderId)}
 					{@const s = STATUS[o.status]}
 					<li

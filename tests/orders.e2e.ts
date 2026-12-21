@@ -10,7 +10,9 @@ const balcon = `${EVENT}/balcon`;
 const ORDER = /\/orders\/[0-9a-f-]{36}$/;
 const name = (id: string) => id.replace(/^balcon-/, 'Balcón ');
 const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
-const list = (page: Page) => page.getByRole('region', { name: 'My tickets' }).getByRole('listitem');
+// An order's row: a card below 1024 px, a table row from there (desktop pass B5); one shows.
+const list = (page: Page) =>
+	page.getByRole('region', { name: 'My tickets' }).locator('[data-status]:visible');
 
 async function freeSeats(page: Page, count: number): Promise<string[]> {
 	await page.goto(balcon);

@@ -168,6 +168,20 @@ test('a buyer’s pages start under the logo: the hold, checkout, the order, My 
 	await expect(back).toBeInViewport();
 	expect((await back.boundingBox())!.x).toBeGreaterThan(tickets.x + tickets.width);
 	await checkPages(page, info, [new URL(page.url()).pathname, '/orders']);
+	// My tickets from 1024 px: a table with its columns, the order a row whose name opens it.
+	await page.goto('/orders');
+	const table = page.getByRole('table', { name: 'My tickets' });
+	await expect(table.getByRole('columnheader')).toHaveText([
+		'Date',
+		'Event',
+		'Venue',
+		'Tickets',
+		'Status',
+		'Total'
+	]);
+	await expect(table.getByRole('row')).toHaveCount(2);
+	await table.getByRole('row').nth(1).getByRole('link').click();
+	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 });
 
 test('the Studio’s event pages start at the column’s edge, the sidebar under the logo', async ({
