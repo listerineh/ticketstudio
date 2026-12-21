@@ -16,8 +16,8 @@ test('an admin logs in and lands in the console', async ({ page }) => {
 	await expect(
 		page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Businesses' })
 	).toHaveAttribute('aria-current', 'page');
-	// The bar names the area, as in the Studio.
-	await expect(page.getByRole('banner').getByText('Admin', { exact: true })).toBeVisible();
+	// The bar names the area beside the logo, as in the Studio (the links to Admin are not it).
+	await expect(page.getByRole('banner').locator('span', { hasText: /^Admin$/ })).toBeVisible();
 });
 
 test('the console speaks Spanish too', async ({ page }) => {
