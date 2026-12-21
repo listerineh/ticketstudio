@@ -5,7 +5,14 @@
  */
 import { http, HttpResponse } from 'msw';
 import { sample } from './fixtures.js';
-import { addUser, createBusiness, findUser, issueTokens, refresh } from './accounts.js';
+import {
+	addUser,
+	createBusiness,
+	findUser,
+	issueTokens,
+	listBusinesses,
+	refresh
+} from './accounts.js';
 import type { z } from 'zod';
 import {
 	EVENT_PAGE,
@@ -17,6 +24,7 @@ import {
 	OrderFromHold,
 	OrderQuoteInput,
 	VENUE_PAGE,
+	BUSINESS_PAGE,
 	VenueInput,
 	VenueUpdate,
 	REFERRAL_PAGE,
@@ -161,6 +169,24 @@ export const handlers = [
 		const business = createBusiness(body.name.trim(), body.member);
 		if (!business) return errorResponse(409, 'email_taken', 'email already registered');
 		return HttpResponse.json(business, { status: 201 });
+	}),
+	// C20: every business, the newest first, for admins.
+	http.get(`${GATEWAY}/v1/admin/businesses`, ({ request }) => {
+		const roles = claimsOf(request)?.roles ?? [];
+		if (!roles.length) return errorResponse(401, 'unauthorized', 'missing bearer token');
+		if (!roles.includes('admin')) return errorResponse(403, 'insufficient_role', 'admin only');
+		const query = new URL(request.url).searchParams;
+		const limit = Number(query.get('limit') ?? BUSINESS_PAGE.default);
+		if (!Number.isInteger(limit) || limit < BUSINESS_PAGE.min || limit > BUSINESS_PAGE.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`limit: ${BUSINESS_PAGE.min} to ${BUSINESS_PAGE.max}`
+			);
+		const page = listBusinesses(limit, query.get('cursor'));
+		return page
+			? HttpResponse.json(page)
+			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 	}),
 
 	// Public reads: published events only; a draft is not found (C1, owner 2026-12-09).

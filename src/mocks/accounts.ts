@@ -22,6 +22,7 @@ import {
 	mockJwt,
 	sample
 } from './fixtures.js';
+import type { BusinessSummary } from '#lib/api/schemas.js';
 
 export interface MockUser {
 	id: string;
@@ -52,7 +53,8 @@ export const REFRESH_TTL_SECONDS = 30 * 24 * 3600;
 const users = new Map<string, MockUser>();
 const refreshTokens = new Map<string, RefreshToken>();
 const revokedFamilies = new Set<string>();
-const businesses = new Map<string, { id: string; name: string }>();
+/** C8's businesses, with their first member and when they were made (C20). */
+const businesses = new Map<string, BusinessSummary>();
 let accessTtlSeconds = 900;
 let graceMs = 5000;
 
@@ -70,6 +72,12 @@ export const debutMember = { email: 'debut@sample.test', password: 'sample-passw
  * the member of a third, where the wizard's e2e makes its drafts, and of a fourth, where the
  * 3-minute walkthrough publishes its first event.
  */
+/** A seeded business, made on the given day of December 2026 at noon UTC. */
+function seedBusiness(id: string, name: string, memberId: string, email: string, day: number) {
+	const createdAt = `2026-12-${String(day).padStart(2, '0')}T12:00:00Z`;
+	businesses.set(id, { id, name, member: { id: memberId, email }, createdAt });
+}
+
 export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: number } = {}) {
 	users.clear();
 	refreshTokens.clear();
@@ -88,31 +96,46 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 		roles: ['business'],
 		businessId: sample.business.id
 	});
-	businesses.set(sample.business.id, { id: sample.business.id, name: sample.business.name });
+	seedBusiness(sample.business.id, sample.business.name, ORGANIZER_ID, sample.organizer.email, 1);
 	users.set(quietMember.email, {
 		id: QUIET_MEMBER_ID,
 		password: quietMember.password,
 		roles: ['business'],
 		businessId: QUIET_BUSINESS_ID
 	});
-	businesses.set(QUIET_BUSINESS_ID, { id: QUIET_BUSINESS_ID, name: 'Quiet stage (sample data)' });
+	seedBusiness(
+		QUIET_BUSINESS_ID,
+		'Quiet stage (sample data)',
+		QUIET_MEMBER_ID,
+		quietMember.email,
+		2
+	);
 	users.set(workshopMember.email, {
 		id: WORKSHOP_MEMBER_ID,
 		password: workshopMember.password,
 		roles: ['business'],
 		businessId: WORKSHOP_BUSINESS_ID
 	});
-	businesses.set(WORKSHOP_BUSINESS_ID, {
-		id: WORKSHOP_BUSINESS_ID,
-		name: 'Draft workshop (sample data)'
-	});
+	seedBusiness(
+		WORKSHOP_BUSINESS_ID,
+		'Draft workshop (sample data)',
+		WORKSHOP_MEMBER_ID,
+		workshopMember.email,
+		3
+	);
 	users.set(debutMember.email, {
 		id: DEBUT_MEMBER_ID,
 		password: debutMember.password,
 		roles: ['business'],
 		businessId: DEBUT_BUSINESS_ID
 	});
-	businesses.set(DEBUT_BUSINESS_ID, { id: DEBUT_BUSINESS_ID, name: 'First night (sample data)' });
+	seedBusiness(
+		DEBUT_BUSINESS_ID,
+		'First night (sample data)',
+		DEBUT_MEMBER_ID,
+		debutMember.email,
+		4
+	);
 	users.set(admin.email, { id: ADMIN_ID, password: admin.password, roles: ['admin'] });
 }
 resetAccounts();
@@ -185,8 +208,13 @@ export function refresh(token: string, now = Date.now()): TokenPair | null {
 /** C8. Null when the member's email has an account. */
 export function createBusiness(name: string, member: { email: string; password: string }) {
 	if (users.has(member.email)) return null;
-	const business = { id: crypto.randomUUID(), name };
 	const memberId = crypto.randomUUID();
+	const business = {
+		id: crypto.randomUUID(),
+		name,
+		member: { id: memberId, email: member.email },
+		createdAt: new Date().toISOString()
+	};
 	businesses.set(business.id, business);
 	users.set(member.email, {
 		id: memberId,
@@ -194,5 +222,45 @@ export function createBusiness(name: string, member: { email: string; password: 
 		roles: ['business'],
 		businessId: business.id
 	});
-	return { ...business, member: { id: memberId, email: member.email } };
+	return { id: business.id, name: business.name, member: business.member };
+}
+
+function readCursor(cursor: string): [string, string] | null {
+	try {
+		const value: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+		return Array.isArray(value) &&
+			value.length === 2 &&
+			value.every((v) => typeof v === 'string') &&
+			!Number.isNaN(Date.parse(value[0]))
+			? [value[0], value[1]]
+			: null;
+	} catch {
+		return null;
+	}
+}
+
+const cursorOf = (b: BusinessSummary) =>
+	Buffer.from(JSON.stringify([b.createdAt, b.id])).toString('base64url');
+
+/**
+ * C20, `GET /v1/admin/businesses`: `limit` businesses after the cursor, the newest first (ties
+ * by id), and the next page's cursor while more are left; `null` for a cursor that does not
+ * read (400).
+ */
+export function listBusinesses(
+	limit: number,
+	cursor: string | null
+): { items: BusinessSummary[]; nextCursor: string | null } | null {
+	const from = cursor === null ? null : readCursor(cursor);
+	if (cursor !== null && !from) return null;
+	const all = [...businesses.values()]
+		.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id.localeCompare(a.id))
+		.filter(
+			(b) =>
+				!from ||
+				Date.parse(b.createdAt) < Date.parse(from[0]) ||
+				(Date.parse(b.createdAt) === Date.parse(from[0]) && b.id < from[1])
+		);
+	const items = all.slice(0, limit);
+	return { items, nextCursor: all.length > limit ? cursorOf(items[items.length - 1]) : null };
 }

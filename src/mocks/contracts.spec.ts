@@ -98,6 +98,16 @@ describe('the mock keeps the contract', () => {
 		});
 		expect(business.status).toBe(201);
 		expectContract('admin.business', business.body);
+		const businesses = await call('GET', '/v1/admin/businesses?limit=2', {
+			buyer: adminToken.access_token
+		});
+		expect(businesses.status).toBe(200);
+		expectContract('admin.business-page', businesses.body);
+		expectContract(
+			'error',
+			(await call('GET', '/v1/admin/businesses?cursor=nope', { buyer: adminToken.access_token }))
+				.body
+		);
 		expectContract('catalog.event-page', (await call('GET', '/v1/events')).body);
 		expectContract('catalog.event-page', (await call('GET', '/v1/events?city=quito&limit=1')).body);
 		expectContract('catalog.city-list', (await call('GET', '/v1/events/cities')).body);

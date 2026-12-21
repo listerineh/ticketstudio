@@ -87,6 +87,16 @@ export const Business = z.object({
 });
 export type Business = z.infer<typeof Business>;
 
+/** C20: a business as the admin's list shows it, with its first member and when it was made. */
+export const BusinessSummary = Business.extend({ createdAt: timestamp });
+export type BusinessSummary = z.infer<typeof BusinessSummary>;
+export const BusinessPage = z.object({
+	items: z.array(BusinessSummary),
+	nextCursor: z.string().min(1).nullable()
+});
+export type BusinessPage = z.infer<typeof BusinessPage>;
+export const BUSINESS_PAGE = { min: 1, max: 100, default: 20 } as const;
+
 // ── catalog: /v1/events ───────────────────────────────────────────────────────────────────
 
 // Layout v1 (today's seeded events): sections of rows × seats.

@@ -16,6 +16,7 @@ import {
 	AccessToken,
 	ActiveHolds,
 	Business,
+	BusinessPage,
 	BusinessEventPage,
 	BusinessEventPageV1,
 	Availability,
@@ -115,6 +116,19 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			'A business an admin created, with its first member: that account logs in with role business and a business_id claim.',
 		schema: Business,
 		example: sample.business
+	},
+	{
+		name: 'admin.business-page',
+		contract: 'C20',
+		sentBy: ['GET /v1/admin/businesses → 200'],
+		description:
+			'Every business on the platform, newest first: a page of businesses, each with its first member and when it was made, and the opaque cursor of the next page or null. `limit` is 1 to 100, 20 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+		schema: BusinessPage,
+		example: {
+			items: [{ ...sample.business, createdAt: '2026-12-01T12:00:00Z' }],
+			nextCursor:
+				'WyIyMDI2LTEyLTAxVDEyOjAwOjAwWiIsImMwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSJd'
+		}
 	},
 	{
 		name: 'catalog.event',
