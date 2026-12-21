@@ -46,6 +46,9 @@ export async function menu(page: Page) {
  */
 export async function account(page: Page) {
 	const side = page.locator('.side');
+	const button = page.getByRole('banner').getByRole('button', { name: /^(Menu|Menú)$/ });
+	// Wait for the page to show one of them: right after a login lands, neither may be painted yet.
+	await expect(side.or(button).first()).toBeVisible();
 	if (await side.isVisible()) return side;
 	return menu(page);
 }

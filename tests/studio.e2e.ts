@@ -112,7 +112,7 @@ test.describe('the sample business’s list (mock)', () => {
 			await expect(rows(page).nth(1)).toContainText(/[\d,]+ of [\d,]+ left/);
 			await page.getByRole('link', { name: 'Show more' }).click();
 			await expect(rows(page)).toHaveCount(2);
-			await expect(page.getByText('Sample band live (sample data)')).toBeVisible();
+			await expect(rows(page).filter({ hasText: 'Sample band live (sample data)' })).toHaveCount(1);
 			await expect(page.getByRole('link', { name: 'Show more' })).toHaveCount(0);
 			await expect(page.getByRole('link', { name: 'Newest events' })).toBeVisible();
 			await context.close();
