@@ -85,68 +85,83 @@
 		</p>
 	</div>
 
-	<dl class="grid gap-x-6 gap-y-4 border-y-2 border-line-strong py-5 sm:grid-cols-[12rem_1fr]">
-		<dt class="font-semibold">{m.wizard_review_when()}</dt>
-		<dd>{eventDate(event.startsAt, locale)}</dd>
-		<dt class="font-semibold">{m.wizard_review_where()}</dt>
-		<dd>{event.venue ? `${event.venue.name}, ${event.venue.city}` : '—'}</dd>
-		{#if onSale}
-			<dt class="font-semibold">{m.studio_event_left()}</dt>
-			<dd class="numeric font-bold">
-				{#if data.left === null}
-					<span aria-hidden="true">—</span><span class="sr-only">{m.studio_left_unknown()}</span>
-				{:else}
-					{m.studio_left({ left: count(data.left), capacity: count(event.capacity) })}
-				{/if}
-			</dd>
-		{/if}
-	</dl>
-
-	{#if onSale}
-		<section aria-labelledby="event-share" class="flex flex-col gap-4">
-			<h2 id="event-share" class="font-display text-2xl uppercase">{m.studio_event_share()}</h2>
-			<p class="text-sm text-muted">{m.studio_event_share_hint()}</p>
-			<ShareLink url={data.publicUrl} title={event.name}>
-				{#snippet actions()}
-					<Button href={link(`/events/${event.slug}`)} variant="ghost"
-						>{m.studio_event_public_page()}</Button
-					>
-					<Button href={link(`/studio/events/${event.id}/referrals`)} variant="outline"
-						>{m.studio_event_referrals()}</Button
-					>
-					<Button href={link(`/studio/events/${event.id}/referrals/results`)} variant="ghost"
-						>{m.studio_event_referral_results()}</Button
-					>
-				{/snippet}
-			</ShareLink>
-		</section>
-
-		<section aria-labelledby="event-details" class="flex flex-col gap-6">
-			<div class="flex flex-col gap-2">
-				<h2 id="event-details" class="font-display text-2xl uppercase">
-					{m.studio_event_details()}
-				</h2>
-				<p class="max-w-[60ch] text-muted">{m.studio_event_details_hint()}</p>
-			</div>
-			<SaveStatus
-				state={form?.failure === 'conflict' && saver.state === 'conflict' ? 'idle' : saver.state}
-				reloadHref={page.url.pathname}
-			/>
-			<form
-				method="POST"
-				action="?/details"
-				class="flex flex-col gap-8"
-				use:enhance={submit}
-				{@attach saver.watch}
+	<!--
+		From 1024 px (desktop pass C2, C4) the details form is the main column, at a form's measure,
+		and beside it the facts, Share and the links stay in view while the form scrolls. The aside
+		comes first in the HTML, so a phone keeps the facts and Share above the form; on a wide
+		screen it moves to the right. A cancelled event has no form: the facts alone.
+	-->
+	<div class={onSale ? 'split' : 'max-w-[40rem]'}>
+		<div class={onSale ? 'split-aside flex flex-col gap-10 lg:order-2' : ''}>
+			<dl
+				class="grid gap-x-6 gap-y-4 border-y-2 border-line-strong py-5 sm:grid-cols-[12rem_1fr] lg:grid-cols-[8rem_1fr]"
 			>
-				<DetailsFields {values} {issues} />
-				<input type="hidden" name="version" value={saver.version} />
-				<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
-				{#if form && 'saved' in form}
-					<p role="status" class="font-semibold">{m.wizard_autosave_saved()}</p>
+				<dt class="font-semibold">{m.wizard_review_when()}</dt>
+				<dd>{eventDate(event.startsAt, locale)}</dd>
+				<dt class="font-semibold">{m.wizard_review_where()}</dt>
+				<dd>{event.venue ? `${event.venue.name}, ${event.venue.city}` : '—'}</dd>
+				{#if onSale}
+					<dt class="font-semibold">{m.studio_event_left()}</dt>
+					<dd class="numeric font-bold">
+						{#if data.left === null}
+							<span aria-hidden="true">—</span><span class="sr-only">{m.studio_left_unknown()}</span
+							>
+						{:else}
+							{m.studio_left({ left: count(data.left), capacity: count(event.capacity) })}
+						{/if}
+					</dd>
 				{/if}
-				<div><Button type="submit" loading={busy}>{m.studio_event_save()}</Button></div>
-			</form>
-		</section>
-	{/if}
+			</dl>
+
+			{#if onSale}
+				<section aria-labelledby="event-share" class="flex flex-col gap-4">
+					<h2 id="event-share" class="font-display text-2xl uppercase">{m.studio_event_share()}</h2>
+					<p class="text-sm text-muted">{m.studio_event_share_hint()}</p>
+					<ShareLink url={data.publicUrl} title={event.name}>
+						{#snippet actions()}
+							<Button href={link(`/events/${event.slug}`)} variant="ghost"
+								>{m.studio_event_public_page()}</Button
+							>
+							<Button href={link(`/studio/events/${event.id}/referrals`)} variant="outline"
+								>{m.studio_event_referrals()}</Button
+							>
+							<Button href={link(`/studio/events/${event.id}/referrals/results`)} variant="ghost"
+								>{m.studio_event_referral_results()}</Button
+							>
+						{/snippet}
+					</ShareLink>
+				</section>
+			{/if}
+		</div>
+
+		{#if onSale}
+			<section aria-labelledby="event-details" class="flex max-w-[40rem] flex-col gap-6">
+				<div class="flex flex-col gap-2">
+					<h2 id="event-details" class="font-display text-2xl uppercase">
+						{m.studio_event_details()}
+					</h2>
+					<p class="max-w-[60ch] text-muted">{m.studio_event_details_hint()}</p>
+				</div>
+				<SaveStatus
+					state={form?.failure === 'conflict' && saver.state === 'conflict' ? 'idle' : saver.state}
+					reloadHref={page.url.pathname}
+				/>
+				<form
+					method="POST"
+					action="?/details"
+					class="flex flex-col gap-8"
+					use:enhance={submit}
+					{@attach saver.watch}
+				>
+					<DetailsFields {values} {issues} />
+					<input type="hidden" name="version" value={saver.version} />
+					<StepResult failure={form?.failure} reloadHref={page.url.pathname} />
+					{#if form && 'saved' in form}
+						<p role="status" class="font-semibold">{m.wizard_autosave_saved()}</p>
+					{/if}
+					<div><Button type="submit" loading={busy}>{m.studio_event_save()}</Button></div>
+				</form>
+			</section>
+		{/if}
+	</div>
 </div>

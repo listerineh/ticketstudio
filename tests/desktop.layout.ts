@@ -205,6 +205,17 @@ test('the Studio’s event pages start at the column’s edge, the sidebar under
 		/\/studio\/events\/[0-9a-f-]{36}$/
 	);
 	const id = await eventId();
+	// An event's page (C2): the details form on the left at a form's measure, and beside it the
+	// facts, Share and the links, which stay in view while the column scrolls.
+	await page.goto(`/studio/events/${id}`);
+	const details = page.getByRole('region', { name: 'Details' });
+	const codes = page.getByRole('link', { name: 'Referral codes' });
+	await expect(codes).toBeInViewport();
+	const form = (await details.boundingBox())!;
+	expect(form.width).toBeLessThanOrEqual(640);
+	expect((await codes.boundingBox())!.x).toBeGreaterThan(form.x + form.width);
+	await page.locator('.studio-column').evaluate((column) => (column.scrollTop = 400));
+	await expect(codes).toBeInViewport();
 	await checkPages(page, info, [
 		'/studio',
 		`/studio/events/${id}`,
