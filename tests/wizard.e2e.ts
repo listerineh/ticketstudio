@@ -267,10 +267,9 @@ test('a draft saves itself, resumes where it was left on another device, and a s
 	await logInAs(other);
 	// Other tests make drafts in parallel, so this one may be off the first page: check that a
 	// draft's row links to where it resumes, then follow this draft's link.
-	await expect(other.locator('li[data-status="draft"]').first().getByRole('link')).toHaveAttribute(
-		'href',
-		/\/studio\/events\/[0-9a-f-]{36}$/
-	);
+	await expect(
+		other.locator('[data-status="draft"]').filter({ visible: true }).first().getByRole('link')
+	).toHaveAttribute('href', /\/studio\/events\/[0-9a-f-]{36}$/);
 	await other.goto(`/studio/events/${id}`);
 	await expect(other).toHaveURL(new RegExp(`${id}/edit/prices$`));
 	await other.getByRole('textbox', { name: 'Section', exact: true }).fill('15');
@@ -430,7 +429,7 @@ test.describe('e3: a published event’s page in the Studio', () => {
 		// that an event on sale links to its Studio page.
 		await page.goto('/studio');
 		await expect(
-			page.locator('li[data-status="published"]').first().getByRole('link')
+			page.locator('[data-status="published"]').filter({ visible: true }).first().getByRole('link')
 		).toHaveAttribute('href', /\/studio\/events\/[0-9a-f-]{36}$/);
 
 		await page.goto(`/studio/events/${id}`);

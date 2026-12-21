@@ -190,6 +190,20 @@ test('the Studio’s event pages start at the column’s edge, the sidebar under
 	await page.goto('/auth/login');
 	await logIn(page, ORGANIZER);
 	await expect(page).toHaveURL(/\/studio$/);
+	// The events from 1024 px (C1): a table with its columns at the column's edge, each row a link.
+	const events = page.getByRole('table', { name: 'Your events' });
+	await expect(events.getByRole('columnheader')).toHaveText([
+		'Date',
+		'Event',
+		'Venue',
+		'Tickets left',
+		'Status'
+	]);
+	await expect(page.getByRole('list').filter({ has: page.locator('[data-status]') })).toBeHidden();
+	await expect(events.getByRole('row').nth(1).getByRole('link')).toHaveAttribute(
+		'href',
+		/\/studio\/events\/[0-9a-f-]{36}$/
+	);
 	const id = await eventId();
 	await checkPages(page, info, [
 		'/studio',
@@ -227,6 +241,19 @@ test('the Studio’s venues, a new event and the wizard start at the column’s 
 	await page.getByRole('button', { name: 'Create the draft' }).click();
 	await expect(page).toHaveURL(/\/studio\/events\/[0-9a-f-]{36}\/edit\/layout$/);
 	const layout = new URL(page.url()).pathname;
+
+	// The venues from 1024 px (C1): a table whose rows open their editor.
+	await page.goto('/studio/venues');
+	const venues = page.getByRole('table', { name: 'Venues' });
+	await expect(venues.getByRole('columnheader')).toHaveText([
+		'Venue',
+		'City',
+		'Layouts',
+		'Last changed'
+	]);
+	// Other tests add venues in parallel, so the first row is not always this one: it opens an editor.
+	await venues.getByRole('row').nth(1).getByRole('link').first().click();
+	await expect(page).toHaveURL(/\/studio\/venues\/[0-9a-f-]{36}$/);
 
 	await checkPages(page, info, [
 		'/studio/venues',

@@ -23,7 +23,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow pt-8 pb-16">
+<div class="page pt-8 pb-16">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
 			<h1
@@ -41,23 +41,71 @@
 	<section aria-labelledby="venues" class="mt-8">
 		<h2 id="venues" class="sr-only">{m.venues_title()}</h2>
 		{#if data.venues === null}
-			<EmptyState title={m.venues_error_title()} body={m.studio_error_body()}>
-				{#snippet action()}
-					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
-						{m.studio_retry()}
-					</Button>
-				{/snippet}
-			</EmptyState>
+			<div class="max-w-[39rem]">
+				<EmptyState title={m.venues_error_title()} body={m.studio_error_body()}>
+					{#snippet action()}
+						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+							{m.studio_retry()}
+						</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else if data.venues.length === 0 && !data.more}
-			<EmptyState icon={Building2} title={m.venues_empty_title()} body={m.venues_empty_body()}>
-				{#snippet action()}
-					<Button href={link('/studio/venues/new')}>{m.venues_add()}</Button>
-				{/snippet}
-			</EmptyState>
+			<div class="max-w-[39rem]">
+				<EmptyState icon={Building2} title={m.venues_empty_title()} body={m.venues_empty_body()}>
+					{#snippet action()}
+						<Button href={link('/studio/venues/new')}>{m.venues_add()}</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else}
-			<ul class="border-t-2 border-line-strong" aria-labelledby="venues">
+			<!--
+				From 1024 px a table (desktop pass C1), as the events: the name opens the venue's editor
+				and the whole row is its target; a venue with no pin links to its location above that.
+			-->
+			<div class="table-wrap hidden lg:block">
+				<table class="table" aria-labelledby="venues">
+					<thead>
+						<tr>
+							<th scope="col">{m.venues_col_name()}</th>
+							<th scope="col">{m.venues_col_city()}</th>
+							<th scope="col" class="num">{m.venues_col_layouts()}</th>
+							<th scope="col">{m.venues_col_updated()}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.venues as v (v.id)}
+							<tr class="relative" data-venue={v.id}>
+								<th scope="row" class="font-bold">
+									<a
+										href={link(`/studio/venues/${v.id}`)}
+										class="underline-offset-4 after:absolute after:inset-0 hover:underline"
+										>{v.name}</a
+									>
+								</th>
+								<td>
+									{v.city}
+									{#if !v.located}
+										<a
+											href={link(`/studio/venues/${v.id}#location`)}
+											class="relative z-10 block text-sm font-semibold underline underline-offset-4"
+											>{m.venues_row_no_location()}</a
+										>
+									{/if}
+								</td>
+								<td class="num">{v.layouts}</td>
+								<td class="whitespace-nowrap">{date(v.updatedAt)}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<ul class="border-t-2 border-line-strong lg:hidden" aria-labelledby="venues">
 				{#each data.venues as v (v.id)}
-					<li class="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-line py-4">
+					<li
+						data-venue={v.id}
+						class="flex flex-wrap items-start gap-x-4 gap-y-1 border-b border-line py-4"
+					>
 						<div class="min-w-0 flex-1">
 							<h3 class="text-lg font-bold">
 								<a href={link(`/studio/venues/${v.id}`)} class="underline-offset-4 hover:underline"

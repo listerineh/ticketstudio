@@ -127,7 +127,7 @@ test.describe('F4 b3: a venue’s location', () => {
 		const name = unique('Pin');
 		const venue = await createVenue(page, name);
 		await page.goto('/studio/venues');
-		const row = page.getByRole('listitem').filter({ hasText: name });
+		const row = page.locator('[data-venue]:visible').filter({ hasText: name });
 		await row.getByRole('link', { name: 'No location: add one' }).click();
 		await expect(page).toHaveURL(new RegExp(`${new URL(venue).pathname}#location$`));
 		await page.getByRole('textbox', { name: 'Latitude' }).fill('-2.8972345');
@@ -140,7 +140,7 @@ test.describe('F4 b3: a venue’s location', () => {
 		await page.goto('/studio/venues');
 		await expect(
 			page
-				.getByRole('listitem')
+				.locator('[data-venue]:visible')
 				.filter({ hasText: name })
 				.getByRole('link', { name: /No location/ })
 		).toHaveCount(0);

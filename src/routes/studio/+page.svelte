@@ -41,7 +41,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow pt-8 pb-16">
+<div class="page pt-8 pb-16">
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
 			<h1
@@ -63,21 +63,81 @@
 		{#if loading}
 			<Skeleton lines={6} label={m.studio_loading()} />
 		{:else if data.events === null}
-			<EmptyState title={m.studio_error_title()} body={m.studio_error_body()}>
-				{#snippet action()}
-					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
-						{m.studio_retry()}
-					</Button>
-				{/snippet}
-			</EmptyState>
+			<div class="max-w-[39rem]">
+				<EmptyState title={m.studio_error_title()} body={m.studio_error_body()}>
+					{#snippet action()}
+						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+							{m.studio_retry()}
+						</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else if data.events.length === 0 && !data.more}
-			<EmptyState icon={CalendarPlus} title={m.studio_empty_title()} body={m.studio_empty_body()}>
-				{#snippet action()}
-					<Button href={link('/studio/events/new')}>{m.studio_create()}</Button>
-				{/snippet}
-			</EmptyState>
+			<div class="max-w-[39rem]">
+				<EmptyState icon={CalendarPlus} title={m.studio_empty_title()} body={m.studio_empty_body()}>
+					{#snippet action()}
+						<Button href={link('/studio/events/new')}>{m.studio_create()}</Button>
+					{/snippet}
+				</EmptyState>
+			</div>
 		{:else}
-			<ul class="border-t-2 border-line-strong">
+			<!--
+				From 1024 px a table (desktop pass C1): the events read across, the name opens the event's
+				Studio page and the whole row is its target. Below, the cards. Both are in the HTML; CSS
+				shows one, as on My tickets.
+			-->
+			<div class="table-wrap hidden lg:block">
+				<table class="table" aria-labelledby="events">
+					<thead>
+						<tr>
+							<th scope="col">{m.studio_col_date()}</th>
+							<th scope="col">{m.studio_col_event()}</th>
+							<th scope="col">{m.studio_col_venue()}</th>
+							<th scope="col">{m.studio_col_left()}</th>
+							<th scope="col">{m.studio_col_status()}</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each data.events as e (e.id)}
+							{@const s = STATUS[e.status]}
+							<tr class="relative" data-status={e.status}>
+								<td class="whitespace-nowrap">{eventDate(e.startsAt, locale)}</td>
+								<th scope="row" class="font-bold">
+									<a
+										href={link(`/studio/events/${e.id}`)}
+										data-sveltekit-preload-data="off"
+										class="underline-offset-4 after:absolute after:inset-0 hover:underline"
+										>{e.name}</a
+									>
+								</th>
+								<td>{e.venue ? `${e.venue}, ${e.city}` : ''}</td>
+								<td class="whitespace-nowrap">
+									{#if e.status === 'draft'}
+										<span class="text-sm text-muted">{m.studio_not_on_sale()}</span>
+									{:else if e.left === null}
+										<span aria-hidden="true">—</span><span class="sr-only"
+											>{m.studio_left_unknown()}</span
+										>
+									{:else}
+										<span class="numeric font-bold"
+											>{m.studio_left({ left: count(e.left), capacity: count(e.capacity) })}</span
+										>
+										<!-- What is sold, at a glance; the words above say it for everyone. -->
+										<span class="mt-1.5 block h-1 w-32 bg-line" aria-hidden="true">
+											<span
+												class="block h-full bg-text"
+												style:width="{e.capacity ? ((e.capacity - e.left) / e.capacity) * 100 : 0}%"
+											></span>
+										</span>
+									{/if}
+								</td>
+								<td><Badge tone={s.tone}>{s.label()}</Badge></td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<ul class="border-t-2 border-line-strong lg:hidden">
 				{#each data.events as e (e.id)}
 					{@const s = STATUS[e.status]}
 					<li

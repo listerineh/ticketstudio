@@ -24,11 +24,9 @@ const emptyBusiness = async () =>
 	REAL
 		? createBusinessAccount(GATEWAY, ADMIN, `E2E empty business ${Date.now().toString(36)}`)
 		: { email: 'quiet@sample.test', password: 'sample-password-1' };
+/** The list's events: the table's rows from 1024 px, the cards below it (desktop pass C1). */
 const rows = (page: Page) =>
-	page
-		.getByRole('list')
-		.filter({ has: page.locator('[data-status]') })
-		.locator('li');
+	page.getByRole('region', { name: 'Your events' }).locator('[data-status]:visible');
 
 test('a business member logs in and lands on the Studio', async ({ page }) => {
 	await logInAsBusiness(page);
