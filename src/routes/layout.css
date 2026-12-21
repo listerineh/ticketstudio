@@ -239,7 +239,8 @@
 	.seg a {
 		padding-inline: 1rem;
 	}
-	.seg :is(a, button):hover {
+	/* Not the current one: :hover outranks [aria-current] and would paint its text the fill's color. */
+	.seg :is(a, button):not([aria-current], [aria-pressed='true']):hover {
 		color: var(--color-text);
 	}
 	.seg :is([aria-current], [aria-pressed='true']) {

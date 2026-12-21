@@ -9,6 +9,7 @@
 import type { z } from 'zod';
 import {
 	AccessToken,
+	AdminEventPage,
 	ActiveHolds,
 	Business,
 	BusinessPage,
@@ -225,6 +226,35 @@ export function createGateway(options: GatewayOptions) {
 				schema: BusinessPage,
 				token
 			});
+		},
+
+		/** C20 by id: up to 100 businesses, in the order asked (the business names of a page). */
+		businessesByIds: (token: string, ids: string[]) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/businesses?ids=${ids.map(encodeURIComponent).join(',')}`,
+				schema: BusinessPage,
+				token
+			}),
+		/**
+		 * C21: every event of every business, any status, by its date, latest first; filtered by
+		 * status, business and name (admins only).
+		 */
+		adminEvents: (
+			token: string,
+			q: {
+				status?: EventStatus;
+				business?: string;
+				q?: string;
+				limit?: number;
+				cursor?: string;
+			} = {}
+		) => {
+			const params = new URLSearchParams();
+			for (const [key, value] of Object.entries(q))
+				if (value !== undefined && value !== '') params.set(key, String(value));
+			const qs = params.size ? `?${params}` : '';
+			return call({ method: 'GET', path: `/v1/admin/events${qs}`, schema: AdminEventPage, token });
 		},
 
 		// catalog

@@ -120,6 +120,76 @@ test.describe('without JavaScript', () => {
 	});
 });
 
+// Task b4: the events list (A3, C21 with C20's names). Mock and real.
+const eventRows = (page: Page) => page.locator('[data-event]').filter({ visible: true });
+
+test('an admin lists every event with its business, filters it, and opens one', async ({
+	page
+}) => {
+	await logInAsAdmin(page);
+	await page
+		.getByRole('navigation', { name: 'Admin' })
+		.getByRole('link', { name: 'Events' })
+		.click();
+	await expect(page).toHaveURL(/\/admin\/events$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Events');
+	await expect(eventRows(page).first()).toBeVisible();
+	// Drafts and events on sale side by side, each with its business's name.
+	await expect(eventRows(page).filter({ hasText: 'Draft' }).first()).toBeVisible();
+	await expect(eventRows(page).filter({ hasText: 'On sale' }).first()).toBeVisible();
+
+	// A status is a link: its events, and the URL keeps it.
+	const status = page.getByRole('navigation', { name: 'Status' });
+	await expect(status.getByRole('link', { name: 'Any status' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await status.getByRole('link', { name: 'Draft' }).click();
+	await expect(page).toHaveURL(/status=draft/);
+	await expect(eventRows(page).filter({ hasText: 'On sale' })).toHaveCount(0);
+	await expect(eventRows(page).first()).toContainText('Draft');
+	await expect(status.getByRole('link', { name: 'Draft' })).toHaveAttribute('aria-current', 'page');
+
+	// A name nobody uses: the designed empty state, and a way out.
+	await page.getByLabel(/^Event name/).fill('zz no such event');
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
+	await expect(page.getByText('No events match')).toBeVisible();
+	await page.getByRole('link', { name: 'Clear filters' }).first().click();
+	await expect(page).toHaveURL(/\/admin\/events$/);
+
+	// Each row leads to the event's admin page (b5 builds it).
+	const first = eventRows(page).first();
+	const id = await first.getAttribute('data-event');
+	await expect(first.getByRole('link')).toHaveAttribute('href', `/admin/events/${id}`);
+});
+
+test.describe('the events list without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+	test('the status links and the search work', async ({ page }) => {
+		await logInAsAdmin(page);
+		await page.goto('/admin/events');
+		await page
+			.getByRole('navigation', { name: 'Status' })
+			.getByRole('link', { name: 'Draft' })
+			.click();
+		await expect(page).toHaveURL(/status=draft/);
+		await expect(eventRows(page).first()).toContainText('Draft');
+		await page.getByLabel(/^Event name/).fill('zz no such event');
+		await page.getByRole('button', { name: 'Show', exact: true }).click();
+		await expect(page).toHaveURL(/status=draft&q=zz/);
+		await expect(page.getByText('No events match')).toBeVisible();
+	});
+});
+
+test('the events list at 390 px is cards, in Spanish too', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await logInAsAdmin(page);
+	await page.goto('/es/admin/events');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Eventos');
+	await expect(page.locator('li[data-event]').first()).toBeVisible();
+	await expect(page.locator('table')).toBeHidden();
+});
+
 async function expectNoAxeViolations(page: Page, label: string) {
 	await page.addScriptTag({ path: axePath });
 	const found = await page.evaluate(async () => {
@@ -142,6 +212,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
 			await expectNoAxeViolations(page, '/admin, refused');
 			await page.goto('/es/admin');
 			await expectNoAxeViolations(page, '/es/admin');
+			await page.goto('/admin/events');
+			await expectNoAxeViolations(page, '/admin/events');
+			await page.goto('/es/admin/events?q=zz-nada');
+			await expectNoAxeViolations(page, '/es/admin/events, no match');
 		});
 	});
 }

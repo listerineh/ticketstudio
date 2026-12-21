@@ -150,6 +150,13 @@ test('the admin console ships at most 64 KB of JavaScript, gzipped (F6 slice a, 
 	expect(kb).toBeLessThanOrEqual(64);
 });
 
+test('the console events list ships at most 64 KB of JavaScript, gzipped (F6 b, decision 9)', () => {
+	// The filters' Select and the list; no form code from Businesses (plan-admin.md, decision 9).
+	const kb = routeJsGzip('/admin/events') / 1024;
+	console.log(`admin events JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(64);
+});
+
 test('the Studio list ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
 	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
 	// speed budgets (LCP, INP) are unchanged. Earlier history below.
