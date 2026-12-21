@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
-import { ADMIN, BUSINESS, logIn, registerBuyer } from './accounts.js';
+import { ADMIN, BUSINESS, ORGANIZER, logIn, registerBuyer } from './accounts.js';
+
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 // F6 slice a (tasks/plan-admin.md): the admin console. Task a3: an admin logs in and lands in the
 // console, which has the Studio's shell with its own sections; nobody else gets in. Mock and real.
@@ -12,7 +15,7 @@ async function logInAsAdmin(page: Page) {
 
 test('an admin logs in and lands in the console', async ({ page }) => {
 	await logInAsAdmin(page);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Admin');
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Businesses');
 	await expect(
 		page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Businesses' })
 	).toHaveAttribute('aria-current', 'page');
@@ -48,3 +51,86 @@ test('an anonymous visitor is sent to log in, then back to the console', async (
 	await logIn(page, ADMIN);
 	await expect(page).toHaveURL(/\/admin$/);
 });
+
+// Task a4: the businesses page (A1, A2).
+const fresh = () =>
+	`owner-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}@sample.test`;
+const rows = (page: Page) => page.locator('[data-business]').filter({ visible: true });
+
+async function fillBusiness(page: Page, name: string, email: string, password: string) {
+	await page.getByLabel(/^Business name/).fill(name);
+	await page.getByLabel(/^Member's email/).fill(email);
+	await page.getByLabel(/^First password/).fill(password);
+	await page.getByRole('button', { name: 'Create business' }).click();
+}
+
+test('an admin creates a business, finds it first, and its member logs in to the Studio', async ({
+	page
+}) => {
+	await logInAsAdmin(page);
+	const email = fresh();
+	const name = `E2E hall ${Date.now().toString(36)}`;
+	await fillBusiness(page, name, email, 'a-long-member-password');
+	await expect(page.getByRole('status')).toContainText(`${name} is ready`);
+	await expect(rows(page).first()).toContainText(name);
+	await expect(rows(page).first()).toContainText(email);
+	// The form is empty again for the next one.
+	await expect(page.getByLabel(/^Business name/)).toHaveValue('');
+
+	await page.context().clearCookies();
+	await page.goto('/auth/login');
+	await logIn(page, { email, password: 'a-long-member-password' });
+	await expect(page).toHaveURL(/\/studio$/);
+});
+
+test('every wrong field is named at once, and a taken email on its field', async ({ page }) => {
+	await logInAsAdmin(page);
+	await fillBusiness(page, ' ', 'not-an-email', 'short');
+	await expect(page.getByText("Enter the business's name, 1 to 120 characters.")).toBeVisible();
+	await expect(page.getByText('Enter an email like name@example.com.')).toBeVisible();
+	await expect(page.getByText('Use 12 to 128 characters.')).toBeVisible();
+
+	await fillBusiness(page, 'Taken hall', ORGANIZER.email, 'a-long-member-password');
+	await expect(
+		page.getByText('That email already has an account.', { exact: false })
+	).toBeVisible();
+	await expect(page.getByLabel(/^Business name/)).toHaveValue('Taken hall');
+});
+
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+	test('the list and the form work', async ({ page }) => {
+		await logInAsAdmin(page);
+		await expect(rows(page).first()).toBeVisible();
+		const email = fresh();
+		await fillBusiness(page, 'No-JS hall', email, 'a-long-member-password');
+		await expect(page.getByRole('status')).toContainText('No-JS hall is ready');
+		await expect(rows(page).first()).toContainText(email);
+	});
+});
+
+async function expectNoAxeViolations(page: Page, label: string) {
+	await page.addScriptTag({ path: axePath });
+	const found = await page.evaluate(async () => {
+		const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+		const results = await axe.run(document, { resultTypes: ['violations'] });
+		return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+	});
+	expect(found, label).toEqual([]);
+}
+
+for (const colorScheme of ['light', 'dark'] as const) {
+	test.describe(`axe on the console, ${colorScheme} theme`, () => {
+		// axe goes in as an inline script, which the app's CSP rightly refuses.
+		test.use({ colorScheme, bypassCSP: true });
+		test('both languages, and a refused form', async ({ page }) => {
+			await logInAsAdmin(page);
+			await expectNoAxeViolations(page, '/admin');
+			await fillBusiness(page, ' ', 'nope', 'short');
+			await expect(page.getByText('Use 12 to 128 characters.')).toBeVisible();
+			await expectNoAxeViolations(page, '/admin, refused');
+			await page.goto('/es/admin');
+			await expectNoAxeViolations(page, '/es/admin');
+		});
+	});
+}

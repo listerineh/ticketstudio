@@ -11,6 +11,7 @@ import {
 	AccessToken,
 	ActiveHolds,
 	Business,
+	BusinessPage,
 	BusinessEventPage,
 	type BusinessInput,
 	Availability,
@@ -212,6 +213,19 @@ export function createGateway(options: GatewayOptions) {
 		// admin (C8)
 		createBusiness: (token: string, body: BusinessInput) =>
 			call({ method: 'POST', path: '/v1/admin/businesses', schema: Business, token, body }),
+		/** C20: every business, the newest first, a page at a time (admins only). */
+		businesses: (token: string, q: { limit?: number; cursor?: string } = {}) => {
+			const params = new URLSearchParams();
+			if (q.limit) params.set('limit', String(q.limit));
+			if (q.cursor) params.set('cursor', q.cursor);
+			const qs = params.size ? `?${params}` : '';
+			return call({
+				method: 'GET',
+				path: `/v1/admin/businesses${qs}`,
+				schema: BusinessPage,
+				token
+			});
+		},
 
 		// catalog
 		/**
