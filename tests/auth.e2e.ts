@@ -80,9 +80,10 @@ test('next never leads off the site', async ({ page }) => {
 test('logging out ends the session', async ({ page }) => {
 	await page.goto('/auth/login');
 	await logIn(page, ORGANIZER.email, ORGANIZER.password);
-	// The menu is opened once the login has landed, or it opens over the login page and closes
-	// on arrival.
-	await expect(page).not.toHaveURL(/\/auth\/login/);
+	// A member lands on the Studio (F6 a3), whose account is in the sidebar from 1024 px. Wait
+	// for it: the login page's own Menu button is still there for a moment after the URL moves.
+	await expect(page).toHaveURL(/\/studio$/);
+	await expect(page.locator('.side')).toBeVisible();
 	await (await account(page)).getByRole('button', { name: 'Log out' }).click();
 	await expect((await menu(page)).getByRole('link', { name: 'Log in' })).toBeVisible();
 	expect(await sessionCookie(page)).toBeUndefined();
