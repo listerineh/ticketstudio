@@ -38,7 +38,7 @@ Success looks like this:
 
 New contracts continue after [SPEC-referrals.md](SPEC-referrals.md) (C16–C19). Each goes into `contracts/http/` as JSON Schema first, then into the mock and its tests, then gets built in both repos. What exists is reused: the event's `cancelled` status (C3) and the order's `refunding` and `refunded` statuses (C5) are already in the contracts.
 
-- **C20, businesses:** `GET /v1/admin/businesses` (cursor, newest first, `limit` 1–100, 20 by default): `admin.business-page`, each business with its id, name, first member (`{id, email}`) and `createdAt`. Admin only. (No count of events on sale: slice (a)'s decision 2 moved it to reports.)
+- **C20, businesses** (built in slice (a), 2026-12-21; slice (b) proposes `ids=`): `GET /v1/admin/businesses` (cursor, newest first, `limit` 1–100, 20 by default): `admin.business-page`, each business with its id, name, first member (`{id, email}`) and `createdAt`. Admin only. (No count of events on sale: slice (a)'s decision 2 moved it to reports.)
 - **C21, every event:** `GET /v1/admin/events?status=&business=&q=` (cursor, by date): the C11 row plus the business's name. Admin only.
 - **C22, unpublish:** `POST /v1/admin/events/{id}/unpublish` with `{reason}` (1–500 characters) → the event, now `draft`; 409 `event_not_published` otherwise. Inventory refuses new holds for it and releases its open holds; paid orders stay valid.
 - **C23, cancel:** `POST /v1/admin/events/{id}/cancel` with `{reason}` → the event, now `cancelled`, with `refunds: {orders, refunded, inProgress}`; idempotent (a second call answers the same event, no second refund). `GET /v1/admin/events/{id}` returns the same shape, so the page can follow the refunds.

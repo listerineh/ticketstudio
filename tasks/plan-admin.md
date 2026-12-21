@@ -28,10 +28,10 @@ An admin logs in and lands in a console with the Studio's shell: a sidebar with 
 
 ### Checkpoint (a)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; `/admin`'s JavaScript recorded; axe at 0.
-- [ ] Docs improved in both repos (READMEs en/es with the console, F6 in progress; architecture and C4 with `/admin` in the BFF; SPEC-admin's C20 marked built; ticketmesh's phase 13 started in its plan).
-- [ ] Architecture and process review, then slice (b) planned with its decisions proposed.
+- [ ] Both CIs green; the contract files byte-identical. (Contracts: `contracts/http` identical, 37 files, 2026-12-21. CI: ticketmesh green at `899e3b9`; TicketStudio red at `f137460` on one test, `auth.e2e.ts` "logging out ends the session", which raced the member's new landing in the Studio; fixed in `5123b2d`, its run pending.)
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; `/admin`'s JavaScript recorded; axe at 0. (2026-12-21: mock 197 passed and lapse 3 of 3; ticketmesh 191 passed, 7 mock-only skipped, lapse 3 of 3; `make e2e` 55.2 s; `/admin` 62.5 KB; verified-facts.)
+- [x] Docs improved in both repos (READMEs en/es with the console, F6 in progress; architecture and C4 with `/admin` in the BFF; SPEC-admin's C20 marked built; ticketmesh's phase 13 started in its plan).
+- [x] Architecture and process review, then slice (b) planned with its decisions proposed (below; the review's findings are in `tasks/todo.md`).
 
 ## Risks for slice (a)
 
@@ -40,3 +40,45 @@ An admin logs in and lands in a console with the Studio's shell: a sidebar with 
 | Moving the Studio's shell into a shared component breaks the Studio    | The desktop pass's layout spec pins the Studio at 1440 and 390; a3 changes nothing a user sees in the Studio. |
 | The create form handles a password                                     | The result names the business and the member's email only; TicketStudio never stores or shows it again.       |
 | An admin account is also a business member and lands on the wrong home | Decision 4 by role, admin first; the sidebar links both homes.                                                |
+
+## Slice (b): events, unpublish and the audit log (A3, A4, A7; C21, C22, C24)
+
+An admin finds any event on the platform, opens its admin page, unpublishes it with a reason, and reads what admins did. Ticketmesh's catalog grows the admin reads and the unpublish, inventory stops selling an unpublished event, and every admin action leaves an audit row written with the action.
+
+### Decisions this slice needs (proposed 2026-12-21, for the owner to confirm)
+
+1. **C21 lives in catalog, ordered by the event's date, latest first** (ties by id, cursor as C11's): `GET /v1/admin/events?status=&business=&q=&cursor=&limit=` answers C11's row plus `businessId`. `q` matches the name, case and accents ignored, 1–80 characters, escaped (no regular expression from the caller). Admins only.
+2. **Business names come from identity, not a copy in catalog:** C20 gains `ids=` (1–100 business ids, the same row shape), so the BFF names a page of events in one call. Catalog keeps no business names that could go stale.
+3. **Unpublish is one catalog transaction:** the event goes back to `draft` (with its version bumped), an audit row and an outbox message `catalog.event.unpublished` are written together; C22 answers the event, 409 `event_not_published` for anything else, 400 for a reason outside 1–500 characters.
+4. **Inventory consumes `catalog.event.unpublished`:** new holds for the event are refused (409 `event_not_on_sale`, the reason C2 already shows), its open holds are released (their seats freed and broadcast on the event's channel), and sold seats stay sold. Publishing again reopens the same seats: republish never re-creates sold or held seats.
+5. **The audit log (C24) is catalog's, append-only:** `{at, actor: {id, email}, action, target: {kind, id, name, businessId}, reason}`, the actor from the token's `sub` and `email` claims (the sidecar forwards the email, a header it does not send today). Slice (c)'s cancel writes to it too. `GET /v1/admin/audit?event=&business=` newest first, by cursor.
+6. **Pages:** the sidebar gains Events and Audit. `/admin/events` is a table from 1024 px (cards below) with a status filter (the design system's `Select`) and a search box, both in the URL so they work without JavaScript; each row opens `/admin/events/{id}`: the event's facts, its business, its history from C24, and Unpublish, which asks for a reason in the design system's `Dialog` and confirms (decision 4 of the spec); without JavaScript it is a form on its own page. `/admin/audit` lists C24 with the event and business filters reached from those pages' links.
+7. **A paid order of an unpublished event still names its event:** the order page and My tickets read the event's name and date from the order, not from the public read that now answers 404 (decision 2 of the spec). A test pins it on both stacks.
+8. **Admins without a business leave the Studio:** the Studio's guard lets in business members only (an admin who is also a member still gets in), and the header links the Studio to members only, closing the follow-up from a3.
+9. **Budgets as slice (a)'s:** each `/admin` page ≤ 64 KB of JavaScript (gzip), INP ≤ 200 ms. `/admin` itself is at 62.5 KB, so the new pages keep the form code out of the shared layout.
+10. **The console on a phone (the spec's open question 3):** every console page works at 390 px with cards instead of tables, as `/admin` does now, and is tested there; no phone-only design beyond that.
+
+### Tasks
+
+- [ ] **b1, the contracts and the mock (TicketStudio).** C21, C22, C24 and C20's `ids` as zod schemas and exported contracts with examples; the mock answers them by ticketmesh's rules (roles, cursors, 409s, the audit row with each unpublish). Verify: `src/mocks/*.spec.ts`, `contracts.spec.ts`, server tests.
+- [ ] **b2, identity and catalog's reads (ticketmesh).** C20's `ids` in identity; C21 in catalog with its index; the sidecar forwards the email. Verify: unit and integration tests, `e2e/` subtests, contracts copied and identical.
+- [ ] **b3, unpublish and the audit log (ticketmesh).** C22 and C24 in catalog (one transaction with the outbox), inventory's consumer for `catalog.event.unpublished` (holds refused and released, sold seats kept, republish keeps them). Verify: catalog and inventory integration tests (a redelivered message is a no-op), `make e2e` with an unpublish that frees a held seat on the live map.
+- [ ] **b4, the events list (TicketStudio).** `/admin/events` with the filter and search, paging, empty and error states, both languages and themes. Verify: `tests/admin.e2e.ts`, axe, the budget.
+- [ ] **b5, an event's admin page and Unpublish (TicketStudio).** The facts, the history, the Dialog and its no-JavaScript form; the order page and My tickets for an unpublished event (decision 7); the Studio's guard (decision 8). Verify: e2e on both stacks (unpublish → the public page is 404, the buyer's order still names it), axe, the budget.
+- [ ] **b6, the audit page (TicketStudio).** `/admin/audit` with its filters and paging. Verify: e2e, axe, the budget.
+
+### Checkpoint (b)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; each new page's JavaScript recorded; axe at 0.
+- [ ] Docs improved in both repos (READMEs, architecture and C4 with the new routes and the unpublish flow, SPEC-admin's C21, C22, C24 marked built, ticketmesh's plan and an ADR if the audit log's placement needs one).
+- [ ] Architecture and process review, then slice (c) planned with its decisions proposed.
+
+### Risks for slice (b)
+
+| Risk                                              | Mitigation                                                                                                                                         |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Republishing re-creates seats that were sold      | Decision 4: inventory's publish handler upserts and never resets a sold or held seat; b3's integration test republishes an event with a sold seat. |
+| An unpublish is applied but its message is lost   | The outbox in the same transaction as the status (decision 3), as publish does today.                                                              |
+| A buyer's paid order loses its event's name       | Decision 7 and its test on both stacks.                                                                                                            |
+| The console's shared layout grows past the budget | Decision 9: forms and dialogs stay in their pages; each page has its own budget test.                                                              |

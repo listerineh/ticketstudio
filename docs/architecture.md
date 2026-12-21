@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-16 (F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-21 (F6 slice a: the admin in the containers view, `/admin` and C20 in the BFF's view; F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the containers', the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -22,9 +22,10 @@ The `.mmd` sources match this file as of 2026-12-16 (F4 slice b: OpenStreetMap i
 flowchart TB
     buyer(["<b>Buyer</b><br/><sub>[Person]</sub>"])
     member(["<b>Business member</b><br/><sub>[Person]</sub>"])
+    admin(["<b>Admin</b><br/><sub>[Person]</sub>"])
 
     subgraph ts["TicketStudio [Software system]"]
-        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard,<br/>venue pin picker (Leaflet, on demand)</sub>"]
+        client["<b>Browser app</b><br/><sub>[Container: Svelte 5, in the browser]<br/>box office: seat map, pick, hold bar,<br/>countdown, live map, order status;<br/>Studio: block editor, event wizard,<br/>venue pin picker (Leaflet, on demand);<br/>the admin console</sub>"]
         edge["<b>Edge cache</b><br/><sub>[Container: Vercel CDN]<br/>anonymous event pages, 60 s;<br/>static assets</sub>"]
         bff["<b>SvelteKit server, the BFF</b><br/><sub>[Container: Node 24, adapter-vercel]<br/>pages, form actions, session cookie,<br/>CSP, the only caller of the gateway<br/>and of Nominatim</sub>"]
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
@@ -38,6 +39,7 @@ flowchart TB
 
     buyer -->|uses| client
     member -->|uses| client
+    admin -->|uses| client
     client -->|HTTPS: pages, form actions, fetch| edge
     edge -->|HTTPS, on a miss or never cached| bff
     bff -->|HTTPS, JSON, bearer token from the cookie| tm
@@ -94,6 +96,7 @@ flowchart LR
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
             studio["<b>/studio</b><br/><sub>business members and admins (phase F3):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5);<br/>…/referrals/results: what each code brought (C19)</sub>"]
+            adminr["<b>/admin</b><br/><sub>admins only (phase F6): every business,<br/>the newest first (C20), and a new one<br/>with its first member (C8)</sub>"]
             geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
@@ -106,7 +109,7 @@ flowchart LR
         holdkey["<b>hold key</b><br/><sub>[Component]<br/>Idempotency-Key derived from<br/>buyer, event, pick, attempt</sub>"]
         notifier["<b>notifier URL</b><br/><sub>[Component]<br/>socket origin and URLs,<br/>connect-src</sub>"]
         geocoder["<b>geocoder</b><br/><sub>[Component: geocode.ts]<br/>Nominatim: 1 call a second per instance,<br/>a day's cache, TicketStudio's User-Agent</sub>"]
-        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues, C11's list,<br/>C12 by city and C13 cities</sub>"]
+        schemas["<b>schemas</b><br/><sub>[Component: api/schemas.ts]<br/>the HTTP contract, C1 to C9,<br/>C10 venues, C11's list,<br/>C12 by city and C13 cities,<br/>C20 businesses</sub>"]
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]</sub>"]
@@ -115,7 +118,7 @@ flowchart LR
     client -->|HTTPS| hooks
     hooks --> session & guards & notifier
     hooks --> routes
-    home & authr & event & og & avail & checkout & orders & ticket & studio & refl --> gateway
+    home & authr & event & og & avail & checkout & orders & ticket & studio & adminr & refl --> gateway
     event --> holdkey
     event & ticket --> notifier
     gateway --> schemas
