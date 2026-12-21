@@ -19,6 +19,8 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 
 ## Follow-ups
 
+- [ ] (Found in F6 a3, 2026-12-21.) An admin who is not a business member can open the Studio (`canUseStudio` lets admins in, as since F3), but has no business, so its pages answer their error states ("We couldn't load your venues"). Either the Studio stops listing for admins without a business (a designed empty state, or no Studio link), or the admin console's business pages (slice b) become where an admin sees a business's events. Decide with slice (b)'s plan.
+
 - [ ] The block editor's INP probe (`BlockEditor.svelte.spec.ts`) failed once in CI at `3806fe0`: worst event 296 ms against 200, on a docs-only commit with the editor unchanged; every run before and after passed. A shared runner's noise, or a real tail? Record the probe's numbers from a few CI runs before deciding; do not raise the limit or add retries without the owner (found at checkpoint (c), 2026-12-21).
 
 - **Tailwind scans the whole repo** (found in desktop pass c1, 2026-12-20): an attribute selector with a quoted value followed by `:visible`, in a test or even in a Markdown doc, is read as an arbitrary variant and breaks the build's inlined CSS. Proposed: limit Tailwind's sources to `src/` (`@import 'tailwindcss' source('../')` plus `@source not` for `tests/`, `tasks/`, `docs/`), checking the global CSS stays byte-identical. Needs the owner's OK (build config).
