@@ -122,6 +122,9 @@ test.describe('without JavaScript', () => {
 
 // Task b4: the events list (A3, C21 with C20's names). Mock and real.
 const eventRows = (page: Page) => page.locator('[data-event]').filter({ visible: true });
+/** Rows whose status badge reads exactly this (an event's or business's name may say "draft"). */
+const withStatus = (page: Page, label: string) =>
+	eventRows(page).filter({ has: page.getByText(label, { exact: true }) });
 
 test('an admin lists every event with its business, filters it, and opens one', async ({
 	page
@@ -134,9 +137,9 @@ test('an admin lists every event with its business, filters it, and opens one', 
 	await expect(page).toHaveURL(/\/admin\/events$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Events');
 	await expect(eventRows(page).first()).toBeVisible();
-	// Drafts and events on sale side by side, each with its business's name.
-	await expect(eventRows(page).filter({ hasText: 'Draft' }).first()).toBeVisible();
-	await expect(eventRows(page).filter({ hasText: 'On sale' }).first()).toBeVisible();
+	// The latest event names its business (C20's ids=). What the first page holds depends on the
+	// data, so each status is checked through its own filter below, not side by side.
+	await expect(eventRows(page).first()).not.toContainText('Unknown business');
 
 	// A status is a link: its events, and the URL keeps it.
 	const status = page.getByRole('navigation', { name: 'Status' });
@@ -144,10 +147,14 @@ test('an admin lists every event with its business, filters it, and opens one', 
 		'aria-current',
 		'page'
 	);
+	await status.getByRole('link', { name: 'On sale' }).click();
+	await expect(page).toHaveURL(/status=published/);
+	await expect(withStatus(page, 'On sale').first()).toBeVisible();
+	await expect(withStatus(page, 'Draft')).toHaveCount(0);
 	await status.getByRole('link', { name: 'Draft' }).click();
 	await expect(page).toHaveURL(/status=draft/);
-	await expect(eventRows(page).filter({ hasText: 'On sale' })).toHaveCount(0);
-	await expect(eventRows(page).first()).toContainText('Draft');
+	await expect(withStatus(page, 'On sale')).toHaveCount(0);
+	await expect(withStatus(page, 'Draft').first()).toBeVisible();
 	await expect(status.getByRole('link', { name: 'Draft' })).toHaveAttribute('aria-current', 'page');
 
 	// A name nobody uses: the designed empty state, and a way out.
