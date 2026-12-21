@@ -176,7 +176,12 @@ test.describe('the events list without JavaScript', () => {
 		await expect(eventRows(page).first()).toContainText('Draft');
 		await page.getByLabel(/^Event name/).fill('zz no such event');
 		await page.getByRole('button', { name: 'Show', exact: true }).click();
-		await expect(page).toHaveURL(/status=draft&q=zz/);
+		// The search keeps the chosen status (the form's order puts q first).
+		await expect(page).toHaveURL(
+			(url) =>
+				url.searchParams.get('status') === 'draft' &&
+				url.searchParams.get('q') === 'zz no such event'
+		);
 		await expect(page.getByText('No events match')).toBeVisible();
 	});
 });
