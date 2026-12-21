@@ -53,6 +53,18 @@ async function edges(page: Page) {
 	});
 }
 
+/** The widest visible form field in `main`, in px: a form keeps its measure, about 40rem (C4). */
+async function widestField(page: Page) {
+	return page.evaluate(() =>
+		Math.max(
+			0,
+			...[...document.querySelectorAll('main :is(input:not([type=hidden]), select, textarea)')]
+				.map((field) => field.getBoundingClientRect().width)
+				.filter((width) => width > 2)
+		)
+	);
+}
+
 async function expectNoAxeViolations(page: Page, label: string) {
 	for (const colorScheme of ['light', 'dark'] as const) {
 		// The theme set before the page loads, as the a11y specs do: switched on an open page,
@@ -283,6 +295,13 @@ test('the Studio’s venues, a new event and the wizard start at the column’s 
 	// Other tests add venues in parallel, so the first row is not always this one: it opens an editor.
 	await venues.getByRole('row').nth(1).getByRole('link').first().click();
 	await expect(page).toHaveURL(/\/studio\/venues\/[0-9a-f-]{36}$/);
+
+	// The editor, a new event and the wizard at the column's width (C4): no field past its measure.
+	for (const path of [venue, '/studio/events/new', layout]) {
+		await page.goto(path);
+		await expect(page.locator('main form').first()).toBeVisible();
+		expect(await widestField(page), path).toBeLessThanOrEqual(640);
+	}
 
 	await checkPages(page, info, [
 		'/studio/venues',
