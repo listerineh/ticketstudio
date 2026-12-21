@@ -19,6 +19,8 @@ Details, acceptance criteria and verification for each task: [plan.md](plan.md).
 
 ## Follow-ups
 
+- **Tailwind scans the whole repo** (found in desktop pass c1, 2026-12-20): an attribute selector with a quoted value followed by `:visible`, in a test or even in a Markdown doc, is read as an arbitrary variant and breaks the build's inlined CSS. Proposed: limit Tailwind's sources to `src/` (`@import 'tailwindcss' source('../')` plus `@source not` for `tests/`, `tasks/`, `docs/`), checking the global CSS stays byte-identical. Needs the owner's OK (build config).
+
 - [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) The theme switch is in two places in the Studio (the menu below 1024 px, the sidebar above it), and each keeps its own state: switching in one and then resizing past 1024 px shows the other with the old choice until a reload. Share the state (one store) or render one switch.
 - [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) One run of `npx vitest run --project server` in the sandbox had one failure that two reruns did not repeat; the test was not identified. If it comes back, keep its output.
 - [ ] (Checkpoint (a) of the desktop pass, 2026-12-18.) After the mock's preview server restarts, the first visit to `/studio` lands on `/`, though the session cookie is still there (the mock's sessions live in memory and are gone; a stale session should go to log in with `next`, not home). Check what the guard does with a session the gateway no longer knows.
