@@ -6,7 +6,7 @@ Phase F6 of [SPEC.md](../SPEC.md), specified in [SPEC-admin.md](../SPEC-admin.md
 
 An admin logs in and lands in a console with the Studio's shell: a sidebar with Businesses (and, greyed out until their slices, nothing else), the language, the theme and the account. Businesses lists every business, newest first, and a form creates one (C8, which exists). No event control yet.
 
-### Decisions this slice needs (proposed 2026-12-21)
+### Decisions this slice needs (proposed 2026-12-21; all six confirmed by the owner on 2026-12-21)
 
 1. **C20 lives in ticketmesh's `identity` service,** next to C8, which already owns the `businesses` table: `GET /v1/admin/businesses?cursor=` answers `{items: [{id, name, member: {id, email}, createdAt}], nextCursor}`, newest first, 20 a page, a cursor over `(createdAt, id)` as C11's is. Admin only (403 otherwise).
 2. **No "events on sale" count on a business's row in this slice,** a change from the spec's A2. The count lives in `catalog`, the businesses in `identity`; joining them per row means a call per business or a copy of one service's data in the other. A business's row opens to its events in slice (b), when C21 (in `catalog`, filtered by business) exists; the count can come with reports in slice (d), where `reporting` already holds both.
