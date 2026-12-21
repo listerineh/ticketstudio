@@ -80,7 +80,10 @@
 				return data.retryHoldId ? m.order_retry_body() : m.order_failed_body();
 		}
 	});
-	const eventHref = $derived(resolve(localizeHref(`/events/${data.event.slug}`) as Href));
+	// No link when the event is off sale (b5a): the way back is My tickets.
+	const eventHref = $derived(
+		resolve(localizeHref(data.event?.slug ? `/events/${data.event.slug}` : '/orders') as Href)
+	);
 	const retryHref = $derived(
 		data.retryHoldId ? resolve(localizeHref(`/checkout/${data.retryHoldId}`) as Href) : null
 	);
@@ -115,10 +118,15 @@
 	-->
 	<div class="split mt-8">
 		<section aria-labelledby="order-event" class="min-w-0 border-y-2 border-line-strong py-4">
-			<h2 id="order-event" class="text-xl font-bold">{data.event.name}</h2>
-			<p class="text-muted">
-				{eventDate(data.event.startsAt, locale)} · {data.event.venue.name}, {data.event.venue.city}
-			</p>
+			<h2 id="order-event" class="text-xl font-bold">
+				{data.event?.name ?? m.orders_some_event()}
+			</h2>
+			{#if data.event}
+				<p class="text-muted">
+					{eventDate(data.event.startsAt, locale)} · {data.event.venue.name}, {data.event.venue
+						.city}
+				</p>
+			{/if}
 			<p class="mt-3 font-semibold">{order.seats.join(', ')}</p>
 		</section>
 
@@ -139,7 +147,7 @@
 					<Button href={retryHref} size="lg">{m.order_try_again()}</Button>
 				{/if}
 				<Button href={eventHref} variant={retryHref ? 'outline' : 'action'}
-					>{m.checkout_back()}</Button
+					>{data.event?.slug ? m.checkout_back() : m.orders_title()}</Button
 				>
 			</div>
 		</div>

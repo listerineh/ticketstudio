@@ -429,14 +429,19 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C5, C18',
 		sentBy: ['POST /v1/orders → 201 or 200', 'GET /v1/orders/{id} → 200'],
 		description:
-			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null.',
+			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null. From F6 b5a an order also carries `event`, its event as it was when placed (name, date, venue and city), so an unpublished event is still named; null when catalog did not answer in time and on orders placed before it.',
 		schema: Order,
 		example: {
 			...sample.order,
 			totalCents: quote.totalCents,
 			subtotalCents: quote.subtotalCents,
 			discountCents: quote.discountCents,
-			referral: { code: sampleReferral.code, label: sampleReferral.label }
+			referral: { code: sampleReferral.code, label: sampleReferral.label },
+			event: {
+				name: sample.event.name,
+				startsAt: sample.event.startsAt,
+				venue: { name: sample.event.venue.name, city: sample.event.venue.city }
+			}
 		}
 	},
 	{

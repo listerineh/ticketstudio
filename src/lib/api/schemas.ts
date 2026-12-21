@@ -807,6 +807,18 @@ export const OrderStatus = z.enum([
 ]);
 export type OrderStatus = z.infer<typeof OrderStatus>;
 
+/**
+ * The event as it was when the order was placed (F6 b5a): an unpublished event's public read is
+ * 404, so the order names it itself. Null when catalog did not answer in time and on orders placed
+ * before ticketmesh's b5a; absent from ticketmesh before b5a.
+ */
+export const OrderEvent = z.object({
+	name: z.string().min(1).max(200),
+	startsAt: timestamp,
+	venue: z.object({ name: z.string().min(1).max(200), city: z.string().min(1).max(100) })
+});
+export type OrderEvent = z.infer<typeof OrderEvent>;
+
 export const Order = z.object({
 	orderId: uuid,
 	status: OrderStatus,
@@ -829,7 +841,8 @@ export const Order = z.object({
 	unavailableSeats: z.array(seatId).nullable(),
 	paymentId: uuid.nullable(),
 	cancellationReason: z.string().nullable(),
-	createdAt: timestamp
+	createdAt: timestamp,
+	event: OrderEvent.nullable().optional()
 });
 export type Order = z.infer<typeof Order>;
 

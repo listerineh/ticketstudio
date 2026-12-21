@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { ORDERS_PAGE_SIZE } from '$app/env/private';
 import { blocksOf } from '#lib/api/layout.js';
-import type { CatalogEvent } from '#lib/api/schemas.js';
+import type { CatalogEvent, Order } from '#lib/api/schemas.js';
 import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
 import { layoutBlocks } from '#lib/components/seat-map/seat-model.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
@@ -10,7 +10,13 @@ import { loginRedirect, sessionRejected } from '#lib/server/session.js';
 import type { PageServerLoad } from './$types';
 
 /** What a line of the list shows of an event; null when catalog cannot say (the line still shows). */
-type EventLine = { slug: string; name: string; venue: string; city: string; startsAt: string };
+type EventLine = {
+	slug: string | null;
+	name: string;
+	venue: string;
+	city: string;
+	startsAt: string;
+};
 
 /**
  * My tickets (S7): the buyer's orders, newest first, a page at a time by ticketmesh's cursor
@@ -52,9 +58,25 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 		eventId: string;
 		seatIds: string[];
 		zones: { zoneId: string; quantity: number }[];
+		event?: Order['event'];
 	}): { event: EventLine | null; lines: string[] } => {
 		const e = events.get(x.eventId);
-		if (!e) return { event: null, lines: [...x.seatIds, ...x.zones.map((z) => z.zoneId)] };
+		if (!e) {
+			// Off sale (F6 b5a): an order names its event from its snapshot; a hold has none.
+			const snap = x.event;
+			return {
+				event: snap
+					? {
+							slug: null,
+							name: snap.name,
+							venue: snap.venue.name,
+							city: snap.venue.city,
+							startsAt: snap.startsAt
+						}
+					: null,
+				lines: [...x.seatIds, ...x.zones.map((z) => z.zoneId)]
+			};
+		}
 		return {
 			event: {
 				slug: e.slug,

@@ -33,9 +33,24 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 	}
 	const o = order.value;
 
-	const event = await gateway.getEvent(o.eventId);
-	if (!event.ok) error(event.error.kind === 'not_found' ? 404 : 503, 'unavailable');
-	const layout = layoutBlocks(blocksOf(event.value.seatMap));
+	// The event as it is now, for its link and the seats' labels. An unpublished one answers 404:
+	// the order then names it from its own snapshot (F6 b5a), with the seats' ids and no link.
+	const read = await gateway.getEvent(o.eventId);
+	if (!read.ok && read.error.kind !== 'not_found') error(503, 'unavailable');
+	const live = read.ok ? read.value : null;
+	const event = live
+		? {
+				slug: live.slug as string | null,
+				name: live.name,
+				venue: { name: live.venue.name, city: live.venue.city },
+				startsAt: live.startsAt
+			}
+		: o.event
+			? { slug: null, ...o.event }
+			: null;
+	const seats = live
+		? pickLabels(layoutBlocks(blocksOf(live.seatMap)), o.seatIds, o.zones)
+		: [...o.seatIds, ...o.zones.map((z) => z.zoneId)];
 
 	// A card that failed on a hold the buyer still has: they may try another (c3 checkout).
 	let retryHoldId: string | null = null;
@@ -48,7 +63,7 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 		order: {
 			orderId: o.orderId,
 			status: o.status,
-			seats: pickLabels(layout, o.seatIds, o.zones),
+			seats,
 			totalCents: o.totalCents,
 			currency: o.currency,
 			// Frozen when the order was placed (C18, decision 7); absent on older orders.
@@ -57,12 +72,7 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			referral: o.referral ? { label: o.referral.label } : null,
 			cancellationReason: o.cancellationReason
 		},
-		event: {
-			slug: event.value.slug,
-			name: event.value.name,
-			venue: event.value.venue,
-			startsAt: event.value.startsAt
-		},
+		event,
 		retryHoldId
 	};
 };

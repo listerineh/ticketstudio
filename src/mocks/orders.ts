@@ -10,6 +10,9 @@
  * `referrals.ts`'s rules; the order is refused with 409 `price_changed` and the new quote when its
  * `expectedTotalCents` differs; a total of 0 needs no card and is paid at once; a cancelled or
  * expired order gives its discounted tickets back to the code's cap.
+ *
+ * Each order keeps its event as it was when placed (F6 b5a), as ticketmesh's orders read it from
+ * catalog: an event unpublished later is still named on its orders.
  */
 import type {
 	Hold,
@@ -19,6 +22,7 @@ import type {
 	OrderQuote,
 	OrderQuoteInput
 } from '#lib/api/schemas.js';
+import { publicEvent } from './catalog.js';
 import { confirmHold, getHold } from './holds.js';
 import { publish } from './notifier.js';
 import {
@@ -163,7 +167,19 @@ function orderFor(hold: Hold, quote: OrderQuote): Order {
 		unavailableSeats: null,
 		paymentId: null,
 		cancellationReason: null,
-		createdAt: new Date().toISOString()
+		createdAt: new Date().toISOString(),
+		event: snapshotOf(hold.eventId)
+	};
+}
+
+/** The event as it is now, frozen on the order (b5a); null when catalog has no public read. */
+function snapshotOf(eventId: string): Order['event'] {
+	const e = publicEvent(eventId);
+	if (!e) return null;
+	return {
+		name: e.name,
+		startsAt: e.startsAt,
+		venue: { name: e.venue.name, city: e.venue.city }
 	};
 }
 

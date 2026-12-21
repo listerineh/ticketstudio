@@ -5,6 +5,7 @@ import { adminEvents, auditLog, resetCatalog, unpublishEvent } from './catalog.j
 import { BUSINESS_ID, mockJwt } from './fixtures.js';
 import { GATEWAY } from './handlers.js';
 import { getHold, placeHold, resetHolds } from './holds.js';
+import { getOrder, placeOrderFromHold, resetOrders } from './orders.js';
 import { mockGateway } from './node.js';
 import { DRAFT_EVENT_ID, PAST_EVENT_ID } from './catalog.js';
 import { background, mixedEvent } from './venues.js';
@@ -12,6 +13,7 @@ import { background, mixedEvent } from './venues.js';
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
 	resetCatalog();
+	resetOrders();
 	resetHolds();
 	resetAccounts();
 });
@@ -127,6 +129,32 @@ describe('C22 and C24 in the mock: unpublish, and the audit log', () => {
 				reason: 'The venue cancelled.'
 			})
 		]);
+	});
+
+	it('an order placed before keeps naming its event (b5a)', async () => {
+		const token = await adminToken();
+		const placed = placeHold(
+			mixedEvent,
+			'buyer-2',
+			'k2',
+			{ eventId: mixedEvent.id, zones: [{ zoneId: 'pista', quantity: 1 }] },
+			background
+		);
+		if (placed.kind !== 'created') throw new Error(placed.kind);
+		const ordered = placeOrderFromHold('buyer-2', 'pay-1', {
+			holdId: placed.hold.holdId,
+			paymentToken: 'tok_ok'
+		});
+		if (ordered.kind !== 'created') throw new Error(ordered.kind);
+		const snapshot = {
+			name: mixedEvent.name,
+			startsAt: mixedEvent.startsAt,
+			venue: { name: mixedEvent.venue.name, city: mixedEvent.venue.city }
+		};
+		expect(ordered.order.event).toEqual(snapshot);
+
+		expect((await unpublish(mixedEvent.id, token, { reason: 'Off.' })).status).toBe(200);
+		expect(getOrder(ordered.order.orderId, 'buyer-2')?.event).toEqual(snapshot);
 	});
 
 	it('refuses an event that is not published, a bad reason, and anyone but an admin', async () => {
