@@ -57,7 +57,18 @@ const fresh = () =>
 	`owner-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6)}@sample.test`;
 const rows = (page: Page) => page.locator('[data-business]').filter({ visible: true });
 
-async function fillBusiness(page: Page, name: string, email: string, password: string) {
+async function fillBusiness(
+	page: Page,
+	name: string,
+	email: string,
+	password: string,
+	// Skip the browser's own checks (required, type=email) to reach the server's.
+	serverChecks = false
+) {
+	if (serverChecks)
+		await page
+			.locator('form[action="?/create"]')
+			.evaluate((f: HTMLFormElement) => (f.noValidate = true));
 	await page.getByLabel(/^Business name/).fill(name);
 	await page.getByLabel(/^Member's email/).fill(email);
 	await page.getByLabel(/^First password/).fill(password);
@@ -85,7 +96,7 @@ test('an admin creates a business, finds it first, and its member logs in to the
 
 test('every wrong field is named at once, and a taken email on its field', async ({ page }) => {
 	await logInAsAdmin(page);
-	await fillBusiness(page, ' ', 'not-an-email', 'short');
+	await fillBusiness(page, ' ', 'not-an-email', 'short', true);
 	await expect(page.getByText("Enter the business's name, 1 to 120 characters.")).toBeVisible();
 	await expect(page.getByText('Enter an email like name@example.com.')).toBeVisible();
 	await expect(page.getByText('Use 12 to 128 characters.')).toBeVisible();
@@ -126,7 +137,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		test('both languages, and a refused form', async ({ page }) => {
 			await logInAsAdmin(page);
 			await expectNoAxeViolations(page, '/admin');
-			await fillBusiness(page, ' ', 'nope', 'short');
+			await fillBusiness(page, ' ', 'nope', 'short', true);
 			await expect(page.getByText('Use 12 to 128 characters.')).toBeVisible();
 			await expectNoAxeViolations(page, '/admin, refused');
 			await page.goto('/es/admin');
