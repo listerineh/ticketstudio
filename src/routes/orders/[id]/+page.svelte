@@ -91,13 +91,16 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow py-8 [--narrow:39rem]">
+<div class="page py-8">
 	<p class="text-sm text-muted">{m.order_number({ id: order.orderId.slice(0, 8) })}</p>
 	<!-- The status is said when it changes: the region is on the page from the first render. -->
 	<div role="status" aria-live="polite" class="mt-2">
-		<h1 class="font-display text-4xl uppercase sm:text-5xl" data-status={order.status}>
-			{title}
-		</h1>
+		<!-- A new status settles in (desktop pass B4): keyed, so the new title is a new element. -->
+		{#key order.status}
+			<h1 class="settle font-display text-4xl uppercase sm:text-5xl" data-status={order.status}>
+				{title}
+			</h1>
+		{/key}
 		<p class="mt-3 text-lg">{body}</p>
 	</div>
 	{#if pending}
@@ -106,29 +109,52 @@
 		</div>
 	{/if}
 
-	<section aria-labelledby="order-event" class="mt-8 border-y-2 border-line-strong py-4">
-		<h2 id="order-event" class="text-xl font-bold">{data.event.name}</h2>
-		<p class="text-muted">
-			{eventDate(data.event.startsAt, locale)} · {data.event.venue.name}, {data.event.venue.city}
-		</p>
-		<p class="mt-3 font-semibold">{order.seats.join(', ')}</p>
-		{#if order.totalCents !== null && order.currency}
-			<div class="mt-2">
-				<PriceLines
-					subtotalCents={order.subtotalCents ?? order.totalCents}
-					discountCents={order.discountCents}
-					totalCents={order.totalCents}
-					currency={order.currency}
-					referral={order.referral}
-				/>
-			</div>
-		{/if}
-	</section>
+	<!--
+		From 1024 px (desktop pass B2) the tickets beside the total and the way back; the status
+		above both, where it is read first. On a phone, one column as before.
+	-->
+	<div class="split mt-8">
+		<section aria-labelledby="order-event" class="min-w-0 border-y-2 border-line-strong py-4">
+			<h2 id="order-event" class="text-xl font-bold">{data.event.name}</h2>
+			<p class="text-muted">
+				{eventDate(data.event.startsAt, locale)} · {data.event.venue.name}, {data.event.venue.city}
+			</p>
+			<p class="mt-3 font-semibold">{order.seats.join(', ')}</p>
+		</section>
 
-	<div class="mt-8 flex flex-wrap gap-4">
-		{#if retryHref}
-			<Button href={retryHref} size="lg">{m.order_try_again()}</Button>
-		{/if}
-		<Button href={eventHref} variant={retryHref ? 'outline' : 'action'}>{m.checkout_back()}</Button>
+		<div class="split-aside">
+			{#if order.totalCents !== null && order.currency}
+				<div class="border-t-2 border-line-strong pt-4">
+					<PriceLines
+						subtotalCents={order.subtotalCents ?? order.totalCents}
+						discountCents={order.discountCents}
+						totalCents={order.totalCents}
+						currency={order.currency}
+						referral={order.referral}
+					/>
+				</div>
+			{/if}
+			<div class="mt-8 flex flex-wrap gap-4">
+				{#if retryHref}
+					<Button href={retryHref} size="lg">{m.order_try_again()}</Button>
+				{/if}
+				<Button href={eventHref} variant={retryHref ? 'outline' : 'action'}
+					>{m.checkout_back()}</Button
+				>
+			</div>
+		</div>
 	</div>
 </div>
+
+<style>
+	/* On the motion tokens, so none under reduced motion; the status is on screen first. */
+	.settle {
+		transition:
+			opacity var(--duration-base) var(--ease-out),
+			translate var(--duration-base) var(--ease-out);
+		@starting-style {
+			opacity: 0;
+			translate: 0 0.5rem;
+		}
+	}
+</style>

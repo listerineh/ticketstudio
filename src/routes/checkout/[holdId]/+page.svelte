@@ -101,7 +101,7 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow py-8 [--narrow:39rem]">
+<div class={hold ? 'page py-8' : 'page-narrow py-8 [--narrow:39rem]'}>
 	{#if !hold}
 		{@const gone = data.gone}
 		<EmptyState
@@ -122,76 +122,89 @@
 		</EmptyState>
 	{:else}
 		{@const event = data.event!}
-		<h1 class="font-display text-4xl uppercase sm:text-5xl">{m.checkout_title()}</h1>
+		<!--
+			From 1024 px (desktop pass B2) what is held beside what to pay with: the total, the cards
+			and Pay in a column that stays in view. On a phone, one column as before.
+		-->
+		<div class="split">
+			<div class="min-w-0">
+				<h1 class="font-display text-4xl uppercase sm:text-5xl">{m.checkout_title()}</h1>
 
-		<section aria-labelledby="checkout-hold" class="mt-6 border-y-2 border-line-strong py-4">
-			<h2 id="checkout-hold" class="text-xl font-bold">{event.name}</h2>
-			<p class="text-muted">
-				{eventDate(event.startsAt, locale)} · {event.venue.name}, {event.venue.city}
-			</p>
-			<p class="mt-3 font-semibold">{hold.seats.join(', ')}</p>
-			<div class="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-				<div class="min-w-56 flex-1">
-					<PriceLines {...price!} />
-				</div>
-				<p
-					role="timer"
-					aria-label={m.hold_timer_label()}
-					class="numeric font-bold tabular-nums {left <= LAST_MINUTE_MS
-						? 'underline decoration-2 underline-offset-4'
-						: ''}"
-				>
-					{m.hold_left({ time: formatRemaining(left) })}
+				<section aria-labelledby="checkout-hold" class="mt-6 border-y-2 border-line-strong py-4">
+					<h2 id="checkout-hold" class="text-xl font-bold">{event.name}</h2>
+					<p class="text-muted">
+						{eventDate(event.startsAt, locale)} · {event.venue.name}, {event.venue.city}
+					</p>
+					<p class="mt-3 font-semibold">{hold.seats.join(', ')}</p>
+					<div class="mt-3">
+						<p
+							role="timer"
+							aria-label={m.hold_timer_label()}
+							class="numeric font-bold tabular-nums {left <= LAST_MINUTE_MS
+								? 'underline decoration-2 underline-offset-4'
+								: ''}"
+						>
+							{m.hold_left({ time: formatRemaining(left) })}
+						</p>
+					</div>
+				</section>
+				<p class="mt-6">
+					<a href={eventHref} class="font-semibold underline underline-offset-4"
+						>{m.checkout_back()}</a
+					>
 				</p>
 			</div>
-		</section>
 
-		<form
-			method="POST"
-			action="?/pay"
-			class="mt-8 flex flex-col gap-6"
-			use:enhance={() => {
-				paying = true;
-				notice = '';
-				return async ({ update, result }) => {
-					await update({ reset: false });
-					paying = false;
-					if (result.type !== 'failure') return;
-					const failure = result.data?.failure as PayFailure | undefined;
-					if (typeof result.data?.attempt === 'number') attempt = result.data.attempt;
-					if (failure === 'price_changed' && result.data?.price)
-						changed = result.data.price as typeof changed;
-					// The hold changed under the page: read it again, so the page shows what it is.
-					if (failure === 'gone' || failure === 'lapsed' || failure === 'paid') await refreshAll();
-					else notice = noticeFor(failure);
-				};
-			}}
-		>
-			{#if free}
-				<p class="font-semibold">{m.checkout_free()}</p>
-			{:else}
-				<RadioCards
-					legend={m.checkout_cards()}
-					hint={m.checkout_cards_hint()}
-					name="card"
-					options={cards}
-					bind:value={card}
-					required
-				/>
-			{/if}
-			<input type="hidden" name="expected" value={price!.totalCents} />
-			{#if data.code}<input type="hidden" name="code" value={data.code} />{/if}
-			<input type="hidden" name="page" value={data.payPage} />
-			<input type="hidden" name="attempt" value={attempt} />
-			<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
-			<Button type="submit" size="lg" full loading={paying}>
-				{free
-					? m.checkout_get_tickets()
-					: m.checkout_pay({ total: money(price!.totalCents, price!.currency, locale) })}
-			</Button>
-		</form>
-		<p class="mt-6">
-			<a href={eventHref} class="font-semibold underline underline-offset-4">{m.checkout_back()}</a>
-		</p>
+			<div class="split-aside">
+				<div class="border-t-2 border-line-strong pt-4">
+					<PriceLines {...price!} />
+				</div>
+				<form
+					method="POST"
+					action="?/pay"
+					class="mt-8 flex flex-col gap-6"
+					use:enhance={() => {
+						paying = true;
+						notice = '';
+						return async ({ update, result }) => {
+							await update({ reset: false });
+							paying = false;
+							if (result.type !== 'failure') return;
+							const failure = result.data?.failure as PayFailure | undefined;
+							if (typeof result.data?.attempt === 'number') attempt = result.data.attempt;
+							if (failure === 'price_changed' && result.data?.price)
+								changed = result.data.price as typeof changed;
+							// The hold changed under the page: read it again, so the page shows what it is.
+							if (failure === 'gone' || failure === 'lapsed' || failure === 'paid')
+								await refreshAll();
+							else notice = noticeFor(failure);
+						};
+					}}
+				>
+					{#if free}
+						<p class="font-semibold">{m.checkout_free()}</p>
+					{:else}
+						<RadioCards
+							legend={m.checkout_cards()}
+							hint={m.checkout_cards_hint()}
+							name="card"
+							options={cards}
+							bind:value={card}
+							required
+						/>
+					{/if}
+					<input type="hidden" name="expected" value={price!.totalCents} />
+					{#if data.code}<input type="hidden" name="code" value={data.code} />{/if}
+					<input type="hidden" name="page" value={data.payPage} />
+					<input type="hidden" name="attempt" value={attempt} />
+					<p class="text-sm font-semibold text-danger" role="status">{notice}</p>
+					<Button type="submit" size="lg" full loading={paying}>
+						{free
+							? m.checkout_get_tickets()
+							: m.checkout_pay({ total: money(price!.totalCents, price!.currency, locale) })}
+					</Button>
+				</form>
+			</div>
+		</div>
 	{/if}
 </div>

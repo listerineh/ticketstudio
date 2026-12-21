@@ -83,7 +83,7 @@
 
 <aside
 	aria-labelledby="hold-title"
-	class="fixed inset-x-0 bottom-0 z-20 border-t-2 border-band-text bg-band-action text-band-text sm:static sm:mx-auto sm:mt-8 sm:max-w-6xl sm:border-2"
+	class="hold-bar fixed inset-x-0 bottom-0 z-20 border-t-2 border-band-text bg-band-action text-band-text sm:static sm:mx-auto sm:mt-8 sm:max-w-6xl sm:border-2"
 >
 	<div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
 		<div class="min-w-0 flex-1">
@@ -127,3 +127,21 @@
 		{message}
 	</p>
 </aside>
+
+<style>
+	/* The bar slides up when a hold appears (desktop pass B4), on the motion tokens: from the
+	   screen's bottom on a phone, a short rise where it sits in the page. It works at once. */
+	.hold-bar {
+		transition: translate var(--duration-base) var(--ease-out);
+		@starting-style {
+			translate: 0 100%;
+		}
+	}
+	@media (width >= 40rem) {
+		.hold-bar {
+			@starting-style {
+				translate: 0 1rem;
+			}
+		}
+	}
+</style>

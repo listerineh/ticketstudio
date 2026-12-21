@@ -154,9 +154,19 @@ test('a buyer’s pages start under the logo: the hold, checkout, the order, My 
 	const checkout = new URL(page.url()).pathname;
 	await checkPages(page, info, [`${event}/pista`, checkout]);
 	await page.goto(checkout);
+	// Desktop pass B2: what is held on the left, the total, the cards and Pay beside it, in view.
+	const held = (await page.locator('section[aria-labelledby="checkout-hold"]').boundingBox())!;
+	const pay = page.getByRole('button', { name: /^Pay / });
+	await expect(pay).toBeInViewport();
+	expect((await pay.boundingBox())!.x).toBeGreaterThan(held.x + held.width);
 	await page.getByRole('radio', { name: 'Approved card' }).check();
-	await page.getByRole('button', { name: /^Pay / }).click();
+	await pay.click();
 	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	// The order: the tickets on the left, the total and the way back beside them.
+	const tickets = (await page.locator('section[aria-labelledby="order-event"]').boundingBox())!;
+	const back = page.getByRole('link', { name: 'Back to the event' });
+	await expect(back).toBeInViewport();
+	expect((await back.boundingBox())!.x).toBeGreaterThan(tickets.x + tickets.width);
 	await checkPages(page, info, [new URL(page.url()).pathname, '/orders']);
 });
 
