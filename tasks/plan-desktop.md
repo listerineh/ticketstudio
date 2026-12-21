@@ -126,8 +126,12 @@ The done line from the slices above: no page at 1280 or 1440 is a phone column w
 
 ### Checkpoint (b)
 
-- [ ] Both CIs green; contracts unchanged. e2e on both stacks, axe at 0 at both widths, every budget measured, LCP of the event page by the owner.
-- [ ] Docs: this plan, READMEs' status, verified facts (what each task spent, M1's rule). Review; slice (c) re-checked.
+- [x] Both CIs green; contracts unchanged. e2e on both stacks, axe at 0 at both widths, every budget measured, LCP of the event page by the owner.
+  - Done 2026-12-20: TicketStudio's CI green at `782e826` (the run at `d652f6a` failed installing Playwright's Chromium, before any test; the next run, same code, passed); ticketmesh's last run green at `a6c4a81` (no change here since). `contracts/http` byte-identical. e2e: mock 186 passed, lapse 3 of 3; ticketmesh 180 passed, 7 mock-only skipped, lapse 3 of 3; axe at 0 in both. Budgets: home 58.7, event 65.1, picker 70.4, checkout 59.9, order 56.5, My tickets 58.2 KB. Lighthouse (mobile): the event page LCP 0.9 s, performance 100; the picker INP 60 ms.
+- [x] Docs: this plan, READMEs' status, verified facts (what each task spent, M1's rule). Review; slice (c) re-checked.
+  - Done 2026-12-20: both READMEs (en/es) in both repos, `docs/architecture.md` (the page layouts: `.split`, `.picker`, `.table`), verified facts for every task and the checkpoint.
+  - Review of slice (b) (`6543c4e..HEAD`, 13 source files, +341 −140): no blocking finding. Layout is CSS only, so no route grew by more than 0.5 KB of JavaScript; both languages carry every new message; the tests pin each page's layout at 1440 and the phone's at 390. FYI: My tickets renders each order twice (the row and the card, CSS shows one); that is bounded by the page size, so it stays. FYI: the stretched row link relies on `position: relative` on a `<tr>`, which every current engine supports.
+  - Slice (c) re-checked: it holds as written, with three things learned in (b). c1 and c3 reuse `.table` and b5's pattern (the table and the cards both in the HTML, tests pick with `:visible`). c2 reuses `.split`; as b3 found, the aside leads with the action (Share, the links), not the facts, if the facts would push it below 900 px. Each task's layout spec measures that its main action is in the first screen at 1440 × 900.
 
 ## Slice (c): the Studio at desktop (proposed 2026-12-18)
 
