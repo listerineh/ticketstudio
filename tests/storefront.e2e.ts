@@ -475,6 +475,10 @@ test.describe('b4: holding the pick', () => {
 		test('on a phone the bar stays at the bottom of the screen', async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 812 });
 			await holdOne(page);
+			// The bar slides up when it appears (desktop pass B4); measure where it rests.
+			await bar(page).evaluate((el) =>
+				Promise.all(el.getAnimations().map((animation) => animation.finished))
+			);
 			const box = await bar(page).boundingBox();
 			expect(box && Math.round(box.y + box.height)).toBe(812);
 		});
