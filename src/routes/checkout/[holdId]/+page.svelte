@@ -6,7 +6,7 @@
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { Button } from '#lib/components/button/index.js';
 	import { EmptyState } from '#lib/components/empty-state/index.js';
 	import {
@@ -92,7 +92,7 @@
 	});
 
 	const eventHref = $derived(
-		resolve(localizeHref(data.event ? `/events/${data.event.slug}` : '/') as Path)
+		resolve(localizeHref(data.event ? `/events/${data.event.slug}` : '/') as Href)
 	);
 </script>
 

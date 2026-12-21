@@ -3,7 +3,7 @@
 	// (R9), or one built or edited here in the block editor. Copying is a plain form, so it works
 	// without JavaScript; the editor needs it, and the page says so.
 	import { onMount, untrack } from 'svelte';
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { EventDraft, Venue, VenueLayout } from '#lib/api/schemas.js';
@@ -103,7 +103,7 @@
 		{:else if options.length === 0}
 			<p class="max-w-[60ch]">{m.wizard_layout_no_venues()}</p>
 			<a
-				href={resolve(localizeHref('/studio/venues') as Path)}
+				href={resolve(localizeHref('/studio/venues') as Href)}
 				class="font-semibold underline underline-offset-4">{m.wizard_layout_venues_link()}</a
 			>
 		{:else}

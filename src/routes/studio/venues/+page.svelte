@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The venue library (T3): the business's venues, the last changed first, each a link to its
 	// editor. "Show more" is a plain link with catalog's cursor, so it pages without JavaScript.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { Building2 } from '@lucide/svelte';
@@ -13,7 +13,7 @@
 
 	let { data }: PageProps = $props();
 
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	const date = (iso: string) =>
 		new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(new Date(iso));
 </script>
@@ -44,7 +44,7 @@
 			<div class="max-w-[39rem]">
 				<EmptyState title={m.venues_error_title()} body={m.studio_error_body()}>
 					{#snippet action()}
-						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+						<Button href={resolve((page.url.pathname + page.url.search) as Href)} variant="outline">
 							{m.studio_retry()}
 						</Button>
 					{/snippet}
@@ -137,7 +137,7 @@
 						<Button
 							href={resolve(
 								(localizeHref('/studio/venues') +
-									`?cursor=${encodeURIComponent(data.nextCursor)}`) as Path
+									`?cursor=${encodeURIComponent(data.nextCursor)}`) as Href
 							)}
 							variant="outline">{m.venues_more()}</Button
 						>

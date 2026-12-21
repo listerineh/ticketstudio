@@ -8,6 +8,7 @@ import {
 	canUseStudio,
 	decodeSession,
 	endSession,
+	homeFor,
 	readAccount,
 	startSession
 } from './session.js';
@@ -173,5 +174,16 @@ describe('when the gateway rejects the token', () => {
 			status: 303,
 			location: '/es/auth/login?next=%2Fes%2Fstudio%3Ftab%3Dsales'
 		});
+	});
+});
+
+describe('homeFor', () => {
+	it('sends each account where its work is: admins to the console, members to the Studio', () => {
+		expect(homeFor(null)).toBe('/');
+		expect(homeFor({ roles: ['buyer'] })).toBe('/');
+		expect(homeFor({ roles: ['business'] })).toBe('/studio');
+		expect(homeFor({ roles: ['admin'] })).toBe('/admin');
+		// An admin who is also a member starts in the console; the sidebar links the Studio.
+		expect(homeFor({ roles: ['business', 'admin'] })).toBe('/admin');
 	});
 });

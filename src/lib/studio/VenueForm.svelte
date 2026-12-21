@@ -6,7 +6,7 @@
 	// JavaScript; the page says so). With it, the post stays on the page: a refusal keeps every
 	// edit on screen, and a save reloads the venue at its new version.
 	import { onMount } from 'svelte';
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Plus, Trash2 } from '@lucide/svelte';
@@ -213,7 +213,7 @@
 				</p>
 				{#if result.failure === 'conflict' && reloadHref}
 					<a
-						href={resolve(reloadHref as Path)}
+						href={resolve(reloadHref as Href)}
 						data-sveltekit-reload
 						class="font-semibold underline underline-offset-4">{m.venue_reload()}</a
 					>

@@ -4,7 +4,7 @@
 	// when it changes; the new status is said in a live region.
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { Button } from '#lib/components/button/index.js';
 	import { eventDate } from '#lib/format.js';
 	import PriceLines from '#lib/orders/PriceLines.svelte';
@@ -80,9 +80,9 @@
 				return data.retryHoldId ? m.order_retry_body() : m.order_failed_body();
 		}
 	});
-	const eventHref = $derived(resolve(localizeHref(`/events/${data.event.slug}`) as Path));
+	const eventHref = $derived(resolve(localizeHref(`/events/${data.event.slug}`) as Href));
 	const retryHref = $derived(
-		data.retryHoldId ? resolve(localizeHref(`/checkout/${data.retryHoldId}`) as Path) : null
+		data.retryHoldId ? resolve(localizeHref(`/checkout/${data.retryHoldId}`) as Href) : null
 	);
 </script>
 

@@ -5,7 +5,7 @@
 	// a badge's words and shape, never by colour alone. Without JavaScript the link is there to
 	// select and the details save with their button; with it they also save themselves after a
 	// pause, as the wizard's steps do (d4), and Copy and Share appear.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -28,7 +28,7 @@
 
 	const event = $derived(data.event);
 	const locale = $derived(getLocale());
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	const count = (n: number) => new Intl.NumberFormat(locale).format(n);
 	const onSale = $derived(event.status === 'published');
 

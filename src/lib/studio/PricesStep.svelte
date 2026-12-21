@@ -2,7 +2,7 @@
 	// The prices step (T5, F3 d3b): a price per block of the event's layout, in dollars. A blank
 	// one stays missing until the business comes back (the draft keeps it); publishing asks for
 	// all. A plain form: it works the same without JavaScript.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import type { EventDraft } from '#lib/api/schemas.js';
@@ -40,7 +40,7 @@
 	<div class="flex max-w-[60ch] flex-col gap-4">
 		<p class="text-lg">{m.wizard_prices_no_layout()}</p>
 		<div>
-			<Button href={resolve(localizeHref(`/studio/events/${draft.id}/edit/layout`) as Path)}
+			<Button href={resolve(localizeHref(`/studio/events/${draft.id}/edit/layout`) as Href)}
 				>{m.wizard_prices_to_layout()}</Button
 			>
 		</div>

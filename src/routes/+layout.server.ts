@@ -33,6 +33,9 @@ export const load: LayoutServerLoad = ({ locals, cookies }) => ({
 				id: locals.session.userId,
 				roles: locals.session.roles,
 				studio: canUseStudio(locals.session.roles),
+				// The admin console (F6) and, for an admin who is also a member, the link back.
+				admin: locals.session.roles.includes('admin'),
+				business: locals.session.roles.includes('business'),
 				// My tickets is a buyer's (the /orders guard says the same).
 				tickets: locals.session.roles.includes('buyer'),
 				// Shown in the bar from 1024 px (desktop pass a4, P2); absent on an older session.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
 	import { Ticket } from '@lucide/svelte';
 	import { Button } from '#lib/components/button/index.js';
@@ -15,7 +15,7 @@
 	let { data }: PageProps = $props();
 
 	const inks: CardInk[] = ['hook', 'venue', 'action', 'date'];
-	const eventHref = (slug: string) => resolve(localizeHref(`/events/${slug}`) as Path);
+	const eventHref = (slug: string) => resolve(localizeHref(`/events/${slug}`) as Href);
 	const fromLabel = (price: string) => m.home_from({ price });
 	const home = $derived(localizeHref('/'));
 	const distance = (metres: number | undefined) =>
@@ -77,7 +77,7 @@
 				<EmptyState title={m.home_error_title()} body={m.home_error_body()}>
 					{#snippet action()}
 						<Button
-							href={resolve(localizeHref('/') as Path)}
+							href={resolve(localizeHref('/') as Href)}
 							variant="outline"
 							data-sveltekit-reload>{m.home_retry()}</Button
 						>

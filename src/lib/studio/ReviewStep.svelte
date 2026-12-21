@@ -4,7 +4,7 @@
 	// that publishes: what locks and what stays are said first, and a box must be ticked to say
 	// it was read. A plain form, so it publishes without JavaScript too; `novalidate` so an
 	// unticked box is said by the server in the page's language, not by the browser's bubble.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/button/index.js';
@@ -57,7 +57,7 @@
 			b.price === undefined ? m.wizard_price_missing() : money(b.price, draft.currency, locale)
 		}`;
 	const stepHref = (step: string) =>
-		resolve(localizeHref(`/studio/events/${draft.id}/edit/${step}`) as Path);
+		resolve(localizeHref(`/studio/events/${draft.id}/edit/${step}`) as Href);
 </script>
 
 <div class="flex max-w-2xl flex-col gap-8">

@@ -125,3 +125,16 @@ export function sessionRejected(cookies: Cookies, loginPath: string, here: strin
 /** Areas a role opens: the Studio is for business members (C8) and admins. */
 export const canUseStudio = (roles: readonly Role[]) =>
 	roles.some((r) => r === 'business' || r === 'admin');
+
+/**
+ * Where an account goes after logging in without a `next`: where its work is. An admin to the
+ * console (F6, slice a decision 4), a business member to the Studio, everyone else home.
+ */
+export const homeFor = (session: { roles: readonly Role[] } | null) =>
+	!session
+		? '/'
+		: session.roles.includes('admin')
+			? '/admin'
+			: canUseStudio(session.roles)
+				? '/studio'
+				: '/';

@@ -4,7 +4,7 @@
 	// (the browser opens it, closes it on Esc or an outside click and moves focus, with or without
 	// JavaScript), a panel with the pages, the language and theme, and the account.
 	import { Menu, X } from '@lucide/svelte';
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -21,7 +21,7 @@
 		theme,
 		shell
 	}: {
-		user: { studio: boolean; tickets: boolean; email?: string } | null;
+		user: { studio: boolean; admin?: boolean; tickets: boolean; email?: string } | null;
 		theme: Theme;
 		/** The menu's fixed labels, rendered by the root layout's server load. */
 		shell: ShellLabels;
@@ -32,15 +32,20 @@
 	afterNavigate(() => panel?.hidePopover?.());
 
 	const here = $derived(deLocalizeHref(page.url.pathname));
-	const studio = $derived(here === '/studio' || here.startsWith('/studio/'));
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const within = (area: string) => here === area || here.startsWith(`${area}/`);
+	// The signed-in area this page is in, if any: its name follows the logo (a4, P3).
+	const area = $derived(
+		within('/studio') ? m.nav_studio() : within('/admin') ? m.nav_admin() : undefined
+	);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	const current = (path: string) =>
 		(path === '/' ? here === '/' : here === path || here.startsWith(`${path}/`))
 			? 'page'
 			: undefined;
 	const nav = $derived([
 		...(user?.tickets ? [{ path: '/orders', label: m.nav_tickets }] : []),
-		...(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : [])
+		...(user?.studio ? [{ path: '/studio', label: m.nav_studio }] : []),
+		...(user?.admin ? [{ path: '/admin', label: m.nav_admin }] : [])
 	]);
 	// Logging in from a page brings the visitor back to it; not from the account pages themselves.
 	const loginHref = $derived(
@@ -48,7 +53,7 @@
 			(localizeHref('/auth/login') +
 				(here.startsWith('/auth/')
 					? ''
-					: `?next=${encodeURIComponent(page.url.pathname + page.url.search)}`)) as Path
+					: `?next=${encodeURIComponent(page.url.pathname + page.url.search)}`)) as Href
 		)
 	);
 </script>
@@ -67,15 +72,15 @@
 {/snippet}
 
 <header class="shell-bar border-b border-line">
-	<!-- In the Studio, from 1024 px, the bar runs the window's width: the logo over the sidebar (S2). -->
-	<div class="page flex h-14 items-center gap-4 sm:gap-5" class:studio-bar={studio}>
+	<!-- In an area, from 1024 px, the bar runs the window's width: the logo over the sidebar (S2). -->
+	<div class="page flex h-14 items-center gap-4 sm:gap-5" class:studio-bar={area}>
 		<a href={link('/')} class="-my-2 py-2" aria-current={current('/')}>
 			<Logo size="s" hideNameBelow={360} />
 		</a>
-		{#if studio}
-			<!-- The area (a4, P3): a business sees it is in the back office; the logo is the storefront's. -->
+		{#if area}
+			<!-- The area (a4, P3): its user sees they are in the back office; the logo is the storefront's. -->
 			<span class="-ml-2 text-sm font-semibold tracking-wide text-muted uppercase sm:-ml-3"
-				>{m.nav_studio()}</span
+				>{area}</span
 			>
 		{/if}
 		<div class="ml-auto flex items-center gap-6">

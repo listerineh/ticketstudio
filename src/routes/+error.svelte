@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One designed page for every error. It shows our words, never the error's message or stack:
 	// those can carry internals, and the visitor can't act on them anyway.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/button/index.js';
@@ -40,13 +40,13 @@
 		{copy.message}
 	</p>
 	<div class="page-narrow mt-8 [--narrow:65ch]">
-		<Button href={resolve(localizeHref('/') as Path)}>{m.error_home()}</Button>
+		<Button href={resolve(localizeHref('/') as Href)}>{m.error_home()}</Button>
 	</div>
 	{#if page.status === 403}
 		<!-- A business owner signed in with their buyer account: one step to switch. -->
 		<form
 			method="POST"
-			action={resolve(localizeHref('/auth/logout') as Path)}
+			action={resolve(localizeHref('/auth/logout') as Href)}
 			class="page-narrow mt-6 flex flex-wrap items-center gap-x-2 text-muted [--narrow:65ch]"
 		>
 			{m.error_403_studio_note()}

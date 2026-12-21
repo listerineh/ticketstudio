@@ -3,15 +3,12 @@ import { returnPath } from '#lib/design/theme.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { authFailure } from '#lib/server/auth-errors.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
-import { type Session, canUseStudio, startSession } from '#lib/server/session.js';
+import { type Session, homeFor, startSession } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/**
- * `next` is a path on this site. Without one, a business member goes to the Studio, where their
- * work is, and everyone else to the home page, in the visitor's language.
- */
+/** `next` is a path on this site; without one, the account's home, in the visitor's language. */
 const destination = (next: string | null | undefined, session: Session | null) =>
-	next ? returnPath(next) : localizeHref(session && canUseStudio(session.roles) ? '/studio' : '/');
+	next ? returnPath(next) : localizeHref(homeFor(session));
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const next = url.searchParams.get('next');

@@ -4,7 +4,7 @@
 	// by colour alone, and its tickets left; a draft is not on sale yet. Each row opens the
 	// event's page in the Studio (F3 slice e), where a draft resumes. "Show more" is a plain
 	// link with catalog's cursor, so the list pages without JavaScript.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -22,7 +22,7 @@
 	let { data }: PageProps = $props();
 
 	const locale = $derived(getLocale());
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	// Paging shows that it is loading; navigation hooks keep the shared chunk small (as My tickets).
 	let loading = $state(false);
 	beforeNavigate(({ to }) => (loading = to?.route.id === page.route.id));
@@ -66,7 +66,7 @@
 			<div class="max-w-[39rem]">
 				<EmptyState title={m.studio_error_title()} body={m.studio_error_body()}>
 					{#snippet action()}
-						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+						<Button href={resolve((page.url.pathname + page.url.search) as Href)} variant="outline">
 							{m.studio_retry()}
 						</Button>
 					{/snippet}
@@ -183,7 +183,7 @@
 					{#if data.nextCursor}
 						<Button
 							href={resolve(
-								(localizeHref('/studio') + `?cursor=${encodeURIComponent(data.nextCursor)}`) as Path
+								(localizeHref('/studio') + `?cursor=${encodeURIComponent(data.nextCursor)}`) as Href
 							)}
 							variant="outline">{m.studio_more()}</Button
 						>

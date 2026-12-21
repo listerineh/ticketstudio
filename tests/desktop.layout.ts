@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { type Page, type TestInfo, expect, test } from '@playwright/test';
-import { BUSINESS, ORGANIZER, REAL, logIn, registerBuyer } from './accounts.js';
+import { ADMIN, BUSINESS, ORGANIZER, REAL, logIn, registerBuyer } from './accounts.js';
 import { eventId } from './referral-codes.js';
 import { EVENT as event } from './sample-event.js';
 
@@ -194,6 +194,16 @@ test('a buyer’s pages start under the logo: the hold, checkout, the order, My 
 	await expect(table.getByRole('row')).toHaveCount(2);
 	await table.getByRole('row').nth(1).getByRole('link').click();
 	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+});
+
+// F6 slice a: the admin console wears the Studio's shell, so its pages keep the same edges.
+test('the admin console starts at the column’s edge, the sidebar under the logo', async ({
+	page
+}, info) => {
+	await page.goto('/auth/login');
+	await logIn(page, ADMIN);
+	await expect(page).toHaveURL(/\/admin$/);
+	await checkPages(page, info, ['/admin', '/es/admin']);
 });
 
 test('the Studio’s event pages start at the column’s edge, the sidebar under the logo', async ({

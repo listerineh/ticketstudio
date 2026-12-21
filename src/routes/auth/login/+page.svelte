@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/button/index.js';
@@ -18,7 +18,7 @@
 	const registerHref = $derived(
 		resolve(
 			(localizeHref('/auth/register') +
-				(data.next ? `?next=${encodeURIComponent(data.next)}` : '')) as Path
+				(data.next ? `?next=${encodeURIComponent(data.next)}` : '')) as Href
 		)
 	);
 </script>

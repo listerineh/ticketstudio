@@ -5,7 +5,7 @@
 	// works without JavaScript: the code is then made from the name on the server, and both
 	// discount fields show with a line saying which kind each is for. With JavaScript the code is
 	// suggested as the name is typed, and only the chosen kind's field shows.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { type SubmitFunction, enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -29,7 +29,7 @@
 	let { data, form }: PageProps = $props();
 
 	const locale = $derived(getLocale());
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	const base = $derived(`/studio/events/${data.event.id}/referrals`);
 	const count = (n: number) => new Intl.NumberFormat(locale).format(n);
 	const cap = (r: ReferralRow) =>
@@ -133,7 +133,7 @@
 					<EmptyState title={m.referrals_error_title()} body={m.studio_error_body()}>
 						{#snippet action()}
 							<Button
-								href={resolve((page.url.pathname + page.url.search) as Path)}
+								href={resolve((page.url.pathname + page.url.search) as Href)}
 								variant="outline"
 							>
 								{m.studio_retry()}

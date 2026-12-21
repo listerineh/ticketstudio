@@ -14,6 +14,8 @@
 	"nav_main": "Principal",
 	"studio_nav_events": "Eventos",
 	"nav_studio": "Estudio",
+	"nav_admin": "Admin",
+	"admin_nav_businesses": "Negocios",
 	"theme_label": "Tema",
 	"theme_light": "Claro",
 	"theme_dark": "Oscuro",

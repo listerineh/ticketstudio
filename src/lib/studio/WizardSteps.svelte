@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The wizard's step list (T5): every step is a link, the current one says so (aria-current),
 	// and each one says whether it is done in words and with a mark, never by colour alone.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
 	import { Check } from '@lucide/svelte';
 	import type { EventDraft } from '#lib/api/schemas.js';
@@ -13,7 +13,7 @@
 	let { draft, current }: { draft: EventDraft | null; current: WizardStep } = $props();
 
 	const href = (step: WizardStep) =>
-		draft ? resolve(localizeHref(`/studio/events/${draft.id}/edit/${step}`) as Path) : undefined;
+		draft ? resolve(localizeHref(`/studio/events/${draft.id}/edit/${step}`) as Href) : undefined;
 </script>
 
 <nav aria-label={m.wizard_steps()}>

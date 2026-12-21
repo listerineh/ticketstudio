@@ -4,7 +4,7 @@
 	// row. Numbers are right-aligned in tabular figures, money in the event's currency, and a code
 	// that is off says so in words. Nothing here needs JavaScript. The note under the title says
 	// the counts trail a payment by a few seconds and how link previews count (decision 4).
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { ChartColumn } from '@lucide/svelte';
@@ -19,7 +19,7 @@
 	let { data }: PageProps = $props();
 
 	const locale = $derived(getLocale());
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	const codes = $derived(`/studio/events/${data.event.id}/referrals`);
 	const count = (n: number) => new Intl.NumberFormat(locale).format(n);
 	const cash = (cents: number) =>
@@ -48,7 +48,7 @@
 		<div class="max-w-[39rem]">
 			<EmptyState title={m.results_error_title()} body={m.studio_error_body()}>
 				{#snippet action()}
-					<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+					<Button href={resolve((page.url.pathname + page.url.search) as Href)} variant="outline">
 						{m.studio_retry()}
 					</Button>
 				{/snippet}

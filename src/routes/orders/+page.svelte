@@ -3,7 +3,7 @@
 	// links to its page; "Older orders" is a plain link with ticketmesh's cursor, so the list
 	// pages without JavaScript. Cancelled and other settled-without-tickets orders stay listed,
 	// muted, so a declined card is never a mystery.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -22,7 +22,7 @@
 	let { data }: PageProps = $props();
 
 	const locale = $derived(getLocale());
-	const link = (path: string) => resolve(localizeHref(path) as Path);
+	const link = (path: string) => resolve(localizeHref(path) as Href);
 	// Paging to older (or back to the newest) orders: the list shows it is loading. Navigation
 	// hooks, not `navigating`: that grows a chunk every route shares (the picker's budget).
 	let loading = $state(false);
@@ -87,7 +87,7 @@
 			<div class="max-w-[39rem]">
 				<EmptyState title={m.orders_error_title()} body={m.orders_error_body()}>
 					{#snippet action()}
-						<Button href={resolve((page.url.pathname + page.url.search) as Path)} variant="outline">
+						<Button href={resolve((page.url.pathname + page.url.search) as Href)} variant="outline">
 							{m.orders_retry()}
 						</Button>
 					{/snippet}
@@ -178,7 +178,7 @@
 					{#if data.nextCursor}
 						<Button
 							href={resolve(
-								(localizeHref('/orders') + `?cursor=${encodeURIComponent(data.nextCursor)}`) as Path
+								(localizeHref('/orders') + `?cursor=${encodeURIComponent(data.nextCursor)}`) as Href
 							)}
 							variant="outline">{m.orders_older()}</Button
 						>

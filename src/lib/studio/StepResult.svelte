@@ -1,7 +1,7 @@
 <script lang="ts">
 	// What a refused step says (T5): the problem in words, and after a conflict a way to the
 	// version someone else saved. Announced politely, so a screen reader hears it after a post.
-	import type { Path } from '$app/types';
+	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 
@@ -37,7 +37,7 @@
 			</p>
 			{#if failure === 'conflict' && reloadHref}
 				<a
-					href={resolve(reloadHref as Path)}
+					href={resolve(reloadHref as Href)}
 					data-sveltekit-reload
 					class="font-semibold underline underline-offset-4">{m.wizard_reload()}</a
 				>
