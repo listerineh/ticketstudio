@@ -10,11 +10,18 @@ import {
 	createBusiness,
 	findUser,
 	issueTokens,
+	businessesByIds,
 	listBusinesses,
 	refresh
 } from './accounts.js';
 import type { z } from 'zod';
 import {
+	ADMIN_EVENT_PAGE,
+	ADMIN_EVENT_QUERY,
+	AUDIT_PAGE,
+	BUSINESS_IDS_MAX,
+	EventStatus,
+	UnpublishInput,
 	EVENT_PAGE,
 	NEAR,
 	Timestamp,
@@ -43,12 +50,22 @@ import {
 import { mockSearch } from './geocoder.js';
 import { NOMINATIM_SEARCH } from '#lib/server/geocode.js';
 import { publishAvailability } from './availability-feed.js';
-import { activeHolds, getHold, onHoldsChange, placeHold, releaseHold } from './holds.js';
+import {
+	activeHolds,
+	getHold,
+	onHoldsChange,
+	placeHold,
+	releaseEventHolds,
+	releaseHold
+} from './holds.js';
 import { issueTicket } from './notifier.js';
 import { getOrder, listOrders, placeOrderFromHold, quoteOrder } from './orders.js';
 import { availabilityFor, background } from './venues.js';
 import {
 	type Caller,
+	adminEvent,
+	adminEvents,
+	auditLog,
 	businessEvents,
 	citiesOnSale,
 	createEvent,
@@ -59,6 +76,7 @@ import {
 	publicEventBySlug,
 	patchDraft,
 	publishEvent,
+	unpublishEvent,
 	upcomingEvents
 } from './catalog.js';
 
@@ -89,7 +107,7 @@ export function errorResponse(
 /** The token's claims, or null when there is none or it is not a JWT. */
 function claimsOf(
 	request: Request
-): { sub?: string; roles?: string[]; business_id?: string } | null {
+): { sub?: string; roles?: string[]; business_id?: string; email?: string } | null {
 	const token = request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
 	try {
 		return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString());
@@ -113,6 +131,38 @@ function callerOf(request: Request): Caller | null {
 	if (!claims?.sub) return null;
 	return { userId: claims.sub, businessId: claims.business_id };
 }
+
+/** An admin, as the sidecar's `role:admin` policy checks it: 401 without a token, 403 otherwise. */
+function adminOf(request: Request): { id: string; email: string } | Response {
+	const claims = claimsOf(request);
+	if (!claims?.sub) return errorResponse(401, 'unauthorized', 'missing bearer token');
+	if (!claims.roles?.includes('admin'))
+		return errorResponse(403, 'insufficient_role', 'admin only');
+	return { id: claims.sub, email: claims.email ?? '' };
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A page size from the query, or a 400 naming its bounds. */
+function limitOf(
+	query: URLSearchParams,
+	bounds: { min: number; max: number; default: number }
+): number | Response {
+	const limit = Number(query.get('limit') ?? bounds.default);
+	return Number.isInteger(limit) && limit >= bounds.min && limit <= bounds.max
+		? limit
+		: errorResponse(400, 'validation_failed', `limit: ${bounds.min} to ${bounds.max}`);
+}
+
+/** An optional id filter: absent or empty is none; anything else must be a uuid. */
+function idFilter(query: URLSearchParams, name: string): string | undefined | Response {
+	const value = query.get(name) || undefined;
+	return value === undefined || uuidPattern.test(value)
+		? value
+		: errorResponse(400, 'validation_failed', `${name}: an id`);
+}
+
+const badCursor = () => errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 
 /**
  * A business member's business, as the sidecar's `role:business` policy and catalog check it:
@@ -176,6 +226,13 @@ export const handlers = [
 		if (!roles.length) return errorResponse(401, 'unauthorized', 'missing bearer token');
 		if (!roles.includes('admin')) return errorResponse(403, 'insufficient_role', 'admin only');
 		const query = new URL(request.url).searchParams;
+		const ids = query.get('ids');
+		if (ids !== null) {
+			const list = ids.split(',');
+			if (list.length > BUSINESS_IDS_MAX || !list.every((id) => uuidPattern.test(id)))
+				return errorResponse(400, 'validation_failed', `ids: 1 to ${BUSINESS_IDS_MAX} ids`);
+			return HttpResponse.json({ items: businessesByIds(list), nextCursor: null });
+		}
 		const limit = Number(query.get('limit') ?? BUSINESS_PAGE.default);
 		if (!Number.isInteger(limit) || limit < BUSINESS_PAGE.min || limit > BUSINESS_PAGE.max)
 			return errorResponse(
@@ -187,6 +244,72 @@ export const handlers = [
 		return page
 			? HttpResponse.json(page)
 			: errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
+	}),
+
+	// C21: every event, in any status, by its date, latest first; and one by id.
+	http.get(`${GATEWAY}/v1/admin/events`, ({ request }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const query = new URL(request.url).searchParams;
+		const limit = limitOf(query, ADMIN_EVENT_PAGE);
+		if (limit instanceof Response) return limit;
+		const business = idFilter(query, 'business');
+		if (business instanceof Response) return business;
+		const status = query.get('status') || undefined;
+		if (status !== undefined && !EventStatus.safeParse(status).success)
+			return errorResponse(400, 'validation_failed', 'status: draft, published or cancelled');
+		const q = query.get('q')?.trim() || undefined;
+		if (q !== undefined && q.length > ADMIN_EVENT_QUERY.max)
+			return errorResponse(
+				400,
+				'validation_failed',
+				`q: at most ${ADMIN_EVENT_QUERY.max} characters`
+			);
+		const page = adminEvents({
+			status: status as EventStatus | undefined,
+			business,
+			q,
+			limit,
+			cursor: query.get('cursor')
+		});
+		return page ? HttpResponse.json(page) : badCursor();
+	}),
+	http.get(`${GATEWAY}/v1/admin/events/:id`, ({ request, params }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const event = adminEvent(String(params.id));
+		return event
+			? HttpResponse.json(event)
+			: errorResponse(404, 'not_found', `event ${params.id} not found`);
+	}),
+	// C22: back to draft with a reason; the audit row with it; inventory frees the open holds.
+	http.post(`${GATEWAY}/v1/admin/events/:id/unpublish`, async ({ request, params }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const body = UnpublishInput.safeParse(await request.json().catch(() => null));
+		if (!body.success)
+			return errorResponse(400, 'validation_failed', 'reason: 1 to 500 characters');
+		const result = unpublishEvent(String(params.id), admin, body.data.reason);
+		if (!result.ok)
+			return result.status === 404
+				? errorResponse(404, 'not_found', result.message)
+				: errorResponse(409, 'event_not_published', result.message);
+		releaseEventHolds(result.event.id);
+		return HttpResponse.json(result.event);
+	}),
+	// C24: the audit log, newest first.
+	http.get(`${GATEWAY}/v1/admin/audit`, ({ request }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const query = new URL(request.url).searchParams;
+		const limit = limitOf(query, AUDIT_PAGE);
+		if (limit instanceof Response) return limit;
+		const event = idFilter(query, 'event');
+		if (event instanceof Response) return event;
+		const business = idFilter(query, 'business');
+		if (business instanceof Response) return business;
+		const page = auditLog({ event, business, limit, cursor: query.get('cursor') });
+		return page ? HttpResponse.json(page) : badCursor();
 	}),
 
 	// Public reads: published events only; a draft is not found (C1, owner 2026-12-09).

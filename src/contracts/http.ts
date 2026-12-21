@@ -15,6 +15,10 @@ import { z } from 'zod';
 import {
 	AccessToken,
 	ActiveHolds,
+	AdminEvent,
+	AdminEventPage,
+	AuditPage,
+	UnpublishInput,
 	Business,
 	BusinessPage,
 	BusinessEventPage,
@@ -122,12 +126,69 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C20',
 		sentBy: ['GET /v1/admin/businesses → 200'],
 		description:
-			'Every business on the platform, newest first: a page of businesses, each with its first member and when it was made, and the opaque cursor of the next page or null. `limit` is 1 to 100, 20 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+			'Every business on the platform, newest first: a page of businesses, each with its first member and when it was made, and the opaque cursor of the next page or null. `limit` is 1 to 100, 20 by default; a cursor that is not one of ours is 400 `invalid_cursor`. With `ids=` (1 to 100 business ids, comma-separated; F6 slice b) it answers those businesses instead, unknown ids left out, `nextCursor` null; more than 100 or a malformed id is 400 `validation_failed`. Admins only (403 `insufficient_role`).',
 		schema: BusinessPage,
 		example: {
 			items: [{ ...sample.business, createdAt: '2026-12-01T12:00:00Z' }],
 			nextCursor:
 				'WyIyMDI2LTEyLTAxVDEyOjAwOjAwWiIsImMwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMSJd'
+		}
+	},
+	{
+		name: 'admin.event',
+		contract: 'C21',
+		sentBy: ['GET /v1/admin/events/{id} → 200'],
+		description:
+			'One event as the admin console reads it, in any status: catalog.event-draft plus `businessId`, the business that owns it. An unknown id is 404 `not_found`. Admins only (403 `insufficient_role`).',
+		schema: AdminEvent,
+		example: { ...sampleDraft, businessId: sample.business.id }
+	},
+	{
+		name: 'admin.event-page',
+		contract: 'C21',
+		sentBy: ['GET /v1/admin/events → 200'],
+		description:
+			'Every event on the platform, in any status, by its date, latest first (ties by id): a page of admin.event documents and the opaque cursor of the next page or null. `status` (draft, published or cancelled) and `business` (an id) filter; `q` (1 to 80 characters) matches the name, case and accents ignored, as plain text. An empty `status`, `business` or `q` is no filter (a form left blank). `limit` is 1 to 100, 20 by default. A bad filter is 400 `validation_failed`; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+		schema: AdminEventPage,
+		example: {
+			items: [{ ...sampleDraft, businessId: sample.business.id }],
+			nextCursor:
+				'WyIyMDI3LTAyLTE0VDAxOjAwOjAwWiIsImUwMDAwMDAwLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNCJd'
+		}
+	},
+	{
+		name: 'admin.unpublish',
+		contract: 'C22',
+		sentBy: ['POST /v1/admin/events/{id}/unpublish (request body)'],
+		description:
+			'Takes a published event off sale: it goes back to `draft` (its version up by one), an audit row (C24) and the message `catalog.event.unpublished` are written in the same transaction, and inventory refuses new holds and releases the open ones; sold seats stay sold. Answers 200 with admin.event. `reason` is 1 to 500 characters after trimming (otherwise 400 `validation_failed`). An event that is not published is 409 `event_not_published`; an unknown id is 404. Admins only (403 `insufficient_role`).',
+		schema: UnpublishInput,
+		example: { reason: 'The venue cancelled the date; the business asked us to take it down.' }
+	},
+	{
+		name: 'admin.audit-page',
+		contract: 'C24',
+		sentBy: ['GET /v1/admin/audit → 200'],
+		description:
+			'What admins did, newest first: a page of audit rows, each with when, who (`actor` id and email, from the token), the action, its target (an event, with its name and business as they were) and the reason, and the opaque cursor of the next page or null. Append-only: a row is written in the same transaction as its action and never changes. `event` and `business` (ids) filter; `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+		schema: AuditPage,
+		example: {
+			items: [
+				{
+					id: 'a0000000-0000-4000-8000-000000000001',
+					at: '2026-12-21T15:00:00Z',
+					actor: { id: 'b0000000-0000-4000-8000-000000000003', email: 'admin@sample.test' },
+					action: 'event.unpublished',
+					target: {
+						kind: 'event',
+						id: sample.event.id,
+						name: sample.event.name,
+						businessId: sample.business.id
+					},
+					reason: 'The venue cancelled the date; the business asked us to take it down.'
+				}
+			],
+			nextCursor: null
 		}
 	},
 	{

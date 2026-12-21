@@ -96,6 +96,8 @@ export const BusinessPage = z.object({
 });
 export type BusinessPage = z.infer<typeof BusinessPage>;
 export const BUSINESS_PAGE = { min: 1, max: 100, default: 20 } as const;
+/** C20's `ids=`: the businesses of one page of C21, by id (F6 slice b, decision 2). */
+export const BUSINESS_IDS_MAX = 100;
 
 // ── catalog: /v1/events ───────────────────────────────────────────────────────────────────
 
@@ -336,6 +338,49 @@ export const BusinessEventPage = z.object({
 	nextCursor: z.string().min(1).nullable()
 });
 export type BusinessEventPage = z.infer<typeof BusinessEventPage>;
+
+/**
+ * C21, an event as the admin console reads it (F6 slice b): C11's row, in any status, plus the
+ * business that owns it. `GET /v1/admin/events` pages them by the event's date, latest first;
+ * `GET /v1/admin/events/{id}` is one. Admins only.
+ */
+export const AdminEvent = EventDraft.extend({ businessId: uuid });
+export type AdminEvent = z.infer<typeof AdminEvent>;
+export const AdminEventPage = z.object({
+	items: z.array(AdminEvent),
+	nextCursor: z.string().min(1).nullable()
+});
+export type AdminEventPage = z.infer<typeof AdminEventPage>;
+export const ADMIN_EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
+/** C21's `q`: the name, case and accents ignored. */
+export const ADMIN_EVENT_QUERY = { min: 1, max: 80 } as const;
+
+/** C22, `POST /v1/admin/events/{id}/unpublish`: why, in 1 to 500 characters. */
+export const UnpublishInput = z.object({ reason: z.string().trim().min(1).max(500) });
+export type UnpublishInput = z.infer<typeof UnpublishInput>;
+
+/** What an admin did (C24). Slice (c) adds `event.cancelled`. */
+export const AuditAction = z.enum(['event.unpublished']);
+export type AuditAction = z.infer<typeof AuditAction>;
+/**
+ * C24, one row of the audit log: who, when, what, to which event of which business, and why.
+ * Append-only; written in the same transaction as the action.
+ */
+export const AuditEntry = z.object({
+	id: uuid,
+	at: timestamp,
+	actor: z.object({ id, email: z.string() }),
+	action: AuditAction,
+	target: z.object({ kind: z.literal('event'), id: uuid, name: z.string(), businessId: uuid }),
+	reason: z.string().min(1).max(500)
+});
+export type AuditEntry = z.infer<typeof AuditEntry>;
+export const AuditPage = z.object({
+	items: z.array(AuditEntry),
+	nextCursor: z.string().min(1).nullable()
+});
+export type AuditPage = z.infer<typeof AuditPage>;
+export const AUDIT_PAGE = { min: 1, max: 100, default: 50 } as const;
 /**
  * The list as it was before slice (d): every item a whole C1 event. Kept only to export
  * `catalog.business-event-page.v1`, which a v1 file never loses; ticketmesh answers v2 now.

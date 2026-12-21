@@ -12,6 +12,10 @@
  * The owning business stays inside the mock, as it stays inside catalog: no answer shows it.
  */
 import {
+	type AdminEvent,
+	type AdminEventPage,
+	type AuditEntry,
+	type AuditPage,
 	CatalogEvent,
 	type City,
 	type Coordinates,
@@ -21,6 +25,7 @@ import {
 	type EventDraftCreate,
 	type EventDraftPatch,
 	type EventNearPage,
+	type EventStatus,
 	LISTED_AFTER_START_HOURS,
 	NEAR
 } from '#lib/api/schemas.js';
@@ -40,6 +45,8 @@ interface Stored {
 }
 
 const store = new Map<string, Stored>();
+/** C24: what admins did, oldest first as written; append-only. */
+const audit: AuditEntry[] = [];
 
 /** A draft of the sample business, so its list shows every status. */
 export const DRAFT_EVENT_ID = 'e0000000-0000-4000-8000-000000000004';
@@ -77,6 +84,7 @@ const pastEvent = EventDraft.parse({
  */
 export function resetCatalog() {
 	store.clear();
+	audit.length = 0;
 	for (const event of [sample.event, mixedEvent, largeEvent, sampleDraft])
 		store.set(event.id, { event: { ...event, version: 1 }, businessId: BUSINESS_ID });
 	store.set(PAST_EVENT_ID, { event: pastEvent, businessId: PAST_BUSINESS_ID });
@@ -430,4 +438,122 @@ export function eventsNear(q: NearQuery, now = new Date()): EventNearPage {
 	const items = near.slice(q.offset, q.offset + NEAR.page);
 	const next = q.offset + NEAR.page;
 	return next < near.length ? { items, nextOffset: next } : { items };
+}
+
+// The admin console (F6 slice b): every event, unpublish, the audit log.
+
+/** C21's row: the event in any status, with the business that owns it. */
+const adminRow = (s: Stored): AdminEvent | undefined =>
+	s.businessId ? { ...s.event, businessId: s.businessId } : undefined;
+
+/** C21's `q` and the names it matches: case and accents ignored. */
+const folded = (text: string) =>
+	text
+		.normalize('NFD')
+		.replace(/\p{Diacritic}/gu, '')
+		.toLocaleLowerCase('en');
+
+const pairCursor = (at: string, id: string) =>
+	Buffer.from(JSON.stringify([at, id])).toString('base64url');
+
+/** Latest first by `at`; the same instant by id, also descending. */
+const latestFirst = (a: [string, string], b: [string, string]) =>
+	Date.parse(b[0]) - Date.parse(a[0]) || b[1].localeCompare(a[1]);
+const isAfter = ([at, id]: [string, string], from: [string, string]) =>
+	Date.parse(at) < Date.parse(from[0]) || (Date.parse(at) === Date.parse(from[0]) && id < from[1]);
+
+function paged<T>(
+	all: T[],
+	key: (item: T) => [string, string],
+	limit: number,
+	cursor: string | null
+): { items: T[]; nextCursor: string | null } | null {
+	const from = cursor === null ? null : readCursor(cursor);
+	if (cursor !== null && !from) return null;
+	const rest = all
+		.sort((a, b) => latestFirst(key(a), key(b)))
+		.filter((item) => !from || isAfter(key(item), from));
+	const items = rest.slice(0, limit);
+	const last = items[items.length - 1];
+	return { items, nextCursor: rest.length > limit ? pairCursor(...key(last)) : null };
+}
+
+export interface AdminEventQuery {
+	status?: EventStatus;
+	business?: string;
+	q?: string;
+	limit: number;
+	cursor: string | null;
+}
+
+/**
+ * C21, `GET /v1/admin/events`: every event, by its date, latest first (ties by id), filtered by
+ * status, business and name; `null` for a cursor that does not read (400).
+ */
+export function adminEvents(query: AdminEventQuery): AdminEventPage | null {
+	const q = query.q ? folded(query.q) : null;
+	const rows = [...store.values()]
+		.map(adminRow)
+		.filter((e): e is AdminEvent => !!e)
+		.filter((e) => !query.status || e.status === query.status)
+		.filter((e) => !query.business || e.businessId === query.business)
+		.filter((e) => !q || folded(e.name).includes(q));
+	return paged(rows, (e) => [e.startsAt, e.id], query.limit, query.cursor);
+}
+
+/** C21, `GET /v1/admin/events/{id}`. */
+export function adminEvent(id: string): AdminEvent | undefined {
+	const stored = store.get(id);
+	return stored && adminRow(stored);
+}
+
+export type UnpublishResult =
+	{ ok: true; event: AdminEvent } | { ok: false; status: 404 | 409; message: string };
+
+/**
+ * C22, `POST /v1/admin/events/{id}/unpublish`: a published event goes back to draft and its audit
+ * row is written with it, as catalog does in one transaction. The caller then tells inventory
+ * (`releaseEventHolds`), as `catalog.event.unpublished` does.
+ */
+export function unpublishEvent(
+	id: string,
+	actor: { id: string; email: string },
+	reason: string,
+	now = new Date()
+): UnpublishResult {
+	const stored = store.get(id);
+	if (!stored?.businessId) return { ok: false, status: 404, message: `event ${id} not found` };
+	if (stored.event.status !== 'published')
+		return { ok: false, status: 409, message: `event is ${stored.event.status}, not published` };
+	const at = now.toISOString();
+	stored.event = {
+		...stored.event,
+		status: 'draft',
+		version: stored.event.version + 1,
+		updatedAt: at
+	};
+	audit.push({
+		id: crypto.randomUUID(),
+		at,
+		actor,
+		action: 'event.unpublished',
+		target: { kind: 'event', id, name: stored.event.name, businessId: stored.businessId },
+		reason
+	});
+	return { ok: true, event: adminRow(stored)! };
+}
+
+export interface AuditQuery {
+	event?: string;
+	business?: string;
+	limit: number;
+	cursor: string | null;
+}
+
+/** C24, `GET /v1/admin/audit`: newest first, by event or business; `null` for a bad cursor. */
+export function auditLog(query: AuditQuery): AuditPage | null {
+	const rows = audit
+		.filter((a) => !query.event || a.target.id === query.event)
+		.filter((a) => !query.business || a.target.businessId === query.business);
+	return paged([...rows], (a) => [a.at, a.id], query.limit, query.cursor);
 }

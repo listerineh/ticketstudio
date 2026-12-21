@@ -26,7 +26,7 @@ export function mockJwt(
 	roles: string[],
 	ttlSeconds = 900,
 	now = Date.now(),
-	extra: { business_id?: string } = {}
+	extra: { business_id?: string; email?: string } = {}
 ) {
 	const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
 	const iat = Math.floor(now / 1000);

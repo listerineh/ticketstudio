@@ -158,7 +158,7 @@ export function issueTokens(email: string, family: string = crypto.randomUUID(),
 		family,
 		expiresAt: now + REFRESH_TTL_SECONDS * 1000
 	});
-	const extra = user.businessId ? { business_id: user.businessId } : {};
+	const extra = { email, ...(user.businessId ? { business_id: user.businessId } : {}) };
 	return {
 		access_token: mockJwt(user.id, user.roles, accessTtlSeconds, now, extra),
 		token_type: 'Bearer',
@@ -241,6 +241,10 @@ function readCursor(cursor: string): [string, string] | null {
 
 const cursorOf = (b: BusinessSummary) =>
 	Buffer.from(JSON.stringify([b.createdAt, b.id])).toString('base64url');
+
+/** C20 with `ids=`: those businesses, in the order asked, unknown ids left out (F6 slice b). */
+export const businessesByIds = (ids: string[]): BusinessSummary[] =>
+	ids.flatMap((id) => businesses.get(id) ?? []);
 
 /**
  * C20, `GET /v1/admin/businesses`: `limit` businesses after the cursor, the newest first (ties

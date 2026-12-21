@@ -126,6 +126,40 @@ describe('the mock keeps the contract', () => {
 		expectContract('catalog.business-event-page.v2', mine.body);
 	});
 
+	it("the admin console's events, unpublish and audit log (C20 ids, C21, C22, C24)", async () => {
+		const token = (
+			(await call('POST', '/v1/auth/token', { body: admin })).body as { access_token: string }
+		).access_token;
+		const events = await call('GET', '/v1/admin/events?limit=2', { buyer: token });
+		expect(events.status).toBe(200);
+		expectContract('admin.event-page', events.body);
+		expectContract(
+			'admin.event',
+			(await call('GET', `/v1/admin/events/${MIXED_EVENT_ID}`, { buyer: token })).body
+		);
+		const body = { reason: 'The venue cancelled the date.' };
+		expectContract('admin.unpublish', body);
+		const done = await call('POST', `/v1/admin/events/${MIXED_EVENT_ID}/unpublish`, {
+			buyer: token,
+			body
+		});
+		expect(done.status).toBe(200);
+		expectContract('admin.event', done.body);
+		expectContract(
+			'error',
+			(await call('POST', `/v1/admin/events/${MIXED_EVENT_ID}/unpublish`, { buyer: token, body }))
+				.body
+		);
+		expectContract(
+			'admin.audit-page',
+			(await call('GET', '/v1/admin/audit', { buyer: token })).body
+		);
+		expectContract(
+			'admin.business-page',
+			(await call('GET', `/v1/admin/businesses?ids=${BUSINESS_ID}`, { buyer: token })).body
+		);
+	});
+
 	it('the venue library: list, create, read, save, and the errors a save can meet', async () => {
 		const member = mockJwt('member-1', ['business'], 900, Date.now(), { business_id: BUSINESS_ID });
 		const list = await call('GET', '/v1/business/venues', { buyer: member });

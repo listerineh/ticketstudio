@@ -217,6 +217,21 @@ export function releaseHold(id: string, buyerId: string): 'released' | 'not_foun
 	return 'released';
 }
 
+/**
+ * Inventory's handling of `catalog.event.unpublished` (F6 slice b, decision 4): every open hold
+ * of the event is released and its seats heard as free; paid seats stay sold. How many it freed.
+ */
+export function releaseEventHolds(eventId: string, now = Date.now()): number {
+	let released = 0;
+	for (const h of holds.values())
+		if (h.hold.eventId === eventId && isActive(h, now)) {
+			h.released = true;
+			released++;
+		}
+	if (released) changed(eventId);
+	return released;
+}
+
 /** The caller's active holds, newest first (contract C6). */
 export function activeHolds(buyerId: string): Hold[] {
 	return [...holds.values()]
