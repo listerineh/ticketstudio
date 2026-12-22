@@ -238,6 +238,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
 			await expectNoAxeViolations(page, '/admin/events');
 			await page.goto('/es/admin/events?q=zz-nada');
 			await expectNoAxeViolations(page, '/es/admin/events, no match');
+			// The audit log filtered by a business that does not exist: the empty state (b6).
+			await page.goto('/admin/audit?business=00000000-0000-4000-8000-000000000000');
+			await expect(page.getByText('Nothing here yet')).toBeVisible();
+			await expectNoAxeViolations(page, '/admin/audit, empty');
 			// An event on sale: its page, and its unpublish page with a refused reason (b5).
 			await page.goto('/admin/events?status=published');
 			await page.locator('[data-event]:visible a').first().click();

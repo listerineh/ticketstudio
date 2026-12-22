@@ -177,6 +177,12 @@ test("an event's console page and its unpublish page ship at most 64 KB each (F6
 	}
 });
 
+test('the audit log ships at most 64 KB of JavaScript, gzipped (F6 b6, decision 9)', () => {
+	const kb = routeJsGzip('/admin/audit') / 1024;
+	console.log(`admin audit JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(64);
+});
+
 test('the Unpublish dialog loads only when the admin asks (F6 b5, decision 6)', () => {
 	const all = manifest();
 	const dialog = all[ON_DEMAND[1]];

@@ -5,7 +5,7 @@ import { buyOneSeat, publishNew } from './new-event.js';
 
 // F6 slice (b), b5: an admin unpublishes an event from its console page (C22). The event is this
 // run's own, published through the wizard and bought from first, so the suite's sample event
-// stays on sale. After the unpublish its public page is 404 and the buyer's paid order still
+// stays on sale. The audit log then has the row (b6). After the unpublish its public page is 404 and the buyer's paid order still
 // names it (decision 7, from the order's snapshot since ticketmesh's b5a). Mock and real.
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
@@ -126,6 +126,60 @@ test.describe('b5: an admin unpublishes an event', () => {
 		await expect(row).toContainText('Unpublished');
 		await expect(row).toContainText(REASON);
 		await expect(row).toContainText(`by ${ADMIN.email}`);
+	});
+
+	test('the audit log has the row, by event and by business (b6)', async ({ page }) => {
+		await logInTo(page, ADMIN, /\/admin$/);
+		const rows = page.locator('[data-audit]:visible');
+		// Newest first, but another worker may act too: this event's row, not the first one.
+		await page.getByRole('link', { name: 'Audit', exact: true }).click();
+		await expect(page).toHaveURL(/\/admin\/audit$/);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Audit');
+		const mine = rows.filter({ hasText: name });
+		await expect(mine).toHaveCount(1);
+		await expect(mine).toContainText('Unpublished');
+		await expect(mine).toContainText(REASON);
+		await expect(mine).toContainText(`by ${ADMIN.email}`);
+		await expect(mine).not.toContainText('Unknown business');
+		await expectNoAxeViolations(page, 'the audit log');
+
+		// From the event's page: only its row.
+		await mine.getByRole('link', { name }).click();
+		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}$`));
+		await page.getByRole('link', { name: 'See it in the audit log' }).click();
+		await expect(page).toHaveURL(new RegExp(`/admin/audit\\?event=${id}$`));
+		await expect(page.getByText(`Only the event ${name}.`)).toBeVisible();
+		await expect(rows).toHaveCount(1);
+
+		// From the row's business: that business's rows, this one among them.
+		await rows.getByRole('link').last().click();
+		await expect(page).toHaveURL(/\/admin\/audit\?business=[0-9a-f-]{36}$/);
+		await expect(page.getByText(/^Only events of /)).toBeVisible();
+		await expect(mine).toHaveCount(1);
+		await page.getByRole('link', { name: 'Show everything' }).click();
+		await expect(page).toHaveURL(/\/admin\/audit$/);
+
+		// A phone, in Spanish: cards, no sideways scroll.
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/es/admin/audit?event=${id}`);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Auditoría');
+		await expect(page.locator('li[data-audit]')).toContainText(REASON);
+		await expect(page.locator('table')).toBeHidden();
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+		).toBeLessThanOrEqual(0);
+		await expectNoAxeViolations(page, 'the audit log at 390 px, in Spanish');
+	});
+
+	test('the audit log works without JavaScript', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await logInTo(page, ADMIN, /\/admin$/);
+		await page.goto(`/admin/audit?event=${id}`);
+		await expect(page.locator('[data-audit]:visible')).toContainText(REASON);
+		await page.getByRole('link', { name: 'Show everything' }).click();
+		await expect(page).toHaveURL(/\/admin\/audit$/);
+		await context.close();
 	});
 
 	test('the public page is gone, and the buyer’s paid order still names the event', async () => {

@@ -5,7 +5,7 @@ import { readEvent, sessionOf } from './event.server.js';
 /** One line of the event's history (C24), as the page shows it. */
 export type HistoryRow = { id: string; at: string; actor: string; action: string; reason: string };
 
-/** The history shown on the page: the latest admin actions on this event (b6 pages the rest). */
+/** The history shown on the page: the latest admin actions on this event (/admin/audit pages the rest). */
 const HISTORY = 50;
 
 /**

@@ -17,6 +17,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
+	import { auditHref } from '../audit/filters.js';
 	import { QUERY_MAX, listHref } from './filters.js';
 
 	let { data }: PageProps = $props();
@@ -107,7 +108,14 @@
 		</div>
 	</form>
 	{#if data.filters.business}
-		<p class="mt-4 font-medium">{m.admin_events_business_filter()}</p>
+		<p class="mt-4 font-medium">
+			{m.admin_events_business_filter()}
+			<a
+				href={resolve(auditHref({ business: data.filters.business }) as Href)}
+				class="inline-flex min-h-11 items-center underline underline-offset-4"
+				>{m.admin_events_business_audit()}</a
+			>
+		</p>
 	{/if}
 
 	<section aria-labelledby="events" class="mt-8 flex min-w-0 flex-col gap-4" aria-busy={loading}>

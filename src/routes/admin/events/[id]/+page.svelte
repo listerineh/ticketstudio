@@ -12,6 +12,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
+	import { actionLabel } from '../../actions.js';
+	import { auditHref } from '../../audit/filters.js';
 	import { unpublishPath } from './reason.js';
 
 	let { data }: PageProps = $props();
@@ -25,9 +27,6 @@
 		draft: { label: m.studio_status_draft, tone: 'neutral' },
 		published: { label: m.studio_status_published, tone: 'green' },
 		cancelled: { label: m.studio_status_cancelled, tone: 'neutral' }
-	};
-	const ACTIONS: Record<string, () => string> = {
-		'event.unpublished': m.admin_action_event_unpublished
 	};
 	const ev = $derived(data.event);
 
@@ -131,7 +130,7 @@
 				<ol class="border-t-2 border-line-strong">
 					{#each data.history as h (h.id)}
 						<li class="border-b border-line py-4" data-audit={h.id}>
-							<p class="font-bold">{ACTIONS[h.action]?.() ?? h.action}</p>
+							<p class="font-bold">{actionLabel(h.action)}</p>
 							<p class="text-sm text-muted">
 								<time datetime={h.at}>{when(h.at)}</time> · {m.admin_history_by({ email: h.actor })}
 							</p>
@@ -139,6 +138,11 @@
 						</li>
 					{/each}
 				</ol>
+				<a
+					href={resolve(auditHref({ event: ev.id }) as Href)}
+					class="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4"
+					>{m.admin_event_audit()}</a
+				>
 			{/if}
 		</section>
 	</div>
