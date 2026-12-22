@@ -131,10 +131,11 @@
 	.tabs {
 		border-bottom: 1px solid var(--color-line);
 	}
+	/* A second line rather than a scroll: the current section must be in view on a phone. */
 	.tabs > div {
 		display: flex;
-		gap: 1.5rem;
-		overflow-x: auto;
+		flex-wrap: wrap;
+		column-gap: 1.5rem;
 	}
 	.tabs a {
 		display: inline-flex;

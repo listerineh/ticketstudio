@@ -118,6 +118,13 @@ test('at 390 px Problems and the audit lists fit the screen, in Spanish too', as
 		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 		const width = await page.evaluate(() => document.documentElement.scrollWidth);
 		expect(width, url).toBeLessThanOrEqual(390);
+		// Five sections do not fit in one line: the current one is still in view.
+		const box = await page
+			.getByRole('navigation', { name: 'Admin' })
+			.locator('a[aria-current]')
+			.filter({ visible: true })
+			.boundingBox();
+		expect(box!.x + box!.width, `${url}: the current section`).toBeLessThanOrEqual(390);
 	}
 });
 
