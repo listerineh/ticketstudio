@@ -24,11 +24,14 @@ async function expectNoAxeViolations(page: Page, label: string) {
 	expect(found, label).toEqual([]);
 }
 
-async function newPage(context: BrowserContext, who: { email: string; password: string }) {
-	const page = await context.newPage();
+/**
+ * Logs in and waits for the landing: a `goto` right after the click cancels the login request,
+ * which ticketmesh answers more slowly than the mock.
+ */
+async function logInTo(page: Page, who: { email: string; password: string }, landing: RegExp) {
 	await page.goto('/auth/login');
 	await logIn(page, who);
-	return page;
+	await expect(page).toHaveURL(landing);
 }
 
 test.describe('b5: an admin unpublishes an event', () => {
@@ -43,8 +46,8 @@ test.describe('b5: an admin unpublishes an event', () => {
 
 	test.beforeAll(async ({ browser }) => {
 		const studio = await browser.newContext();
-		const member = await newPage(studio, OWNER);
-		await expect(member).toHaveURL(/\/studio$/);
+		const member = await studio.newPage();
+		await logInTo(member, OWNER, /\/studio$/);
 		id = await publishNew(member, name);
 		const href = await member
 			.getByRole('link', { name: 'Open the public page' })
@@ -62,8 +65,7 @@ test.describe('b5: an admin unpublishes an event', () => {
 	test('the console page shows the event on sale, its business, an empty history', async ({
 		page
 	}) => {
-		await page.goto('/auth/login');
-		await logIn(page, ADMIN);
+		await logInTo(page, ADMIN, /\/admin$/);
 		await page.goto(`/admin/events/${id}`);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 		await expect(page.getByText('On sale', { exact: true })).toBeVisible();
@@ -80,7 +82,8 @@ test.describe('b5: an admin unpublishes an event', () => {
 		browser
 	}) => {
 		const context = await browser.newContext({ javaScriptEnabled: false });
-		const page = await newPage(context, ADMIN);
+		const page = await context.newPage();
+		await logInTo(page, ADMIN, /\/admin$/);
 		await page.goto(`/admin/events/${id}`);
 		await page.getByRole('link', { name: 'Unpublish' }).click();
 		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}/unpublish$`));
@@ -97,8 +100,7 @@ test.describe('b5: an admin unpublishes an event', () => {
 	test('the dialog asks for a reason; then the event is a draft with the row in its history', async ({
 		page
 	}) => {
-		await page.goto('/auth/login');
-		await logIn(page, ADMIN);
+		await logInTo(page, ADMIN, /\/admin$/);
 		await page.goto(`/admin/events/${id}`);
 		await page.getByRole('link', { name: 'Unpublish' }).click();
 		const dialog = page.getByRole('dialog', { name: `Unpublish ${name}?` });
