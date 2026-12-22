@@ -45,6 +45,16 @@ test('a buyer and a business member get the designed 403', async ({ page }) => {
 	expect(response?.status()).toBe(403);
 });
 
+test('an admin without a business has no Studio: no link, and the designed 403 (F6 b5)', async ({
+	page
+}) => {
+	await logInAsAdmin(page);
+	await expect(page.getByRole('link', { name: 'Studio', exact: true })).toHaveCount(0);
+	const response = await page.goto('/studio');
+	expect(response?.status()).toBe(403);
+	await expect(page.getByText('Error 403')).toBeVisible();
+});
+
 test('an anonymous visitor is sent to log in, then back to the console', async ({ page }) => {
 	await page.goto('/admin');
 	await expect(page).toHaveURL(/\/auth\/login\?next=%2Fadmin$/);
@@ -228,6 +238,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
 			await expectNoAxeViolations(page, '/admin/events');
 			await page.goto('/es/admin/events?q=zz-nada');
 			await expectNoAxeViolations(page, '/es/admin/events, no match');
+			// An event on sale: its page, and its unpublish page with a refused reason (b5).
+			await page.goto('/admin/events?status=published');
+			await page.locator('[data-event]:visible a').first().click();
+			await expect(page).toHaveURL(/\/admin\/events\/[0-9a-f-]{36}$/);
+			await expectNoAxeViolations(page, 'an event’s page');
+			await page.goto(`${page.url()}/unpublish`);
+			await page.getByRole('textbox', { name: 'Reason' }).fill('   ');
+			await page.getByRole('button', { name: 'Unpublish the event' }).click();
+			await expect(page.getByText('Write why, in 1 to 500 characters.')).toBeVisible();
+			await expectNoAxeViolations(page, 'the unpublish page, refused');
 		});
 	});
 }

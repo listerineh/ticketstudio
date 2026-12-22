@@ -1,0 +1,144 @@
+import { createRequire } from 'node:module';
+import { type BrowserContext, type Page, expect, test } from '@playwright/test';
+import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
+import { buyOneSeat, publishNew } from './new-event.js';
+
+// F6 slice (b), b5: an admin unpublishes an event from its console page (C22). The event is this
+// run's own, published through the wizard and bought from first, so the suite's sample event
+// stays on sale. After the unpublish its public page is 404 and the buyer's paid order still
+// names it (decision 7, from the order's snapshot since ticketmesh's b5a). Mock and real.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+/** Against ticketmesh, this run's business; against the mock, the wizard's own business. */
+const OWNER = REAL ? BUSINESS : { email: 'workshop@sample.test', password: 'sample-password-1' };
+const name = `E2E Unpublish ${Date.now().toString(36)}`;
+const REASON = 'The venue cancelled the date (e2e).';
+
+async function expectNoAxeViolations(page: Page, label: string) {
+	await page.addScriptTag({ path: axePath });
+	const found = await page.evaluate(async () => {
+		const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+		const results = await axe.run(document, { resultTypes: ['violations'] });
+		return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
+	});
+	expect(found, label).toEqual([]);
+}
+
+async function newPage(context: BrowserContext, who: { email: string; password: string }) {
+	const page = await context.newPage();
+	await page.goto('/auth/login');
+	await logIn(page, who);
+	return page;
+}
+
+test.describe('b5: an admin unpublishes an event', () => {
+	test.describe.configure({ mode: 'serial' });
+	// axe goes in as an inline script, which the app's CSP rightly refuses.
+	test.use({ bypassCSP: true });
+	let id: string;
+	let publicHref: string;
+	let orderPath: string;
+	let buyer: Page;
+	let buyerContext: BrowserContext;
+
+	test.beforeAll(async ({ browser }) => {
+		const studio = await browser.newContext();
+		const member = await newPage(studio, OWNER);
+		await expect(member).toHaveURL(/\/studio$/);
+		id = await publishNew(member, name);
+		const href = await member
+			.getByRole('link', { name: 'Open the public page' })
+			.getAttribute('href');
+		publicHref = new URL(href!, member.url()).pathname;
+		await studio.close();
+
+		buyerContext = await browser.newContext();
+		buyer = await buyerContext.newPage();
+		await registerBuyer(buyer);
+		orderPath = await buyOneSeat(buyer, publicHref);
+	});
+	test.afterAll(async () => buyerContext.close());
+
+	test('the console page shows the event on sale, its business, an empty history', async ({
+		page
+	}) => {
+		await page.goto('/auth/login');
+		await logIn(page, ADMIN);
+		await page.goto(`/admin/events/${id}`);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+		await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+		await expect(page.getByText('Casa de la Música, Quito')).toBeVisible();
+		const history = page.getByRole('region', { name: 'History' });
+		await expect(history.getByText('No admin has acted on this event yet.')).toBeVisible();
+		await expectNoAxeViolations(page, 'the event page');
+		await page.goto(`/es/admin/events/${id}`);
+		await expect(page.getByRole('link', { name: 'Despublicar' })).toBeVisible();
+		await expectNoAxeViolations(page, 'the event page in Spanish');
+	});
+
+	test('without JavaScript Unpublish is its own page, and a blank reason is refused', async ({
+		browser
+	}) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await newPage(context, ADMIN);
+		await page.goto(`/admin/events/${id}`);
+		await page.getByRole('link', { name: 'Unpublish' }).click();
+		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}/unpublish$`));
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Unpublish ${name}?`);
+		await page.getByRole('textbox', { name: 'Reason' }).fill('   ');
+		await page.getByRole('button', { name: 'Unpublish the event' }).click();
+		await expect(page.getByText('Write why, in 1 to 500 characters.')).toBeVisible();
+		await page.getByRole('link', { name: 'Keep it on sale' }).click();
+		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}$`));
+		await expect(page.getByText('On sale', { exact: true })).toBeVisible();
+		await context.close();
+	});
+
+	test('the dialog asks for a reason; then the event is a draft with the row in its history', async ({
+		page
+	}) => {
+		await page.goto('/auth/login');
+		await logIn(page, ADMIN);
+		await page.goto(`/admin/events/${id}`);
+		await page.getByRole('link', { name: 'Unpublish' }).click();
+		const dialog = page.getByRole('dialog', { name: `Unpublish ${name}?` });
+		await expect(dialog).toBeVisible();
+		// The page stays where it was: the dialog came, not the unpublish page.
+		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}$`));
+		// Focus moved into the dialog (bits-ui traps it there).
+		await expect(dialog.locator(':focus')).toHaveCount(1);
+		await expectNoAxeViolations(page, 'the dialog');
+		await dialog.getByRole('button', { name: 'Keep it on sale' }).click();
+		await expect(dialog).toBeHidden();
+
+		await page.getByRole('link', { name: 'Unpublish' }).click();
+		await dialog.getByRole('textbox', { name: 'Reason' }).fill(REASON);
+		await dialog.getByRole('button', { name: 'Unpublish the event' }).click();
+		await expect(page).toHaveURL(new RegExp(`/admin/events/${id}\\?unpublished$`));
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('status')).toContainText('Unpublished. It is a draft again');
+		await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Unpublish' })).toHaveCount(0);
+		const row = page.getByRole('region', { name: 'History' }).getByRole('listitem');
+		await expect(row).toHaveCount(1);
+		await expect(row).toContainText('Unpublished');
+		await expect(row).toContainText(REASON);
+		await expect(row).toContainText(`by ${ADMIN.email}`);
+	});
+
+	test('the public page is gone, and the buyer’s paid order still names the event', async () => {
+		const response = await buyer.goto(publicHref);
+		expect(response?.status()).toBe(404);
+
+		await buyer.goto(orderPath);
+		await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Paid');
+		await expect(buyer.getByRole('heading', { level: 2, name })).toBeVisible();
+		await expect(buyer.getByText('Casa de la Música, Quito')).toBeVisible();
+		// No event page to go back to: the way back is My tickets.
+		await buyer.getByRole('link', { name: 'My tickets' }).last().click();
+		await expect(buyer).toHaveURL(/\/orders$/);
+		await expect(
+			buyer.getByRole('region', { name: 'My tickets' }).locator('[data-status]:visible')
+		).toContainText([name]);
+	});
+});

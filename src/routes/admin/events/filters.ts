@@ -10,7 +10,7 @@ export type AdminEventFilters = { status: EventStatus | ''; q: string; business:
 const STATUSES: readonly EventStatus[] = ['draft', 'published', 'cancelled'];
 /** C21's `q` is 1 to 80 characters (ADMIN_EVENT_QUERY; a spec pins them equal). */
 export const QUERY_MAX = 80;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function filtersOf(url: URL): AdminEventFilters {
 	const status = url.searchParams.get('status') ?? '';

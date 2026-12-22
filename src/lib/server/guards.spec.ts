@@ -15,10 +15,11 @@ describe('access', () => {
 		expect(access('/admin', null)).toBe('login');
 	});
 
-	it('opens the studio to business members and admins only', () => {
+	it('opens the studio to business members only, an admin without a business too', () => {
 		expect(access('/studio', ['buyer'])).toBe('forbidden');
 		expect(access('/studio/x', ['business'])).toBe('allowed');
-		expect(access('/studio', ['admin'])).toBe('allowed');
+		expect(access('/studio', ['admin'])).toBe('forbidden');
+		expect(access('/studio', ['admin', 'business'])).toBe('allowed');
 	});
 
 	it('opens the admin area to admins only', () => {

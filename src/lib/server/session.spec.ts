@@ -152,10 +152,11 @@ describe('startSession / endSession', () => {
 });
 
 describe('canUseStudio', () => {
-	it('opens the studio to business members and admins, not buyers', () => {
+	it('opens the studio to business members only (F6 b, decision 8)', () => {
 		expect(canUseStudio(['buyer'])).toBe(false);
 		expect(canUseStudio(['business'])).toBe(true);
-		expect(canUseStudio(['admin'])).toBe(true);
+		expect(canUseStudio(['admin'])).toBe(false);
+		expect(canUseStudio(['admin', 'business'])).toBe(true);
 	});
 });
 

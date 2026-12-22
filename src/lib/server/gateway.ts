@@ -9,7 +9,9 @@
 import type { z } from 'zod';
 import {
 	AccessToken,
+	AdminEvent,
 	AdminEventPage,
+	AuditPage,
 	ActiveHolds,
 	Business,
 	BusinessPage,
@@ -38,6 +40,7 @@ import {
 	type OrderInput,
 	OrderQuote,
 	type OrderQuoteInput,
+	type UnpublishInput,
 	Referral,
 	type ReferralInput,
 	ReferralPage,
@@ -255,6 +258,37 @@ export function createGateway(options: GatewayOptions) {
 				if (value !== undefined && value !== '') params.set(key, String(value));
 			const qs = params.size ? `?${params}` : '';
 			return call({ method: 'GET', path: `/v1/admin/events${qs}`, schema: AdminEventPage, token });
+		},
+		/** C21 by id: one event of any status, with its business (admins only). */
+		adminEvent: (token: string, id: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/events/${encodeURIComponent(id)}`,
+				schema: AdminEvent,
+				token
+			}),
+		/**
+		 * C22: back to draft with a reason; catalog writes the audit row with it and inventory frees
+		 * the event's open holds. 409 `event_not_published` for anything not on sale.
+		 */
+		unpublish: (token: string, id: string, body: UnpublishInput) =>
+			call({
+				method: 'POST',
+				path: `/v1/admin/events/${encodeURIComponent(id)}/unpublish`,
+				schema: AdminEvent,
+				token,
+				body
+			}),
+		/** C24: what admins did, newest first, of one event or one business. */
+		audit: (
+			token: string,
+			q: { event?: string; business?: string; limit?: number; cursor?: string } = {}
+		) => {
+			const params = new URLSearchParams();
+			for (const [key, value] of Object.entries(q))
+				if (value !== undefined && value !== '') params.set(key, String(value));
+			const qs = params.size ? `?${params}` : '';
+			return call({ method: 'GET', path: `/v1/admin/audit${qs}`, schema: AuditPage, token });
 		},
 
 		// catalog

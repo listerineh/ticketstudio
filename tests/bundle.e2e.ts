@@ -43,8 +43,14 @@ type Manifest = Record<
 const manifest = (): Manifest =>
 	JSON.parse(readFileSync(`${CLIENT}/.vite/manifest.json`, 'utf8')) as Manifest;
 
-/** Imported only when the visitor asks: Leaflet behind "Show the map" (decision 1 of F4 b). */
-const ON_DEMAND = ['src/lib/components/map-pin/leaflet-map.ts'];
+/**
+ * Imported only when the visitor asks: Leaflet behind "Show the map" (decision 1 of F4 b), and
+ * the Unpublish dialog behind its button (F6 b5).
+ */
+const ON_DEMAND = [
+	'src/lib/components/map-pin/leaflet-map.ts',
+	'src/routes/admin/events/[id]/UnpublishDialog.svelte'
+];
 
 /** The files a first visit to a route downloads (see routeJsGzip). */
 function firstLoad(page: string): Set<string> {
@@ -143,11 +149,13 @@ test('my tickets ships at most 64 KB of JavaScript, gzipped (owner, desktop pass
 	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test('the admin console ships at most 64 KB of JavaScript, gzipped (F6 slice a, decision 6)', () => {
+// 64 KB until F6 b5 (2026-12-21): the event's console page and its on-demand Unpublish dialog
+// (bits-ui) reshuffle the shared chunks, 64.1 KB. Raised by the owner.
+test('the admin console ships at most 65 KB of JavaScript, gzipped (owner, F6 b5)', () => {
 	// The console's home, Businesses, in the shared area shell (plan-admin.md, decision 6).
 	const kb = routeJsGzip('/admin') / 1024;
 	console.log(`admin console JS: ${kb.toFixed(1)} KB gzip`);
-	expect(kb).toBeLessThanOrEqual(64);
+	expect(kb).toBeLessThanOrEqual(65);
 });
 
 test('the console events list ships at most 64 KB of JavaScript, gzipped (F6 b, decision 9)', () => {
@@ -155,6 +163,38 @@ test('the console events list ships at most 64 KB of JavaScript, gzipped (F6 b, 
 	const kb = routeJsGzip('/admin/events') / 1024;
 	console.log(`admin events JS: ${kb.toFixed(1)} KB gzip`);
 	expect(kb).toBeLessThanOrEqual(64);
+});
+
+test("an event's console page and its unpublish page ship at most 64 KB each (F6 b5)", () => {
+	// The facts and the history; the dialog comes on demand, the form only on its own page.
+	for (const [page, label] of [
+		['/admin/events/[id]', 'admin event'],
+		['/admin/events/[id]/unpublish', 'admin unpublish']
+	]) {
+		const kb = routeJsGzip(page) / 1024;
+		console.log(`${label} JS: ${kb.toFixed(1)} KB gzip`);
+		expect(kb, page).toBeLessThanOrEqual(64);
+	}
+});
+
+test('the Unpublish dialog loads only when the admin asks (F6 b5, decision 6)', () => {
+	const all = manifest();
+	const dialog = all[ON_DEMAND[1]];
+	expect(dialog, 'the dialog is its own chunk').toBeDefined();
+	// The dialog's chunk and what only it imports: bits-ui's Dialog, the form.
+	const page = firstLoad('/admin/events/[id]');
+	const chunks = new Set<string>();
+	const walk = (k: string) => {
+		const e = all[k];
+		if (!e || chunks.has(e.file) || page.has(e.file)) return;
+		chunks.add(e.file);
+		e.imports?.forEach(walk);
+	};
+	walk(ON_DEMAND[1]);
+	expect(page, 'the page loads the dialog first').not.toContain(dialog.file);
+	const kb = [...chunks].reduce((sum, f) => sum + gzip(f), 0) / 1024;
+	console.log(`unpublish dialog on demand: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeGreaterThan(0);
 });
 
 test('the Studio list ships at most 64 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {

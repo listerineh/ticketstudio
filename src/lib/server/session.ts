@@ -122,9 +122,12 @@ export function sessionRejected(cookies: Cookies, loginPath: string, here: strin
 	redirect(303, loginRedirect(loginPath, here));
 }
 
-/** Areas a role opens: the Studio is for business members (C8) and admins. */
-export const canUseStudio = (roles: readonly Role[]) =>
-	roles.some((r) => r === 'business' || r === 'admin');
+/**
+ * The Studio is for business members (C8) only: an admin without a business has no events of its
+ * own there and works from the console (F6 slice b, decision 8). An admin who is also a member
+ * gets in as the member.
+ */
+export const canUseStudio = (roles: readonly Role[]) => roles.includes('business');
 
 /**
  * Where an account goes after logging in without a `next`: where its work is. An admin to the

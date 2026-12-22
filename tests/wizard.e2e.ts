@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount } from '../scripts/sample-gateway.js';
 import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
+import { createDraft, publishNew } from './new-event.js';
 
 // F3 slice (d): the event wizard (T5, C11). Each step saves the draft and goes on (d3a, d3b); a
 // stale save is "changed elsewhere"; without JavaScript each step is a plain form. With it, a
@@ -36,18 +37,6 @@ const saveState = (page: Page) => page.locator('[data-save-state]');
 
 const unique = (what: string) => `E2E ${what} ${Date.now().toString(36)}`;
 const steps = (page: Page) => page.getByRole('navigation', { name: 'Steps' });
-
-/** Fills the details step and creates the draft; returns its id. */
-async function createDraft(page: Page, name: string): Promise<string> {
-	await page.goto('/studio/events/new');
-	await page.getByRole('textbox', { name: 'Event name' }).fill(name);
-	await page.getByLabel('Date').fill('2027-06-12');
-	await page.getByLabel('Time').fill('20:00');
-	await page.getByRole('textbox', { name: 'Description' }).fill('Two bands, one night.');
-	await page.getByRole('button', { name: 'Create the draft' }).click();
-	await expect(page).toHaveURL(/\/studio\/events\/[0-9a-f-]{36}\/edit\/layout$/);
-	return /events\/([0-9a-f-]{36})\//.exec(page.url())![1];
-}
 
 test('the details make a draft; the limit is chosen; the review lists it and what is left', async ({
 	page
@@ -382,25 +371,6 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
 	await context.close();
 });
-
-/** Builds a draft through the wizard (5 rows of 10 at $20, one per account) and publishes it. */
-async function publishNew(page: Page, name: string): Promise<string> {
-	const id = await createDraft(page, name);
-	await page.getByRole('textbox', { name: 'Venue name' }).fill('Casa de la Música');
-	await page.getByRole('textbox', { name: 'City', exact: true }).fill('Quito');
-	await page.getByRole('button', { name: 'Save the layout and continue' }).click();
-	await expect(page).toHaveURL(new RegExp(`${id}/edit/prices$`));
-	await page.getByRole('textbox', { name: 'Section', exact: true }).fill('20');
-	await page.getByRole('button', { name: 'Save and continue' }).click();
-	await expect(page).toHaveURL(new RegExp(`${id}/edit/limit$`));
-	await page.getByRole('radio', { name: 'One per account' }).check();
-	await page.getByRole('button', { name: 'Save and continue' }).click();
-	await expect(page).toHaveURL(new RegExp(`${id}/edit/review$`));
-	await page.getByRole('checkbox', { name: /I understand/ }).check();
-	await page.getByRole('button', { name: 'Publish and open sales' }).click();
-	await expect(page).toHaveURL(new RegExp(`/studio/events/${id}$`));
-	return id;
-}
 
 /** axe's violations on the page as it is now. */
 async function axeViolations(page: Page): Promise<string[]> {
