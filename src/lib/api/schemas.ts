@@ -418,6 +418,183 @@ export const AuditPageV1 = z.object({
 	nextCursor: z.string().min(1).nullable()
 });
 export const AUDIT_PAGE = { min: 1, max: 100, default: 50 } as const;
+
+/**
+ * C24 as auth keeps it (F6 slice d): the businesses admins created, `GET
+ * /v1/admin/audit/businesses`. Creating one asks for no reason, so the row has none.
+ */
+export const BusinessAuditEntry = z.object({
+	id: uuid,
+	at: timestamp,
+	actor: z.object({ id, email: z.string() }),
+	action: z.enum(['business.created']),
+	target: z.object({ kind: z.literal('business'), id: uuid, name: z.string() })
+});
+export type BusinessAuditEntry = z.infer<typeof BusinessAuditEntry>;
+export const BusinessAuditPage = z.object({
+	items: z.array(BusinessAuditEntry),
+	nextCursor: z.string().min(1).nullable()
+});
+export type BusinessAuditPage = z.infer<typeof BusinessAuditPage>;
+
+// ── reporting: /v1/admin/reports, /v1/business/events/{id}/sales (C26, F6 slice d) ─────────
+
+/** Where a day starts and ends in every report. */
+export const REPORT_TIME_ZONE = 'America/Guayaquil';
+/** The longest range a revenue report answers, both days included. */
+export const REVENUE_DAYS_MAX = 366;
+const count = z.number().int().min(0);
+const day = z.iso.date();
+/** When the oldest message `reporting` holds was sent; null before the first. */
+const countedSince = timestamp.nullable();
+
+const RevenueAmounts = {
+	/** Orders paid in the period, and their tickets. */
+	orders: count,
+	tickets: count,
+	paidCents: cents,
+	/** Orders refunded in the period, whenever they were paid. */
+	refundedOrders: count,
+	refundedCents: cents,
+	/** Paid minus refunded: below 0 on a day that refunds more than it sells. */
+	revenueCents: z.number().int()
+};
+export const RevenueDay = z.object({ day, ...RevenueAmounts });
+/** `businessId` is null for sales of an event whose publication `reporting` never read. */
+export const RevenueBusiness = z.object({ businessId: uuid.nullable(), ...RevenueAmounts });
+const revenueReport = <B extends string, R extends z.ZodType>(by: B, row: R) =>
+	z.object({
+		by: z.literal(by),
+		from: day,
+		to: day,
+		timeZone: z.literal(REPORT_TIME_ZONE),
+		countedSince,
+		/** One entry per currency: amounts in different currencies are never added. */
+		currencies: z.array(z.object({ currency, total: z.object(RevenueAmounts), rows: z.array(row) }))
+	});
+/** C26, `GET /v1/admin/reports/revenue?from=&to=&by=day|business`. */
+export const RevenueReport = z.discriminatedUnion('by', [
+	revenueReport('day', RevenueDay),
+	revenueReport('business', RevenueBusiness)
+]);
+export type RevenueReport = z.infer<typeof RevenueReport>;
+export const RevenueBy = z.enum(['day', 'business']);
+export type RevenueBy = z.infer<typeof RevenueBy>;
+
+/** C26, `GET /v1/business/events/{id}/sales`: how an event sells, per block and in total. */
+export const EventSales = z.object({
+	eventId: uuid,
+	currency,
+	countedSince,
+	blocks: z.array(
+		z.object({
+			id: blockId,
+			name: z.string().min(1),
+			kind: z.enum(['seated', 'standing']),
+			priceCents: cents,
+			capacity: count,
+			/** Tickets paid and not refunded. */
+			sold: count,
+			/** `sold` at the block's price, before discounts. */
+			revenueCents: cents
+		})
+	),
+	total: z.object({
+		capacity: count,
+		sold: count,
+		/** What the blocks add up to. */
+		grossCents: cents,
+		discountCents: cents,
+		/** `grossCents` minus `discountCents`: what buyers paid and kept. */
+		revenueCents: cents
+	}),
+	/** Tickets sold and given back, already out of the numbers above. */
+	refunded: z.object({ tickets: count, amountCents: cents })
+});
+export type EventSales = z.infer<typeof EventSales>;
+
+/** How long a refund may take before it is a problem. */
+export const REFUND_LATE_MINUTES = 10;
+/** How many days, today included, the failed payments are counted over. */
+export const FAILED_PAYMENT_DAYS = 7;
+const problemEvent = { eventId: uuid.nullable(), eventName: z.string().nullable() };
+export const RefundProblem = z.object({
+	kind: z.literal('refund_unfinished'),
+	/** The order's id: an order is refunded once. */
+	id: uuid,
+	/** When orders asked for the refund. */
+	at: timestamp,
+	orderId: uuid,
+	...problemEvent,
+	amountCents: cents,
+	currency,
+	cause: z.enum(['hold_lapsed', 'event_cancelled'])
+});
+export const DeadLetterProblem = z.object({
+	kind: z.literal('dead_letter'),
+	id: uuid,
+	/** When the consumer gave up on the message. */
+	at: timestamp,
+	/** The message's type, such as `orders.refund.requested`. */
+	subject: z.string().min(1),
+	/** The consumer that could not apply it, such as `payments-refunds`. */
+	consumer: z.string().min(1),
+	error: z.string(),
+	orderId: uuid.nullable(),
+	...problemEvent,
+	/** How many times an admin already sent this message again. */
+	retries: count
+});
+export const ReportProblem = z.discriminatedUnion('kind', [RefundProblem, DeadLetterProblem]);
+export type ReportProblem = z.infer<typeof ReportProblem>;
+export type DeadLetterProblem = z.infer<typeof DeadLetterProblem>;
+/** C26, `GET /v1/admin/reports/problems`: what an admin can act on, and the failed payments. */
+export const ProblemPage = z.object({
+	failedPayments: z.object({
+		from: day,
+		to: day,
+		rows: z.array(
+			z.object({
+				day,
+				reason: z.enum(['declined', 'invalid_token']),
+				count: z.number().int().min(1)
+			})
+		)
+	}),
+	items: z.array(ReportProblem),
+	nextCursor: z.string().min(1).nullable()
+});
+export type ProblemPage = z.infer<typeof ProblemPage>;
+export const PROBLEM_PAGE = { min: 1, max: 100, default: 50 } as const;
+
+/** C26, `POST /v1/admin/reports/problems/{id}/retry`: why, in 1 to 500 characters. */
+export const RetryInput = z.object({ reason: adminReason });
+export type RetryInput = z.infer<typeof RetryInput>;
+
+/** C24 as reporting keeps it: one dead letter an admin sent again. The retry answers its row. */
+export const RetryAuditEntry = z.object({
+	id: uuid,
+	at: timestamp,
+	actor: z.object({ id, email: z.string() }),
+	action: z.enum(['message.retried']),
+	target: z.object({
+		kind: z.literal('message'),
+		/** The problem's id. */
+		id: uuid,
+		subject: z.string().min(1),
+		consumer: z.string().min(1),
+		orderId: uuid.nullable(),
+		eventId: uuid.nullable()
+	}),
+	reason: z.string().min(1).max(500)
+});
+export type RetryAuditEntry = z.infer<typeof RetryAuditEntry>;
+/** `GET /v1/admin/audit/retries`. */
+export const RetryAuditPage = z.object({
+	items: z.array(RetryAuditEntry),
+	nextCursor: z.string().min(1).nullable()
+});
+export type RetryAuditPage = z.infer<typeof RetryAuditPage>;
 /**
  * The list as it was before slice (d): every item a whole C1 event. Kept only to export
  * `catalog.business-event-page.v1`, which a v1 file never loses; ticketmesh answers v2 now.

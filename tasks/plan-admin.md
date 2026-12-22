@@ -145,7 +145,7 @@ An admin cancels an event with a reason. Every paid order is refunded once, the 
 
 An admin sees revenue by day and by business, and what went wrong. A business sees how each event sells, per block. ticketmesh's phase 16 builds the service behind both. This slice closes F6 and ticketmesh's phases 13 and 16.
 
-### Decisions this slice needs (proposed 2026-12-22; nothing is built until the owner confirms them)
+### Decisions this slice needs (proposed and all eleven confirmed by the owner on 2026-12-22)
 
 1. **A new service, `reporting`, in Go on its own PostgreSQL database behind its own sidecar,** laid out like `promotions` (ticketmesh ADR 0015). The consumer, inbox, dead letters, test harness and image already exist there. It only listens: no other service calls it or waits for it.
 2. **It keeps its own log of the messages it reads,** and builds its numbers from that log. NATS holds a message for 7 days, so "rebuild by replaying the history" is only true if `reporting` keeps the history. A command drops the numbers and builds them again; the integration test compares both. The buyer's id is removed before a message is stored.
@@ -161,7 +161,7 @@ An admin sees revenue by day and by business, and what went wrong. A business se
 
 ### Tasks
 
-- [ ] **d1, the contracts and the mock (TicketStudio).** C26 as JSON Schema with examples: revenue, problems, the retry, an event's sales, and the audit rows of decision 9. The mock computes them from its own orders. Verify: `src/mocks/*.spec.ts`, `contracts.spec.ts`, server tests.
+- [x] **d1, the contracts and the mock (TicketStudio).** Done 2026-12-22: seven contracts, `src/mocks/reporting.ts` counting from what the mock's orders say, and two seeded dead letters (one a retry fixes, one it does not). Two things the messages settled: a refund counts only when its sale does (an order charged as its event is cancelled is paid back without ever being paid), and a problem's event may be null (`orders.refund.requested` does not carry it). C26 as JSON Schema with examples: revenue, problems, the retry, an event's sales, and the audit rows of decision 9. The mock computes them from its own orders. Verify: `src/mocks/*.spec.ts`, `contracts.spec.ts`, server tests.
 - [ ] **d2, the `reporting` service (ticketmesh).** ADR 0015, the database, the consumer, the log and the numbers built from it; Compose, CI and the image check. Verify: integration tests (each message twice, a refund before its sale, a rebuild equal to a recount).
 - [ ] **d3, its reads (ticketmesh).** Revenue by day and by business, an event's sales, the gateway's routes, roles checked by the service. Verify: unit and integration tests, `make e2e` (a sale in the numbers, timed; another business gets a 404).
 - [ ] **d4, problems and the retry (ticketmesh).** The dead letters, the refunds not finished, the retry and its audit row; `auth`'s audit row for a new business. Verify: integration tests (a retry applied once, a second retry refused), `make e2e`.

@@ -474,7 +474,8 @@ const latestFirst = (a: [string, string], b: [string, string]) =>
 const isAfter = ([at, id]: [string, string], from: [string, string]) =>
 	Date.parse(at) < Date.parse(from[0]) || (Date.parse(at) === Date.parse(from[0]) && id < from[1]);
 
-function paged<T>(
+/** A page of `all`, latest first by `key`; `null` for a cursor that does not read. */
+export function paged<T>(
 	all: T[],
 	key: (item: T) => [string, string],
 	limit: number,
@@ -555,6 +556,16 @@ export function unpublishEvent(
 	return { ok: true, event: adminRow(stored)! };
 }
 
+/** On sale now or once: a draft was if an admin unpublished it (the audit log says so). */
+export function wasPublished(id: string): boolean {
+	const status = store.get(id)?.event.status;
+	return (
+		status === 'published' ||
+		status === 'cancelled' ||
+		audit.some((a) => a.target.id === id && a.action === 'event.unpublished')
+	);
+}
+
 export type CancelResult =
 	{ ok: true; event: AdminEvent } | { ok: false; status: 404 | 409; message: string };
 
@@ -573,10 +584,7 @@ export function cancelEvent(
 	const stored = store.get(id);
 	if (!stored?.businessId) return { ok: false, status: 404, message: `event ${id} not found` };
 	if (stored.event.status === 'cancelled') return { ok: true, event: adminRow(stored)! };
-	const wasOnSale =
-		stored.event.status === 'published' ||
-		audit.some((a) => a.target.id === id && a.action === 'event.unpublished');
-	if (!wasOnSale)
+	if (!wasPublished(id))
 		return { ok: false, status: 409, message: 'event is a draft that was never published' };
 	const at = now.toISOString();
 	stored.event = {

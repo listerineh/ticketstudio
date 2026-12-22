@@ -22,7 +22,8 @@ import {
 	mockJwt,
 	sample
 } from './fixtures.js';
-import type { BusinessSummary } from '#lib/api/schemas.js';
+import type { BusinessAuditEntry, BusinessAuditPage, BusinessSummary } from '#lib/api/schemas.js';
+import { paged } from './catalog.js';
 
 export interface MockUser {
 	id: string;
@@ -55,6 +56,8 @@ const refreshTokens = new Map<string, RefreshToken>();
 const revokedFamilies = new Set<string>();
 /** C8's businesses, with their first member and when they were made (C20). */
 const businesses = new Map<string, BusinessSummary>();
+/** C24 as auth keeps it: the businesses admins created, oldest first as written. */
+const audit: BusinessAuditEntry[] = [];
 let accessTtlSeconds = 900;
 let graceMs = 5000;
 
@@ -83,6 +86,7 @@ export function resetAccounts(options: { accessTtlSeconds?: number; graceMs?: nu
 	refreshTokens.clear();
 	revokedFamilies.clear();
 	businesses.clear();
+	audit.length = 0;
 	accessTtlSeconds = options.accessTtlSeconds ?? 900;
 	graceMs = options.graceMs ?? 5000;
 	users.set(sample.credentials.email, {
@@ -205,8 +209,12 @@ export function refresh(token: string, now = Date.now()): TokenPair | null {
 	return entry.answer;
 }
 
-/** C8. Null when the member's email has an account. */
-export function createBusiness(name: string, member: { email: string; password: string }) {
+/** C8, with its audit row (C24, F6 slice d). Null when the member's email has an account. */
+export function createBusiness(
+	name: string,
+	member: { email: string; password: string },
+	actor: { id: string; email: string }
+) {
 	if (users.has(member.email)) return null;
 	const memberId = crypto.randomUUID();
 	const business = {
@@ -222,8 +230,19 @@ export function createBusiness(name: string, member: { email: string; password: 
 		roles: ['business'],
 		businessId: business.id
 	});
+	audit.push({
+		id: crypto.randomUUID(),
+		at: business.createdAt,
+		actor,
+		action: 'business.created',
+		target: { kind: 'business', id: business.id, name }
+	});
 	return { id: business.id, name: business.name, member: business.member };
 }
+
+/** C24, `GET /v1/admin/audit/businesses`: newest first; `null` for a bad cursor. */
+export const businessAuditLog = (limit: number, cursor: string | null): BusinessAuditPage | null =>
+	paged([...audit], (a) => [a.at, a.id], limit, cursor);
 
 function readCursor(cursor: string): [string, string] | null {
 	try {

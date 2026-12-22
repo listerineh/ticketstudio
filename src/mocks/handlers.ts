@@ -3,10 +3,11 @@
  * tests override a route with `errorResponse` to exercise each error. Bearer routes check
  * only that a token is present, the way the sidecars reject a missing one.
  */
-import { http, HttpResponse } from 'msw';
+import { http, HttpResponse, type JsonBodyType } from 'msw';
 import { sample } from './fixtures.js';
 import {
 	addUser,
+	businessAuditLog,
 	createBusiness,
 	findUser,
 	issueTokens,
@@ -14,7 +15,7 @@ import {
 	listBusinesses,
 	refresh
 } from './accounts.js';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
 	ADMIN_EVENT_PAGE,
 	ADMIN_EVENT_QUERY,
@@ -25,6 +26,10 @@ import {
 	UnpublishInput,
 	EVENT_PAGE,
 	NEAR,
+	PROBLEM_PAGE,
+	REVENUE_DAYS_MAX,
+	RetryInput,
+	RevenueBy,
 	Timestamp,
 	EventDraftCreate,
 	EventDraftPatch,
@@ -68,6 +73,7 @@ import {
 	quoteOrder,
 	refundEvent
 } from './orders.js';
+import { eventSales, problems, retryLog, retryProblem, revenue } from './reporting.js';
 import { availabilityFor, background } from './venues.js';
 import {
 	type Caller,
@@ -173,6 +179,21 @@ function idFilter(query: URLSearchParams, name: string): string | undefined | Re
 
 const badCursor = () => errorResponse(400, 'invalid_cursor', 'this cursor is not one of ours');
 
+/** A page only admins read, by `limit` and `cursor`. */
+function adminPage(
+	request: Request,
+	bounds: { min: number; max: number; default: number },
+	read: (limit: number, cursor: string | null) => JsonBodyType | null
+): Response {
+	const admin = adminOf(request);
+	if (admin instanceof Response) return admin;
+	const query = new URL(request.url).searchParams;
+	const limit = limitOf(query, bounds);
+	if (limit instanceof Response) return limit;
+	const page = read(limit, query.get('cursor'));
+	return page ? HttpResponse.json(page) : badCursor();
+}
+
 /**
  * A business member's business, as the sidecar's `role:business` policy and catalog check it:
  * 401 without a token, 403 for anyone else. Otherwise the business id.
@@ -218,14 +239,13 @@ export const handlers = [
 		return HttpResponse.json(next, { headers: { 'cache-control': 'no-store' } });
 	}),
 	http.post(`${GATEWAY}/v1/admin/businesses`, async ({ request }) => {
-		const roles = claimsOf(request)?.roles ?? [];
-		if (!roles.length) return errorResponse(401, 'unauthorized', 'missing bearer token');
-		if (!roles.includes('admin')) return errorResponse(403, 'insufficient_role', 'admin only');
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
 		const body = (await request.json()) as {
 			name: string;
 			member: { email: string; password: string };
 		};
-		const business = createBusiness(body.name.trim(), body.member);
+		const business = createBusiness(body.name.trim(), body.member, admin);
 		if (!business) return errorResponse(409, 'email_taken', 'email already registered');
 		return HttpResponse.json(business, { status: 201 });
 	}),
@@ -344,6 +364,56 @@ export const handlers = [
 		if (business instanceof Response) return business;
 		const page = auditLog({ event, business, limit, cursor: query.get('cursor') });
 		return page ? HttpResponse.json(page) : badCursor();
+	}),
+	// C24, the rows other services keep (F6 slice d): auth's businesses and reporting's retries.
+	http.get(`${GATEWAY}/v1/admin/audit/businesses`, ({ request }) =>
+		adminPage(request, AUDIT_PAGE, businessAuditLog)
+	),
+	http.get(`${GATEWAY}/v1/admin/audit/retries`, ({ request }) =>
+		adminPage(request, AUDIT_PAGE, retryLog)
+	),
+
+	// C26: what came in, what went wrong, and a dead letter sent again.
+	http.get(`${GATEWAY}/v1/admin/reports/revenue`, ({ request }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const query = new URL(request.url).searchParams;
+		const range = z
+			.object({ from: z.iso.date(), to: z.iso.date(), by: RevenueBy.default('day') })
+			.safeParse({
+				from: query.get('from'),
+				to: query.get('to'),
+				by: query.get('by') || undefined
+			});
+		if (!range.success) return invalid(range.error);
+		const { from, to, by } = range.data;
+		const days = (Date.parse(to) - Date.parse(from)) / (24 * 3600_000) + 1;
+		if (days < 1 || days > REVENUE_DAYS_MAX)
+			return errorResponse(400, 'validation_failed', `to: 1 to ${REVENUE_DAYS_MAX} days from from`);
+		return HttpResponse.json(revenue(from, to, by));
+	}),
+	http.get(`${GATEWAY}/v1/admin/reports/problems`, ({ request }) =>
+		adminPage(request, PROBLEM_PAGE, problems)
+	),
+	http.post(`${GATEWAY}/v1/admin/reports/problems/:id/retry`, async ({ request, params }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const body = RetryInput.safeParse(await request.json().catch(() => null));
+		if (!body.success)
+			return errorResponse(400, 'validation_failed', 'reason: 1 to 500 characters');
+		const result = retryProblem(String(params.id), admin, body.data.reason);
+		return result.ok
+			? HttpResponse.json(result.entry)
+			: errorResponse(result.code === 'not_found' ? 404 : 409, result.code);
+	}),
+	// C26: how one of the business's events sells.
+	http.get(`${GATEWAY}/v1/business/events/:id/sales`, ({ request, params }) => {
+		const business = businessMember(request);
+		if (business instanceof Response) return business;
+		const sales = eventSales(String(params.id), business);
+		return sales
+			? HttpResponse.json(sales)
+			: errorResponse(404, 'not_found', `event ${params.id} not found`);
 	}),
 
 	// Public reads: published events only; a draft is not found (C1, owner 2026-12-09).

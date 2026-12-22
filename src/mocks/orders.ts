@@ -17,6 +17,8 @@
  * A cancelled event refunds its paid orders (C23, F6 slice c): each goes `refunding`, then
  * `refunded` a moment later, and the buyer hears it once, with the admin's reason. An order paid
  * while the event is being cancelled is refunded too; a free one has no money to wait for.
+ *
+ * Every outcome is told to `reporting.ts` (C26, F6 slice d), as ticketmesh's messages do.
  */
 import type {
 	EventRefunds,
@@ -37,6 +39,13 @@ import {
 	referralTerms,
 	releaseRedemption
 } from './referrals.js';
+import {
+	orderPaid,
+	orderRefunded,
+	paymentFailed,
+	refundAsked,
+	resetReporting
+} from './reporting.js';
 
 interface MockOrder {
 	order: Order;
@@ -54,6 +63,7 @@ let settleMs: number | null = 300;
 export function resetOrders(options: { settleMs?: number | null } = {}) {
 	for (const o of orders.values()) clearTimeout(o.timer);
 	orders.clear();
+	resetReporting();
 	settleMs = options.settleMs === undefined ? 300 : options.settleMs;
 }
 
@@ -274,14 +284,16 @@ function startRefund(o: MockOrder) {
 		message: cancellationOf(o.order.eventId) ?? null
 	};
 	o.order = { ...o.order, status: 'refunding', refund };
-	if (o.order.totalCents === 0) finishRefund(o);
-	else if (settleMs !== null) o.timer = setTimeout(() => finishRefund(o), settleMs);
+	if (o.order.totalCents === 0) return finishRefund(o);
+	refundAsked(o.order, refund.cause);
+	if (settleMs !== null) o.timer = setTimeout(() => finishRefund(o), settleMs);
 }
 
 function finishRefund(o: MockOrder) {
 	clearTimeout(o.timer);
 	if (o.order.status !== 'refunding') return;
 	o.order = { ...o.order, status: 'refunded' };
+	orderRefunded(o.order);
 	tell(o, 'refunded');
 }
 
@@ -298,10 +310,12 @@ function settle(o: MockOrder) {
 		kind = 'cancelled';
 		reason = o.paymentToken === 'tok_declined' ? 'declined' : 'invalid_token';
 		o.order = { ...order, status: 'cancelled', cancellationReason: reason };
+		paymentFailed(order.orderId, reason);
 	} else if (confirmHold(order.holdId, o.buyerId)) {
 		kind = 'paid';
 		// A free order has no payment record.
 		o.order = { ...order, status: 'paid', paymentId: free ? null : crypto.randomUUID() };
+		orderPaid(o.order);
 	} else if (cancellationOf(order.eventId) !== undefined) {
 		// The cancel released the hold while the card was being charged: the money goes back.
 		o.order = { ...order, paymentId: crypto.randomUUID() };

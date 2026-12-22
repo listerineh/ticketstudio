@@ -19,7 +19,14 @@ import {
 	AdminEventPage,
 	AuditPage,
 	AuditPageV1,
+	BusinessAuditPage,
 	CancelInput,
+	EventSales,
+	ProblemPage,
+	RetryAuditEntry,
+	RetryAuditPage,
+	RetryInput,
+	RevenueReport,
 	EventRefunds,
 	UnpublishInput,
 	Business,
@@ -109,6 +116,30 @@ const auditRow = {
 	reason: 'The venue cancelled the date; the business asked us to take it down.'
 };
 const cancelReason = 'The artist is ill and the date cannot be moved. Every ticket is refunded.';
+/** One retry (C24, C26), as reporting writes it with the message it sends again. */
+const retryRow = {
+	id: 'a0000000-0000-4000-8000-000000000004',
+	at: '2026-12-22T16:00:00Z',
+	actor: auditRow.actor,
+	action: 'message.retried',
+	target: {
+		kind: 'message',
+		id: 'f0000000-0000-4000-8000-000000000001',
+		subject: 'orders.refund.requested',
+		consumer: 'payments-refunds',
+		orderId: 'd0000000-0000-4000-8000-000000000001',
+		eventId: sample.event.id
+	},
+	reason: 'The payment provider is back; finish the refund.'
+};
+const revenueTotal = {
+	orders: 3,
+	tickets: 7,
+	paidCents: 17500,
+	refundedOrders: 1,
+	refundedCents: 5000,
+	revenueCents: 12500
+};
 const [firstSeat] = Object.keys(availability.seats);
 const [firstZone] = Object.keys(availability.zones);
 
@@ -230,6 +261,165 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 				auditRow
 			],
 			nextCursor: null
+		}
+	},
+	{
+		name: 'admin.audit-business-page',
+		contract: 'C24',
+		sentBy: ['GET /v1/admin/audit/businesses → 200'],
+		description:
+			'The businesses admins created, newest first, answered by auth: a page of audit rows (when, who, the action `business.created`, the business with its name as it was) and the opaque cursor of the next page or null. Append-only: a row is written in the same transaction as the business. No reason: C8 asks for none. `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+		schema: BusinessAuditPage,
+		example: {
+			items: [
+				{
+					id: 'a0000000-0000-4000-8000-000000000003',
+					at: '2026-12-22T14:00:00Z',
+					actor: auditRow.actor,
+					action: 'business.created',
+					target: { kind: 'business', id: sample.business.id, name: sample.business.name }
+				}
+			],
+			nextCursor: null
+		}
+	},
+	{
+		name: 'admin.audit-retry',
+		contract: 'C24, C26',
+		sentBy: ['POST /v1/admin/reports/problems/{id}/retry → 200'],
+		description:
+			'The audit row of a dead letter an admin sent again, written in the same transaction as the retry: when, who, the message (its problem id, subject, the consumer that had given up, and its order and event when known) and the reason. Append-only.',
+		schema: RetryAuditEntry,
+		example: retryRow
+	},
+	{
+		name: 'admin.audit-retry-page',
+		contract: 'C24',
+		sentBy: ['GET /v1/admin/audit/retries → 200'],
+		description:
+			'The dead letters admins sent again, newest first, answered by reporting: a page of admin.audit-retry rows and the opaque cursor of the next page or null. `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+		schema: RetryAuditPage,
+		example: { items: [retryRow], nextCursor: null }
+	},
+	{
+		name: 'admin.revenue',
+		contract: 'C26',
+		sentBy: ['GET /v1/admin/reports/revenue → 200'],
+		description:
+			'What buyers paid minus what was refunded, answered by reporting from the messages of orders. `from` and `to` are dates (YYYY-MM-DD), both included and both required, at most 366 days, in `America/Guayaquil`; `by` is `day` (the default) or `business`. A sale counts on the day it was paid and a refund on the day it was made, so `revenueCents` may be below 0. A refund counts only when its sale does: an order charged as its event was cancelled, and paid back without ever being paid, is in neither. One entry per currency, by its code; none when nothing was sold or refunded. Rows by day hold only the days with a sale or a refund, the first day first; rows by business, the highest revenue first (ties by id), `businessId` null for an event whose publication reporting never read. `countedSince` is when its oldest message was sent: earlier sales are not counted. A bad date, range or `by` is 400 `validation_failed`. Admins only (403 `insufficient_role`).',
+		schema: RevenueReport,
+		example: {
+			by: 'day',
+			from: '2026-12-01',
+			to: '2026-12-31',
+			timeZone: 'America/Guayaquil',
+			countedSince: '2026-12-15T15:00:00Z',
+			currencies: [
+				{
+					currency: 'USD',
+					total: revenueTotal,
+					rows: [
+						{
+							day: '2026-12-21',
+							...revenueTotal,
+							refundedOrders: 0,
+							refundedCents: 0,
+							revenueCents: 17500
+						},
+						{
+							day: '2026-12-22',
+							orders: 0,
+							tickets: 0,
+							paidCents: 0,
+							refundedOrders: 1,
+							refundedCents: 5000,
+							revenueCents: -5000
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		name: 'admin.problem-page',
+		contract: 'C26',
+		sentBy: ['GET /v1/admin/reports/problems → 200'],
+		description:
+			"What went wrong, answered by reporting. `failedPayments` counts the payments refused over the last 7 days, today included (`America/Guayaquil`), by day and reason, the latest day first; it is the same on every page. `items` are what an admin can act on, newest first, a page at a time: `refund_unfinished`, a refund asked for more than 10 minutes ago and not finished (its id is the order's), and `dead_letter`, a message a consumer gave up on. The event is null when reporting does not know it. A dead letter leaves the list when it is retried; one that fails again comes back as a new item with `retries` one higher. `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).",
+		schema: ProblemPage,
+		example: {
+			failedPayments: {
+				from: '2026-12-16',
+				to: '2026-12-22',
+				rows: [{ day: '2026-12-22', reason: 'declined', count: 4 }]
+			},
+			items: [
+				{
+					kind: 'dead_letter',
+					id: retryRow.target.id,
+					at: '2026-12-22T15:45:00Z',
+					subject: retryRow.target.subject,
+					consumer: retryRow.target.consumer,
+					error: 'provider unavailable',
+					orderId: retryRow.target.orderId,
+					eventId: sample.event.id,
+					eventName: sample.event.name,
+					retries: 0
+				},
+				{
+					kind: 'refund_unfinished',
+					id: retryRow.target.orderId,
+					at: '2026-12-22T15:30:00Z',
+					orderId: retryRow.target.orderId,
+					eventId: sample.event.id,
+					eventName: sample.event.name,
+					amountCents: 5000,
+					currency: 'USD',
+					cause: 'event_cancelled'
+				}
+			],
+			nextCursor: null
+		}
+	},
+	{
+		name: 'admin.problem-retry',
+		contract: 'C26',
+		sentBy: ['POST /v1/admin/reports/problems/{id}/retry (request body)'],
+		description:
+			'Sends a dead letter again to its own subject. Every consumer applies a message once by its id, and payments refunds a payment once, so a retry never repeats what was already done. Answers 200 with admin.audit-retry. `reason` is 1 to 500 characters after trimming (otherwise 400 `validation_failed`). A dead letter already retried is 409 `already_retried`; an unfinished refund has no message to send and is 409 `not_retryable`; an unknown id is 404. Admins only (403 `insufficient_role`).',
+		schema: RetryInput,
+		example: { reason: retryRow.reason }
+	},
+	{
+		name: 'reporting.event-sales',
+		contract: 'C26',
+		sentBy: ['GET /v1/business/events/{id}/sales → 200'],
+		description:
+			"How one of the business's events sells, answered by reporting: per block (in the layout's order) its price, capacity, tickets sold and their value at that price; in total, the blocks added up, minus the discounts, equal to what buyers paid. A refunded ticket is in neither `sold` nor the money, and is counted in `refunded`. An event that was unpublished or cancelled still answers. `countedSince` is when reporting's oldest message was sent: earlier sales are not counted. Another business's event, one never published and an unknown id are 404 `not_found`. Business members only (403 `insufficient_role`).",
+		schema: EventSales,
+		example: {
+			eventId: sample.event.id,
+			currency: 'USD',
+			countedSince: '2026-12-15T15:00:00Z',
+			blocks: [
+				{
+					id: 'floor',
+					name: 'Floor',
+					kind: 'seated',
+					priceCents: 2500,
+					capacity: 20,
+					sold: 5,
+					revenueCents: 12500
+				}
+			],
+			total: {
+				capacity: 20,
+				sold: 5,
+				grossCents: 12500,
+				discountCents: 500,
+				revenueCents: 12000
+			},
+			refunded: { tickets: 2, amountCents: 5000 }
 		}
 	},
 	{

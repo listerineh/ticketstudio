@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import type { ProblemPage, RevenueReport } from '#lib/api/schemas.js';
 import { contractKey, currentContracts } from '../contracts/http.js';
 import { subscribeAvailability, resetAvailabilityFeed } from './availability-feed.js';
 import { BUSINESS_ID, EVENT_ID, mockJwt, sample } from './fixtures.js';
@@ -19,6 +20,7 @@ import { admin, resetAccounts } from './accounts.js';
 import { mockGateway } from './node.js';
 import { resetNotifier, subscribe } from './notifier.js';
 import { resetOrders, settleOrders } from './orders.js';
+import { dayOf } from './reporting.js';
 import { MIXED_EVENT_ID, resetAvailability } from './venues.js';
 
 // The mock is TicketStudio's stand-in for ticketmesh, so it must keep the same contract: every
@@ -473,6 +475,69 @@ describe('the mock keeps the contract', () => {
 		expectContract(
 			'error.price-changed',
 			(changed.body as { error: { details: unknown } }).error.details
+		);
+	});
+
+	it('reports, problems, a retry and the audit rows of auth and reporting (C24, C26)', async () => {
+		const tokenFor = async (body: unknown) =>
+			((await call('POST', '/v1/auth/token', { body })).body as { access_token: string })
+				.access_token;
+		const asAdmin = await tokenFor(admin);
+		const order = async (seat: string, paymentToken: string) => {
+			const hold = await call('POST', '/v1/inventory/holds', {
+				buyer: 'buyer-e',
+				key: `hold-${seat}`,
+				body: { eventId: MIXED_EVENT_ID, seatIds: [seat] }
+			});
+			expect(hold.status, JSON.stringify(hold.body)).toBe(201);
+			const { holdId } = hold.body as { holdId: string };
+			await call('POST', '/v1/orders', {
+				buyer: 'buyer-e',
+				key: `order-${seat}`,
+				body: { holdId, paymentToken }
+			});
+			settleOrders();
+		};
+		await order('platea-B-2', 'tok_ok');
+		await order('platea-B-3', 'tok_declined');
+		await call('POST', '/v1/admin/businesses', {
+			buyer: asAdmin,
+			body: { name: 'Audited', member: { email: 'aud@sample.test', password: 'sample-password-1' } }
+		});
+
+		const today = dayOf(new Date());
+		const read = async (name: string, path: string, buyer = asAdmin) => {
+			const answer = await call('GET', path, { buyer });
+			expect(answer.status, path).toBe(200);
+			expectContract(name, answer.body);
+			return answer.body;
+		};
+		for (const by of ['day', 'business']) {
+			const report = await read(
+				'admin.revenue',
+				`/v1/admin/reports/revenue?from=${today}&to=${today}&by=${by}`
+			);
+			expect((report as RevenueReport).currencies[0].rows).toHaveLength(1);
+		}
+		const page = (await read('admin.problem-page', '/v1/admin/reports/problems')) as ProblemPage;
+		expect(page.failedPayments.rows).toHaveLength(1);
+		const input = { reason: 'The provider is back.' };
+		expectContract('admin.problem-retry', input);
+		const retried = await call('POST', `/v1/admin/reports/problems/${page.items[0].id}/retry`, {
+			buyer: asAdmin,
+			body: input
+		});
+		expect(retried.status).toBe(200);
+		expectContract('admin.audit-retry', retried.body);
+		for (const [name, path] of [
+			['admin.audit-business-page', '/v1/admin/audit/businesses'],
+			['admin.audit-retry-page', '/v1/admin/audit/retries']
+		])
+			expect(((await read(name, path)) as { items: unknown[] }).items).toHaveLength(1);
+		await read(
+			'reporting.event-sales',
+			`/v1/business/events/${MIXED_EVENT_ID}/sales`,
+			await tokenFor(sample.organizer)
 		);
 	});
 

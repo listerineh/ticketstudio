@@ -39,7 +39,11 @@ describe('C20 in the mock: every business, the newest first', () => {
 	});
 
 	it('puts a business made now first, and pages without losing or repeating one', () => {
-		const made = createBusiness('New hall', { email: 'hall@sample.test', password: 'pw-123456' })!;
+		const made = createBusiness(
+			'New hall',
+			{ email: 'hall@sample.test', password: 'pw-123456' },
+			{ id: 'admin-1', email: admin.email }
+		)!;
 		const first = listBusinesses(2, null)!;
 		expect(first.items[0]).toMatchObject({ id: made.id, member: { email: 'hall@sample.test' } });
 		const seen = [...first.items];
