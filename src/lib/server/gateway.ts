@@ -14,6 +14,7 @@ import {
 	AuditPage,
 	ActiveHolds,
 	Business,
+	BusinessAuditPage,
 	BusinessPage,
 	BusinessEventPage,
 	type BusinessInput,
@@ -51,7 +52,11 @@ import {
 	type ReferralPatch,
 	ReferralVisit,
 	type ReferralVisitInput,
+	ProblemPage,
 	Registered,
+	RetryAuditEntry,
+	RetryAuditPage,
+	type RetryInput,
 	type RevenueBy,
 	RevenueReport,
 	SeatSummary,
@@ -62,6 +67,14 @@ import { eventSlug } from './event-slug.js';
 
 /** The currency of every new event in v1 (Ecuador): the field stays, so another is a later choice. */
 export const DRAFT_CURRENCY = 'USD';
+
+/** A list's page as a query, blanks left out. */
+const pageQuery = (q: { limit?: number; cursor?: string }) => {
+	const params = new URLSearchParams();
+	if (q.limit) params.set('limit', String(q.limit));
+	if (q.cursor) params.set('cursor', q.cursor);
+	return params.size ? `?${params}` : '';
+};
 
 export interface GatewayOptions {
 	/** e.g. http://localhost:8080 (ticketmesh `make up`). */
@@ -316,6 +329,42 @@ export function createGateway(options: GatewayOptions) {
 			const qs = params.size ? `?${params}` : '';
 			return call({ method: 'GET', path: `/v1/admin/audit${qs}`, schema: AuditPage, token });
 		},
+		/** C24 as auth keeps it: the businesses admins created, newest first. */
+		auditBusinesses: (token: string, q: { limit?: number; cursor?: string } = {}) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/audit/businesses${pageQuery(q)}`,
+				schema: BusinessAuditPage,
+				token
+			}),
+		/** C24 as reporting keeps it: the messages admins sent again, newest first. */
+		auditRetries: (token: string, q: { limit?: number; cursor?: string } = {}) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/audit/retries${pageQuery(q)}`,
+				schema: RetryAuditPage,
+				token
+			}),
+		/** C26: what an admin can act on, newest first, and the last 7 days' failed payments. */
+		problems: (token: string, q: { limit?: number; cursor?: string } = {}) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/reports/problems${pageQuery(q)}`,
+				schema: ProblemPage,
+				token
+			}),
+		/**
+		 * C26: sends a dead letter again, once; answers its audit row. 409 `already_retried`, or
+		 * `not_retryable` for an unfinished refund, which has no message to send.
+		 */
+		retryProblem: (token: string, id: string, body: RetryInput) =>
+			call({
+				method: 'POST',
+				path: `/v1/admin/reports/problems/${seg(id)}/retry`,
+				schema: RetryAuditEntry,
+				token,
+				body
+			}),
 		/**
 		 * C26: paid minus refunded, by day or by business, from `from` to `to` (YYYY-MM-DD, both
 		 * included, in Ecuador's days, 366 at most).

@@ -190,6 +190,12 @@ test('the console’s Reports ship at most 64 KB of JavaScript, gzipped (F6 slic
 	expect(kb).toBeLessThanOrEqual(64);
 });
 
+test('the console’s Problems ship at most 64 KB of JavaScript, gzipped (F6 slice d, decision 11)', () => {
+	const kb = routeJsGzip('/admin/problems') / 1024;
+	console.log(`admin problems JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(64);
+});
+
 test('the Unpublish dialog loads only when the admin asks (F6 b5, decision 6)', () => {
 	const all = manifest();
 	const dialog = all[ON_DEMAND[1]];

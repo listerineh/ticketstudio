@@ -203,7 +203,13 @@ test('the admin console starts at the column’s edge, the sidebar under the log
 	await page.goto('/auth/login');
 	await logIn(page, ADMIN);
 	await expect(page).toHaveURL(/\/admin$/);
-	await checkPages(page, info, ['/admin', '/es/admin', '/admin/audit', '/admin/reports']);
+	await checkPages(page, info, [
+		'/admin',
+		'/es/admin',
+		'/admin/audit',
+		'/admin/reports',
+		'/admin/problems'
+	]);
 });
 
 test('the Studio’s event pages start at the column’s edge, the sidebar under the logo', async ({

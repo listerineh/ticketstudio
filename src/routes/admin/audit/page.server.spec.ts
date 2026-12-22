@@ -5,6 +5,7 @@ import { BUSINESS_ID, mockJwt, sample } from '../../../mocks/fixtures.js';
 import { resetAccounts } from '../../../mocks/accounts.js';
 import { resetCatalog, unpublishEvent } from '../../../mocks/catalog.js';
 import { mockGateway } from '../../../mocks/node.js';
+import { DEAD_LETTER_ID, resetReporting } from '../../../mocks/reporting.js';
 import { mixedEvent } from '../../../mocks/venues.js';
 import { createGateway } from '#lib/server/gateway.js';
 
@@ -20,6 +21,7 @@ afterEach(() => {
 	mockGateway.resetHandlers();
 	resetAccounts();
 	resetCatalog();
+	resetReporting();
 	vi.restoreAllMocks();
 });
 afterAll(() => mockGateway.close());
@@ -62,6 +64,7 @@ describe('the audit log (F6 b6, C24 with C20’s names)', () => {
 				actor: ACTOR.email,
 				action: 'event.unpublished',
 				reason: 'The venue cancelled.',
+				message: null,
 				eventId: mixedEvent.id,
 				event: mixedEvent.name,
 				businessId: BUSINESS_ID,
@@ -120,13 +123,71 @@ describe('the audit log (F6 b6, C24 with C20’s names)', () => {
 	});
 });
 
+describe('the audit log’s other lists (F6 d7)', () => {
+	const admin = () => mockJwt(ACTOR.id, ['admin'], 900, Date.now(), { email: ACTOR.email });
+	const gateway = () => createGateway({ baseUrl: GATEWAY, fetch: globalThis.fetch, strict: true });
+
+	it('lists the businesses an admin created, which have no reason', async () => {
+		expect((await read('?list=businesses')).rows).toEqual([]);
+		const made = await gateway().createBusiness(admin(), {
+			name: 'New hall',
+			member: { email: 'hall@sample.test', password: 'sample-password-1' }
+		});
+		expect(made.ok).toBe(true);
+		expect((await read('?list=businesses')).rows).toMatchObject([
+			{ actor: ACTOR.email, action: 'business.created', business: 'New hall', reason: null }
+		]);
+		expect((await read()).rows).toEqual([]);
+	});
+
+	it('lists the retries with their reason, the message and its service', async () => {
+		const done = await gateway().retryProblem(admin(), DEAD_LETTER_ID, { reason: 'Back up.' });
+		expect(done.ok).toBe(true);
+		expect((await read('?list=retries')).rows).toMatchObject([
+			{
+				actor: ACTOR.email,
+				action: 'message.retried',
+				reason: 'Back up.',
+				message: 'orders.refund.requested → payments-refunds',
+				businessId: null
+			}
+		]);
+	});
+
+	it('goes back to the list’s first page on a stale cursor, and says when it fails', async () => {
+		await expect(read('?list=retries&cursor=nope')).rejects.toMatchObject({
+			status: 303,
+			location: '/admin/audit?list=retries'
+		});
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mockGateway.use(
+			http.get(`${GATEWAY}/v1/admin/audit/businesses`, () =>
+				errorResponse(503, 'unavailable', 'down')
+			)
+		);
+		expect((await read('?list=businesses')).rows).toBeNull();
+	});
+});
+
 describe('the audit log’s URLs', () => {
 	it('drops an id that is not one, and leaves blanks out', () => {
 		const url = new URL(`http://x.test/admin/audit?event=nope&business=${BUSINESS_ID}`);
-		expect(auditFiltersOf(url)).toEqual({ event: '', business: BUSINESS_ID });
+		expect(auditFiltersOf(url)).toEqual({
+			list: 'events',
+			event: '',
+			business: BUSINESS_ID
+		});
 		expect(auditHref({ event: '', business: BUSINESS_ID }, 'c1')).toBe(
 			`/admin/audit?business=${BUSINESS_ID}&cursor=c1`
 		);
 		expect(auditHref({})).toBe('/admin/audit');
+	});
+
+	it('keeps the list, which has no filters of its own but the events’', () => {
+		const url = new URL(`http://x.test/admin/audit?list=retries&business=${BUSINESS_ID}`);
+		expect(auditFiltersOf(url)).toEqual({ list: 'retries', event: '', business: '' });
+		expect(auditFiltersOf(new URL('http://x.test/admin/audit?list=nope')).list).toBe('events');
+		expect(auditHref({ list: 'businesses' }, 'c1')).toBe('/admin/audit?list=businesses&cursor=c1');
+		expect(auditHref({ list: 'events' })).toBe('/admin/audit');
 	});
 });

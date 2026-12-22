@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The admin console's frame (F6 slice a): the shared area shell with the console's sections.
-	// Businesses is the console's home; Events and Audit came with slice b, Reports with slice d.
+	// Businesses is the console's home; Events and Audit came with slice b, Reports and Problems with slice d.
 	import AreaShell from '#lib/components/shell/AreaShell.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { LayoutProps } from './$types';
@@ -22,6 +22,11 @@
 			path: '/admin/reports',
 			label: m.admin_nav_reports(),
 			current: here === '/admin/reports'
+		},
+		{
+			path: '/admin/problems',
+			label: m.admin_nav_problems(),
+			current: here === '/admin/problems'
 		},
 		{ path: '/admin/audit', label: m.admin_nav_audit(), current: here === '/admin/audit' }
 	]);
