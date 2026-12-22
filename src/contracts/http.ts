@@ -18,6 +18,9 @@ import {
 	AdminEvent,
 	AdminEventPage,
 	AuditPage,
+	AuditPageV1,
+	CancelInput,
+	EventRefunds,
 	UnpublishInput,
 	Business,
 	BusinessPage,
@@ -91,6 +94,21 @@ const quote = {
 	currency: 'USD',
 	referral: { code: sampleReferral.code, label: sampleReferral.label, capReached: false }
 };
+/** One audit row (C24), as catalog writes it with the unpublish. */
+const auditRow = {
+	id: 'a0000000-0000-4000-8000-000000000001',
+	at: '2026-12-21T15:00:00Z',
+	actor: { id: 'b0000000-0000-4000-8000-000000000003', email: 'admin@sample.test' },
+	action: 'event.unpublished',
+	target: {
+		kind: 'event',
+		id: sample.event.id,
+		name: sample.event.name,
+		businessId: sample.business.id
+	},
+	reason: 'The venue cancelled the date; the business asked us to take it down.'
+};
+const cancelReason = 'The artist is ill and the date cannot be moved. Every ticket is refunded.';
 const [firstSeat] = Object.keys(availability.seats);
 const [firstZone] = Object.keys(availability.zones);
 
@@ -166,27 +184,50 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		example: { reason: 'The venue cancelled the date; the business asked us to take it down.' }
 	},
 	{
+		name: 'admin.cancel',
+		contract: 'C23',
+		sentBy: ['POST /v1/admin/events/{id}/cancel (request body)'],
+		description:
+			'Cancels an event for good: `cancelled`, with `cancellation` (when and why), an audit row (C24) and the message `catalog.event.cancelled` written in the same transaction. Inventory refuses new holds and releases the open ones; orders refunds every paid order once. Answers 200 with admin.event; cancelling it again answers the same event and keeps the first reason. `reason` is 1 to 500 characters after trimming (otherwise 400 `validation_failed`), and buyers read it. A published event can be cancelled, and so can one that was unpublished; a draft never published is 409 `event_not_cancellable`; an unknown id is 404. Admins only (403 `insufficient_role`).',
+		schema: CancelInput,
+		example: { reason: cancelReason }
+	},
+	{
+		name: 'admin.event-refunds',
+		contract: 'C23',
+		sentBy: ['GET /v1/admin/events/{id}/refunds → 200'],
+		description:
+			"An event's paid orders and their refunds, answered by orders. `orders` counts the paid ones, those already refunded because of the cancellation included; `refunded` the finished ones; `inProgress` those asked for and not finished. Before a cancel it is how many would be refunded, with both others 0. A cancellation is done when `refunded` reaches `orders`: right after it, orders may not have asked for every refund yet. Orders does not know the catalog, so an unknown id is all zeros. Admins only (403 `insufficient_role`).",
+		schema: EventRefunds,
+		example: { orders: 42, refunded: 40, inProgress: 2 }
+	},
+	{
 		name: 'admin.audit-page',
+		contract: 'C24',
+		sentBy: ['superseded: GET /v1/admin/audit answers admin.audit-page v2 from F6 slice (c)'],
+		description:
+			'Superseded by v2, which adds the action `event.cancelled`. What admins did, newest first: a page of audit rows and the opaque cursor of the next page or null. Admins only.',
+		schema: AuditPageV1,
+		example: { items: [auditRow], nextCursor: null }
+	},
+	{
+		name: 'admin.audit-page',
+		version: 2,
 		contract: 'C24',
 		sentBy: ['GET /v1/admin/audit → 200'],
 		description:
-			'What admins did, newest first: a page of audit rows, each with when, who (`actor` id and email, from the token), the action, its target (an event, with its name and business as they were) and the reason, and the opaque cursor of the next page or null. Append-only: a row is written in the same transaction as its action and never changes. `event` and `business` (ids) filter; `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
+			'What admins did, newest first: a page of audit rows, each with when, who (`actor` id and email, from the token), the action (`event.unpublished` or `event.cancelled`), its target (an event, with its name and business as they were) and the reason, and the opaque cursor of the next page or null. Append-only: a row is written in the same transaction as its action and never changes. `event` and `business` (ids) filter; `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).',
 		schema: AuditPage,
 		example: {
 			items: [
 				{
-					id: 'a0000000-0000-4000-8000-000000000001',
-					at: '2026-12-21T15:00:00Z',
-					actor: { id: 'b0000000-0000-4000-8000-000000000003', email: 'admin@sample.test' },
-					action: 'event.unpublished',
-					target: {
-						kind: 'event',
-						id: sample.event.id,
-						name: sample.event.name,
-						businessId: sample.business.id
-					},
-					reason: 'The venue cancelled the date; the business asked us to take it down.'
-				}
+					...auditRow,
+					id: 'a0000000-0000-4000-8000-000000000002',
+					at: '2026-12-22T15:00:00Z',
+					action: 'event.cancelled',
+					reason: cancelReason
+				},
+				auditRow
 			],
 			nextCursor: null
 		}
@@ -200,7 +241,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			'POST /v1/events/{id}/publish → 200'
 		],
 		description:
-			"One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document. `description` is optional plain text (slice d). `venue.coordinates` is optional (C15): its venue's pin, copied when the event is made from the venue library, set on a draft and locked once published.",
+			"One event with its layout: v2 blocks (seated sections and standing zones, C1), or v1 sections. By id or by slug (C7), the same document. `description` is optional plain text (slice d). `venue.coordinates` is optional (C15): its venue's pin, copied when the event is made from the venue library, set on a draft and locked once published. A cancelled event (C23) is still answered here, with `cancellation`: when, and the reason buyers read; it leaves every list.",
 		schema: CatalogEvent,
 		example: {
 			...mixedEvent,
@@ -429,7 +470,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C5, C18',
 		sentBy: ['POST /v1/orders → 201 or 200', 'GET /v1/orders/{id} → 200'],
 		description:
-			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null. From F6 b5a an order also carries `event`, its event as it was when placed (name, date, venue and city), so an unpublished event is still named; null when catalog did not answer in time and on orders placed before it.',
+			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null. From F6 b5a an order also carries `event`, its event as it was when placed (name, date, venue and city), so an unpublished event is still named; null when catalog did not answer in time and on orders placed before it. From F6 slice (c) an order `refunding` or `refunded` says why in `refund`: `event_cancelled`, with the reason the admin gave as `message`, or `hold_lapsed`, with none.',
 		schema: Order,
 		example: {
 			...sample.order,
@@ -504,7 +545,8 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		name: 'notifications.order-channel-message',
 		contract: 'platform',
 		sentBy: ['WebSocket /v1/notifications/ws?ticket=…'],
-		description: "One message on an order's socket: ready once it listens, then each outcome.",
+		description:
+			"One message on an order's socket: ready once it listens, then each outcome. A `refunded` one says why in `refund` (C25), as orders.order does.",
 		schema: OrderChannelMessage,
 		example: { type: 'notification', notification: sample.notification }
 	},

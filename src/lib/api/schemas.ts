@@ -184,10 +184,21 @@ export type EventInput = z.infer<typeof EventInput>;
 
 const description = z.string().trim().max(EVENT_DESCRIPTION_MAX);
 
+/** Why an admin does something to an event: C22's and C23's `reason`, kept by the audit log. */
+const adminReason = z.string().trim().min(1).max(500);
+
+/**
+ * A cancelled event's cancellation (C23, F6 slice c): when, and the admin's reason, which buyers
+ * read. Only a cancelled event has one.
+ */
+export const EventCancellation = z.object({ at: timestamp, reason: z.string().min(1).max(500) });
+export type EventCancellation = z.infer<typeof EventCancellation>;
+
 export const CatalogEvent = EventInput.extend({
 	description: description.optional(),
 	id: uuid,
 	status: EventStatus,
+	cancellation: EventCancellation.optional(),
 	capacity: z.number().int().min(0),
 	createdBy: id,
 	createdAt: timestamp,
@@ -315,6 +326,7 @@ export type EventDraftPatch = z.infer<typeof EventDraftPatch>;
 export const EventDraft = EventDraftCreate.extend({
 	id: uuid,
 	status: EventStatus,
+	cancellation: EventCancellation.optional(),
 	version: z.number().int().min(1),
 	capacity: z.number().int().min(0),
 	createdBy: id,
@@ -356,11 +368,28 @@ export const ADMIN_EVENT_PAGE = { min: 1, max: 100, default: 20 } as const;
 export const ADMIN_EVENT_QUERY = { min: 1, max: 80 } as const;
 
 /** C22, `POST /v1/admin/events/{id}/unpublish`: why, in 1 to 500 characters. */
-export const UnpublishInput = z.object({ reason: z.string().trim().min(1).max(500) });
+export const UnpublishInput = z.object({ reason: adminReason });
 export type UnpublishInput = z.infer<typeof UnpublishInput>;
 
-/** What an admin did (C24). Slice (c) adds `event.cancelled`. */
-export const AuditAction = z.enum(['event.unpublished']);
+/** C23, `POST /v1/admin/events/{id}/cancel`: why, in 1 to 500 characters. Buyers read it. */
+export const CancelInput = z.object({ reason: adminReason });
+export type CancelInput = z.infer<typeof CancelInput>;
+
+/**
+ * C23, `GET /v1/admin/events/{id}/refunds`, answered by orders: the event's paid orders, and how
+ * many of them the cancellation has refunded. Before a cancel it says how many would be.
+ */
+export const EventRefunds = z.object({
+	/** Orders paid, those already refunded because of the cancellation included. */
+	orders: z.number().int().min(0),
+	refunded: z.number().int().min(0),
+	/** Refunds asked for and not finished. */
+	inProgress: z.number().int().min(0)
+});
+export type EventRefunds = z.infer<typeof EventRefunds>;
+
+/** What an admin did (C24). `event.cancelled` made the page a v2 (F6 slice c). */
+export const AuditAction = z.enum(['event.unpublished', 'event.cancelled']);
 export type AuditAction = z.infer<typeof AuditAction>;
 /**
  * C24, one row of the audit log: who, when, what, to which event of which business, and why.
@@ -380,6 +409,14 @@ export const AuditPage = z.object({
 	nextCursor: z.string().min(1).nullable()
 });
 export type AuditPage = z.infer<typeof AuditPage>;
+/**
+ * The log as it was before slice (c), when unpublishing was the only action. Kept only to export
+ * `admin.audit-page.v1`, which a v1 file never loses.
+ */
+export const AuditPageV1 = z.object({
+	items: z.array(AuditEntry.extend({ action: z.enum(['event.unpublished']) })),
+	nextCursor: z.string().min(1).nullable()
+});
 export const AUDIT_PAGE = { min: 1, max: 100, default: 50 } as const;
 /**
  * The list as it was before slice (d): every item a whole C1 event. Kept only to export
@@ -819,6 +856,16 @@ export const OrderEvent = z.object({
 });
 export type OrderEvent = z.infer<typeof OrderEvent>;
 
+/**
+ * Why an order's money went back (F6 slice c): its event was cancelled, and `message` is the
+ * admin's reason; or its hold had lapsed when the payment arrived, with no message.
+ */
+export const OrderRefund = z.object({
+	cause: z.enum(['event_cancelled', 'hold_lapsed']),
+	message: z.string().min(1).max(500).nullable()
+});
+export type OrderRefund = z.infer<typeof OrderRefund>;
+
 export const Order = z.object({
 	orderId: uuid,
 	status: OrderStatus,
@@ -842,7 +889,9 @@ export const Order = z.object({
 	paymentId: uuid.nullable(),
 	cancellationReason: z.string().nullable(),
 	createdAt: timestamp,
-	event: OrderEvent.nullable().optional()
+	event: OrderEvent.nullable().optional(),
+	/** On an order `refunding` or `refunded`; absent before F6 slice (c). */
+	refund: OrderRefund.nullable().optional()
 });
 export type Order = z.infer<typeof Order>;
 
@@ -867,7 +916,9 @@ export const Notification = z.object({
 	totalCents: cents,
 	currency,
 	paymentId: uuid.optional(),
-	reason: z.enum(['declined', 'invalid_token']).optional()
+	reason: z.enum(['declined', 'invalid_token']).optional(),
+	/** With `refunded` (C25, F6 slice c). */
+	refund: OrderRefund.optional()
 });
 export type Notification = z.infer<typeof Notification>;
 

@@ -69,6 +69,7 @@
 	"admin_event_history_error": "We couldn't load the history. Try again in a moment.",
 	"admin_history_by": "by {email}",
 	"admin_action_event_unpublished": "Unpublished",
+	"admin_action_event_cancelled": "Cancelled",
 	"admin_event_unpublish": "Unpublish",
 	"admin_event_unpublish_title": "Unpublish {name}?",
 	"admin_event_unpublish_body": "It goes back to draft: its public page closes and open holds are freed. Paid orders stay paid and still name the event. The reason goes to the audit log with your email.",

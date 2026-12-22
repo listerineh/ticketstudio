@@ -218,7 +218,8 @@ export function releaseHold(id: string, buyerId: string): 'released' | 'not_foun
 }
 
 /**
- * Inventory's handling of `catalog.event.unpublished` (F6 slice b, decision 4): every open hold
+ * Inventory's handling of `catalog.event.unpublished` (F6 slice b, decision 4) and of
+ * `catalog.event.cancelled` (slice c): every open hold
  * of the event is released and its seats heard as free; paid seats stay sold. How many it freed.
  */
 export function releaseEventHolds(eventId: string, now = Date.now()): number {

@@ -2,7 +2,8 @@
 import { m } from '#lib/paraglide/messages.js';
 
 const ACTIONS: Record<string, () => string> = {
-	'event.unpublished': m.admin_action_event_unpublished
+	'event.unpublished': m.admin_action_event_unpublished,
+	'event.cancelled': m.admin_action_event_cancelled
 };
 
 /** The action's label; one this page does not know yet shows as the log has it. */

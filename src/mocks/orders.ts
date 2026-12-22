@@ -13,8 +13,13 @@
  *
  * Each order keeps its event as it was when placed (F6 b5a), as ticketmesh's orders read it from
  * catalog: an event unpublished later is still named on its orders.
+ *
+ * A cancelled event refunds its paid orders (C23, F6 slice c): each goes `refunding`, then
+ * `refunded` a moment later, and the buyer hears it once, with the admin's reason. An order paid
+ * while the event is being cancelled is refunded too; a free one has no money to wait for.
  */
 import type {
+	EventRefunds,
 	Hold,
 	Notification,
 	Order,
@@ -22,7 +27,7 @@ import type {
 	OrderQuote,
 	OrderQuoteInput
 } from '#lib/api/schemas.js';
-import { publicEvent } from './catalog.js';
+import { cancellationOf, publicEvent } from './catalog.js';
 import { confirmHold, getHold } from './holds.js';
 import { publish } from './notifier.js';
 import {
@@ -238,9 +243,46 @@ export function listOrders(
 	return { items, nextCursor: mine.length > limit ? cursorOf(items[items.length - 1]) : null };
 }
 
-/** Settles every payment still pending, now. */
+/** Settles every payment and every refund still pending, now. */
 export function settleOrders() {
-	for (const o of orders.values()) settle(o);
+	for (const o of orders.values()) {
+		settle(o);
+		finishRefund(o);
+	}
+}
+
+/** Orders' handling of `catalog.event.cancelled`: every paid order of the event goes back. */
+export function refundEvent(eventId: string) {
+	for (const o of orders.values())
+		if (o.order.eventId === eventId && o.order.status === 'paid') startRefund(o);
+}
+
+/** `GET /v1/admin/events/{id}/refunds` (C23). */
+export function eventRefunds(eventId: string): EventRefunds {
+	const of = [...orders.values()].map((o) => o.order).filter((o) => o.eventId === eventId);
+	const cancelled = (status: Order['status']) =>
+		of.filter((o) => o.status === status && o.refund?.cause === 'event_cancelled').length;
+	const refunded = cancelled('refunded');
+	const inProgress = cancelled('refunding');
+	const paid = of.filter((o) => o.status === 'paid').length;
+	return { orders: paid + refunded + inProgress, refunded, inProgress };
+}
+
+function startRefund(o: MockOrder) {
+	const refund = {
+		cause: 'event_cancelled' as const,
+		message: cancellationOf(o.order.eventId) ?? null
+	};
+	o.order = { ...o.order, status: 'refunding', refund };
+	if (o.order.totalCents === 0) finishRefund(o);
+	else if (settleMs !== null) o.timer = setTimeout(() => finishRefund(o), settleMs);
+}
+
+function finishRefund(o: MockOrder) {
+	clearTimeout(o.timer);
+	if (o.order.status !== 'refunding') return;
+	o.order = { ...o.order, status: 'refunded' };
+	tell(o, 'refunded');
 }
 
 function settle(o: MockOrder) {
@@ -260,6 +302,12 @@ function settle(o: MockOrder) {
 		kind = 'paid';
 		// A free order has no payment record.
 		o.order = { ...order, status: 'paid', paymentId: free ? null : crypto.randomUUID() };
+	} else if (cancellationOf(order.eventId) !== undefined) {
+		// The cancel released the hold while the card was being charged: the money goes back.
+		o.order = { ...order, paymentId: crypto.randomUUID() };
+		releaseRedemption(order.orderId);
+		startRefund(o);
+		return;
 	} else {
 		// The hold lapsed while the card was being charged.
 		kind = 'expired';
@@ -274,6 +322,12 @@ function settle(o: MockOrder) {
 			order.seatIds.length + order.zones.reduce((n, z) => n + z.quantity, 0),
 			order.discountCents ?? 0
 		);
+	tell(o, kind, reason);
+}
+
+/** What the notifier sends the buyer when an order reaches an outcome. */
+function tell(o: MockOrder, kind: Notification['kind'], reason?: Notification['reason']) {
+	const { order } = o;
 	publish(o.buyerId, {
 		id: crypto.randomUUID(),
 		orderId: order.orderId,
@@ -283,7 +337,8 @@ function settle(o: MockOrder) {
 		seatIds: order.seatIds,
 		totalCents: order.totalCents ?? 0,
 		currency: order.currency ?? 'USD',
-		...(o.order.paymentId ? { paymentId: o.order.paymentId } : {}),
-		...(reason ? { reason } : {})
+		...(order.paymentId ? { paymentId: order.paymentId } : {}),
+		...(reason ? { reason } : {}),
+		...(order.refund ? { refund: order.refund } : {})
 	});
 }

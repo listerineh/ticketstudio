@@ -126,7 +126,7 @@ describe('the mock keeps the contract', () => {
 		expectContract('catalog.business-event-page.v2', mine.body);
 	});
 
-	it("the admin console's events, unpublish and audit log (C20 ids, C21, C22, C24)", async () => {
+	it("the admin console's events, unpublish, cancel and audit log (C20 ids, C21–C24)", async () => {
 		const token = (
 			(await call('POST', '/v1/auth/token', { body: admin })).body as { access_token: string }
 		).access_token;
@@ -150,10 +150,25 @@ describe('the mock keeps the contract', () => {
 			(await call('POST', `/v1/admin/events/${MIXED_EVENT_ID}/unpublish`, { buyer: token, body }))
 				.body
 		);
+		// Cancelled after the unpublish: both actions in the log, a refunded order, the public read.
+		const why = { reason: 'The artist is ill.' };
+		expectContract('admin.cancel', why);
+		const cancelled = await call('POST', `/v1/admin/events/${MIXED_EVENT_ID}/cancel`, {
+			buyer: token,
+			body: why
+		});
+		expect(cancelled.status).toBe(200);
+		expectContract('admin.event', cancelled.body);
 		expectContract(
-			'admin.audit-page',
-			(await call('GET', '/v1/admin/audit', { buyer: token })).body
+			'admin.event-refunds',
+			(await call('GET', `/v1/admin/events/${MIXED_EVENT_ID}/refunds`, { buyer: token })).body
 		);
+		expectContract('catalog.event', (await call('GET', `/v1/events/${MIXED_EVENT_ID}`)).body);
+		const log = await call('GET', '/v1/admin/audit', { buyer: token });
+		expect((log.body as { items: { action: string }[] }).items.map((a) => a.action).sort()).toEqual(
+			['event.cancelled', 'event.unpublished']
+		);
+		expectContract('admin.audit-page.v2', log.body);
 		expectContract(
 			'admin.business-page',
 			(await call('GET', `/v1/admin/businesses?ids=${BUSINESS_ID}`, { buyer: token })).body

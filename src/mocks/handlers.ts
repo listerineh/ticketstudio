@@ -21,6 +21,7 @@ import {
 	AUDIT_PAGE,
 	BUSINESS_IDS_MAX,
 	EventStatus,
+	CancelInput,
 	UnpublishInput,
 	EVENT_PAGE,
 	NEAR,
@@ -59,7 +60,14 @@ import {
 	releaseHold
 } from './holds.js';
 import { issueTicket } from './notifier.js';
-import { getOrder, listOrders, placeOrderFromHold, quoteOrder } from './orders.js';
+import {
+	eventRefunds,
+	getOrder,
+	listOrders,
+	placeOrderFromHold,
+	quoteOrder,
+	refundEvent
+} from './orders.js';
 import { availabilityFor, background } from './venues.js';
 import {
 	type Caller,
@@ -67,13 +75,14 @@ import {
 	adminEvents,
 	auditLog,
 	businessEvents,
+	cancelEvent,
 	citiesOnSale,
 	createEvent,
 	draftOf,
 	eventById,
 	eventsNear,
 	publicEvent,
-	publicEventBySlug,
+	publicRead,
 	patchDraft,
 	publishEvent,
 	unpublishEvent,
@@ -297,6 +306,31 @@ export const handlers = [
 		releaseEventHolds(result.event.id);
 		return HttpResponse.json(result.event);
 	}),
+	// C23: cancelled for good; inventory frees the open holds, orders refunds the paid orders.
+	http.post(`${GATEWAY}/v1/admin/events/:id/cancel`, async ({ request, params }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const body = CancelInput.safeParse(await request.json().catch(() => null));
+		if (!body.success)
+			return errorResponse(400, 'validation_failed', 'reason: 1 to 500 characters');
+		const result = cancelEvent(String(params.id), admin, body.data.reason);
+		if (!result.ok)
+			return result.status === 404
+				? errorResponse(404, 'not_found', result.message)
+				: errorResponse(409, 'event_not_cancellable', result.message);
+		releaseEventHolds(result.event.id);
+		refundEvent(result.event.id);
+		return HttpResponse.json(result.event);
+	}),
+	// C23: how many paid orders, and how many the cancellation has refunded.
+	http.get(`${GATEWAY}/v1/admin/events/:id/refunds`, ({ request, params }) => {
+		const admin = adminOf(request);
+		if (admin instanceof Response) return admin;
+		const id = String(params.id);
+		return uuidPattern.test(id)
+			? HttpResponse.json(eventRefunds(id))
+			: errorResponse(400, 'validation_failed', 'id: a UUID');
+	}),
 	// C24: the audit log, newest first.
 	http.get(`${GATEWAY}/v1/admin/audit`, ({ request }) => {
 		const admin = adminOf(request);
@@ -369,13 +403,13 @@ export const handlers = [
 		return HttpResponse.json(eventsNear({ point: { lat, lng }, radiusKm, offset }));
 	}),
 	http.get(`${GATEWAY}/v1/events/slug/:slug`, ({ params }) => {
-		const event = publicEventBySlug(String(params.slug));
+		const event = publicRead({ slug: String(params.slug) });
 		return event
 			? HttpResponse.json(event)
 			: errorResponse(404, 'not_found', `event ${params.slug} not found`);
 	}),
 	http.get(`${GATEWAY}/v1/events/:id`, ({ params }) => {
-		const event = publicEvent(String(params.id));
+		const event = publicRead({ id: String(params.id) });
 		return event
 			? HttpResponse.json(event)
 			: errorResponse(404, 'not_found', `event ${params.id} not found`);

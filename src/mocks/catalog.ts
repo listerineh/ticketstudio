@@ -9,6 +9,8 @@
  *   description change (F3 slice e). Every change bumps `version`.
  * - `GET /v1/business/events` lists the caller's business's events in every status, newest
  *   first, by an opaque cursor.
+ * - An admin cancels an event for good (C23, F6 slice c): it leaves every list, and its public
+ *   read answers `cancelled` with the reason.
  * The owning business stays inside the mock, as it stays inside catalog: no answer shows it.
  */
 import {
@@ -129,6 +131,16 @@ export const publicEvent = (id: string) => published(store.get(id));
 
 export const publicEventBySlug = (slug: string) =>
 	published([...store.values()].find((s) => s.event.slug === slug));
+
+/**
+ * `GET /v1/events/{id}` and `/slug/{slug}`: an event on sale, or a cancelled one, which says so
+ * (C23). A draft is not found. Everything that sells reads `publicEvent` instead.
+ */
+export function publicRead(by: { id: string } | { slug: string }): CatalogEvent | undefined {
+	const stored =
+		'id' in by ? store.get(by.id) : [...store.values()].find((s) => s.event.slug === by.slug);
+	return stored && stored.event.status !== 'draft' ? boxOffice(stored.event) : undefined;
+}
 
 /** Places on sale: seats that exist plus standing capacity (catalog's `capacityOf`). */
 function capacityOf(seatMap: DraftSeatMap | undefined): number {
@@ -542,6 +554,51 @@ export function unpublishEvent(
 	});
 	return { ok: true, event: adminRow(stored)! };
 }
+
+export type CancelResult =
+	{ ok: true; event: AdminEvent } | { ok: false; status: 404 | 409; message: string };
+
+/**
+ * C23, `POST /v1/admin/events/{id}/cancel`: for good, with its audit row. A published event, or
+ * one that was unpublished (the audit log says so): it may have paid orders. Cancelling again
+ * answers the same event. The caller then tells inventory and orders, as
+ * `catalog.event.cancelled` does.
+ */
+export function cancelEvent(
+	id: string,
+	actor: { id: string; email: string },
+	reason: string,
+	now = new Date()
+): CancelResult {
+	const stored = store.get(id);
+	if (!stored?.businessId) return { ok: false, status: 404, message: `event ${id} not found` };
+	if (stored.event.status === 'cancelled') return { ok: true, event: adminRow(stored)! };
+	const wasOnSale =
+		stored.event.status === 'published' ||
+		audit.some((a) => a.target.id === id && a.action === 'event.unpublished');
+	if (!wasOnSale)
+		return { ok: false, status: 409, message: 'event is a draft that was never published' };
+	const at = now.toISOString();
+	stored.event = {
+		...stored.event,
+		status: 'cancelled',
+		cancellation: { at, reason },
+		version: stored.event.version + 1,
+		updatedAt: at
+	};
+	audit.push({
+		id: crypto.randomUUID(),
+		at,
+		actor,
+		action: 'event.cancelled',
+		target: { kind: 'event', id, name: stored.event.name, businessId: stored.businessId },
+		reason
+	});
+	return { ok: true, event: adminRow(stored)! };
+}
+
+/** The reason an event was cancelled, or undefined while it is not. */
+export const cancellationOf = (id: string) => store.get(id)?.event.cancellation?.reason;
 
 export interface AuditQuery {
 	event?: string;

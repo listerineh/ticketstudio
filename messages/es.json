@@ -69,6 +69,7 @@
 	"admin_event_history_error": "No pudimos cargar el historial. Inténtalo de nuevo en un momento.",
 	"admin_history_by": "por {email}",
 	"admin_action_event_unpublished": "Despublicado",
+	"admin_action_event_cancelled": "Cancelado",
 	"admin_event_unpublish": "Despublicar",
 	"admin_event_unpublish_title": "¿Despublicar {name}?",
 	"admin_event_unpublish_body": "Vuelve a borrador: su página pública se cierra y se liberan las reservas abiertas. Las órdenes pagadas siguen pagadas y siguen nombrando el evento. El motivo queda en el registro de auditoría con tu email.",
