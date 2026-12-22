@@ -127,10 +127,10 @@ An admin cancels an event with a reason. Every paid order is refunded once, the 
 
 ### Checkpoint (c)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; budgets, axe and the refund time recorded.
-- [ ] Docs improved in both repos (READMEs, the saga's diagrams with a refund after paid, ADR 0007 amended, SPEC-admin's C23 and C25 marked built).
-- [ ] Architecture and process review, then slice (d) planned with its decisions proposed.
+- [x] Both CIs green; the contract files byte-identical. (2026-12-22: TicketStudio at `f20424f`, ticketmesh at `48a60dc`; the checkpoint's own commits run after their push.)
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; budgets, axe and the refund time recorded. (2026-12-22: mock 219 passed and ticketmesh 213, the lapse suite 3 of 3 on both; `make e2e` 72.4 s, 100 paid orders refunded in 728 ms; verified-facts.)
+- [x] Docs improved in both repos (READMEs, the saga's diagrams with a refund after paid, a cancelled event's dynamic view, ADR 0007 amended in c4, SPEC-admin's C23 and C25 marked built).
+- [x] Architecture and process review, then slice (d) planned with its decisions proposed (below). The full suite caught what c6's five files had not: the mock's simulated buyer acted on a cancelled event. Still open and proposed in slice (d): a refund that failed five times has no way back but by hand, and a new business leaves no audit row.
 
 ### Risks for slice (c)
 

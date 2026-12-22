@@ -12,9 +12,9 @@ F6 builds an admin console at `/admin` in the Studio's app shell (the sidebar of
 
 Success looks like this:
 
-- [ ] An admin creates a business from the console and finds it in the list of businesses, with its events.
-- [ ] An admin unpublishes an event with a reason: new holds are refused at once, open holds are released, and the event leaves the public lists.
-- [ ] An admin cancels an event with a reason: every paid order is refunded once, each buyer is told live and in their notifications, and My tickets and the order page say "Cancelled, refunded".
+- [x] An admin creates a business from the console and finds it in the list of businesses, with its events.
+- [x] An admin unpublishes an event with a reason: new holds are refused at once, open holds are released, and the event leaves the public lists.
+- [x] An admin cancels an event with a reason: every paid order is refunded once, each buyer is told live and in their notifications, and My tickets and the order page say "Event cancelled" and "Refunded".
 - [ ] Every admin action is in an audit log the console shows: who, when, what, why.
 - [ ] An admin sees platform revenue by day and by business, and the problems: failed payments, refunds not finished, messages that could not be delivered.
 - [ ] A business sees, per event, tickets sold, revenue and occupancy per block, within seconds of a sale.
