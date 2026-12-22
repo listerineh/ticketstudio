@@ -74,10 +74,10 @@ An admin finds any event on the platform, opens its admin page, unpublishes it w
 
 ### Checkpoint (b)
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; each new page's JavaScript recorded; axe at 0.
-- [ ] Docs improved in both repos (READMEs, architecture and C4 with the new routes and the unpublish flow, SPEC-admin's C21, C22, C24 marked built, ticketmesh's plan and an ADR if the audit log's placement needs one).
-- [ ] Architecture and process review, then slice (c) planned with its decisions proposed.
+- [x] Both CIs green; the contract files byte-identical. (Contracts: `contracts/http` identical, 2026-12-22. CI: ticketmesh green at `9d1b83f`; TicketStudio green at `1494ff3`.)
+- [x] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; each new page's JavaScript recorded; axe at 0. (2026-12-22: mock 211 passed and ticketmesh 205, the lapse suite 3 of 3 on both; `make e2e` 58.7 s; verified-facts.)
+- [x] Docs improved in both repos (READMEs en/es, SPEC-admin's C21, C22 and C24 marked built, ticketmesh's architecture with the unpublish flow, its plan, and its ADR 0014 for the unpublish and the audit log's place).
+- [x] Architecture and process review, then slice (c) planned with its decisions proposed (below). The review found one gap, in ticketmesh's plan as a follow-up: creating a business leaves no audit row, though the spec wants every admin action in the log.
 
 ### Risks for slice (b)
 
@@ -87,3 +87,46 @@ An admin finds any event on the platform, opens its admin page, unpublishes it w
 | An unpublish is applied but its message is lost   | The outbox in the same transaction as the status (decision 3), as publish does today.                                                              |
 | A buyer's paid order loses its event's name       | Decision 7 and its test on both stacks.                                                                                                            |
 | The console's shared layout grows past the budget | Decision 9: forms and dialogs stay in their pages; each page has its own budget test.                                                              |
+
+## Slice (c): cancel with refunds (A5, A6; C23, C25)
+
+An admin cancels an event with a reason. Every paid order is refunded once, the console follows the refunds, and each buyer reads what happened and why. Most of the money path exists: orders already moves `refunding → refunded`, and payments already refunds once per payment (ticketmesh ADR 0007). What is missing is the trigger, an event cancelled with orders already paid, and what people see.
+
+### Decisions this slice needs (proposed 2026-12-22; nothing is built until the owner confirms them)
+
+1. **Cancelling is one catalog transaction, as unpublishing is:** the status `cancelled`, `cancellation: {at, reason}` on the event, an audit row `event.cancelled` and the outbox message `catalog.event.cancelled`. A published event can be cancelled, and so can an unpublished one, which may have paid orders; a draft that was never published answers 409 `event_not_cancellable`. A second call answers the same event and keeps the first reason. It is final: no publish and no edit after it.
+2. **One reason, and buyers read it.** The form says so above the field. A separate internal note would be a second field to explain; the audit log keeps this same text.
+3. **Inventory closes a cancelled event with the code that closes an unpublished one:** new holds refused, open holds released, sold seats kept as sold.
+4. **Orders finds the refunds itself, again and again.** It consumes `catalog.event.cancelled` (its first `CATALOG` consumer), records the event in a table `cancelled_events`, and a worker like the expiry sweeper takes paid orders of cancelled events in batches (`SKIP LOCKED`) and requests each refund. An order whose payment lands after the cancel is found on the next pass, so that race needs no extra lock. A free order (total 0) goes straight to `refunded`, with no call to payments; today's CHECK in the database forbids it, so a migration loosens it for a total of 0.
+5. **Orders answers the refund counts, not catalog (amends C23).** `GET /v1/admin/events/{id}/refunds` → `{orders, refunded, inProgress}`, admins only, routed to orders by the gateway's `*` segment; the BFF joins it to the event, as it joins business names. As the spec wrote it, catalog would have to copy orders' state to answer.
+6. **Contracts:** `cancellation` is optional in `catalog.event` and `admin.event` v1; the order and the notification gain an optional `refund: {cause: event_cancelled | hold_lapsed, message}`; new files for the cancel body and the refund counts. `admin.audit-page` needs a **v2**, because v1 fixes the action to `event.unpublished`; as with C11's v2, v1 is then no longer sent. The internal `orders.refund.requested` gains the reason `event_cancelled`, and payments accepts it before orders sends it.
+7. **A refund that keeps failing stays "in progress".** After five tries its message goes to the dead letters, as every message does, and the console counts it as not finished. Listing and retrying it belongs to slice (d)'s problems page (A9).
+8. **The buyer's side (amends A6's "inbox row"):** the order page and My tickets say "Event cancelled, refunded" with the amount, and the order page adds the reason; an open order page changes live. The event's public page answers 200, says it was cancelled and why, and sells nothing (today it is a 404); the event leaves every list. TicketStudio has no notifications page, so My tickets is the inbox in v1; ticketmesh still stores each notification.
+9. **Cancel is a page, not a dialog:** `/admin/events/{id}/cancel`, with and without JavaScript, shows how many paid orders will be refunded, asks for the reason and for the event's name typed in (checked by the BFF, spaces at the ends ignored). The event's page then follows the refunds every 2 s until none is in progress, and stops.
+10. **Referral results keep their counts.** Promotions does not subtract refunds: a cancelled event's results page already sends the business back to the event. Revenue in slice (d) subtracts them.
+11. **Budgets unchanged; one new target to measure:** an event with 100 paid orders is fully refunded within 30 s of the cancel on the local stack. The event page is at 66.7 KB of its 68, so its cancelled state is rendered with server-side text.
+
+### Tasks
+
+- [ ] **c1, the contracts and the mock (TicketStudio).** Decision 6's schemas exported with examples; the mock cancels, refunds after a short delay and answers the counts by ticketmesh's rules. Verify: `src/mocks/*.spec.ts`, `contracts.spec.ts`, server tests.
+- [ ] **c2, cancel in catalog and inventory (ticketmesh).** C23, `catalog.event.cancelled` and its schema, audit v2, the public `cancellation`; inventory closes the event; the Pub/Sub filter. Verify: unit and integration tests (a second cancel, a never-published draft, a redelivery), `make e2e` with a held seat freed.
+- [ ] **c3, the new cause in payments and notifier (ticketmesh).** Both accept and carry `event_cancelled`; consumers first, so c4 can send it. Verify: their unit and contract tests.
+- [ ] **c4, the refunds in orders (ticketmesh).** The consumer, `cancelled_events`, the worker, the free order, the counts and their route; the subscription in Terraform. Verify: integration tests (paid, free, paid after the cancel, a redelivery, two workers at once), `make e2e` (cancel → the buyer's socket says refunded, once), 100 paid orders timed.
+- [ ] **c5, the console's side (TicketStudio).** The cancel page, the refunds on the event's page, the audit log's new action, the reason on the business's own event page. Verify: e2e on both stacks, axe, the budgets, without JavaScript.
+- [ ] **c6, the buyer's side (TicketStudio).** The order page, My tickets, the event's cancelled page, a pick or a checkout open during the cancel. Verify: e2e on both stacks (a buyer sees the refund live), axe, the budgets.
+
+### Checkpoint (c)
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's e2e on both stacks and ticketmesh's `make e2e`; budgets, axe and the refund time recorded.
+- [ ] Docs improved in both repos (READMEs, the saga's diagrams with a refund after paid, ADR 0007 amended, SPEC-admin's C23 and C25 marked built).
+- [ ] Architecture and process review, then slice (d) planned with its decisions proposed.
+
+### Risks for slice (c)
+
+| Risk                                               | Mitigation                                                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A buyer is refunded twice                          | One refund per payment id at the provider, the inbox in payments, and the order's own state; c4's tests redeliver every message. |
+| An order paid during the cancel is never refunded  | Decision 4: the worker keeps looking for paid orders of cancelled events; an integration test pays one after the cancel.         |
+| An admin cancels the wrong event                   | Decision 9: the event's name typed in, on a page that says how many orders will be refunded.                                     |
+| The edge serves the event on sale after the cancel | Holds are refused at once by inventory; the cached page can live for its `s-maxage` of 60 s, then says it was cancelled.         |
