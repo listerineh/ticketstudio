@@ -105,6 +105,7 @@
 	{#if !hold}
 		{@const gone = data.gone}
 		<EmptyState
+			level={1}
 			title={gone === 'cancelled'
 				? m.checkout_cancelled_title()
 				: gone === 'paid'

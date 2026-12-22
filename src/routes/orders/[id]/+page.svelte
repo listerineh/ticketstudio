@@ -25,18 +25,18 @@
 
 	// The event was cancelled (C25): its money is on its way, or back.
 	const off = $derived(data.calledOff);
-	const refunding = $derived(order.status === 'refunding' || (off && order.status === 'paid'));
-	const ahead = $derived(data.event !== null && Date.parse(data.event.startsAt) > Date.now());
-	// How often to read when there is no socket: often while money moves, seldom for a paid order
-	// that only a cancel would change. Null once it is settled. A number, as `orderId` is a string.
-	const pollMs = $derived(
-		pending || refunding ? POLL_MS : order.status === 'paid' && ahead ? 30_000 : null
+	const refunding = $derived(
+		order.status === 'refunding' || (off !== null && order.status === 'paid')
 	);
+	const ahead = $derived(data.event !== null && Date.parse(data.event.startsAt) > Date.now());
+	// One following from paying to paid to refunded: a boolean, so a new status keeps its socket.
+	const following = $derived(pending || refunding || (order.status === 'paid' && ahead));
 	$effect(() => {
-		if (pollMs === null) return;
+		if (!following) return;
 		return followOrder({
 			orderId,
-			pollMs,
+			// Without a socket: often while money moves, seldom for a paid order only a cancel changes.
+			pollMs: () => (pending || refunding ? POLL_MS : 30_000),
 			ticket: async () => {
 				const response = await fetch(resolve('/orders/ws-ticket'), { method: 'POST' });
 				if (!response.ok) return null;

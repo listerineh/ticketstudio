@@ -19,20 +19,27 @@ export interface FollowOptions {
 	ticket: () => Promise<string | null>;
 	open: (url: string) => SocketLike;
 	refresh: () => unknown;
-	pollMs?: number;
+	/** Asked before each wait, so the pace may change without following again. */
+	pollMs?: () => number;
 }
 
 export const POLL_MS = 3000;
 
 export function followOrder(options: FollowOptions): () => void {
-	const pollMs = options.pollMs ?? POLL_MS;
+	const pollMs = options.pollMs ?? (() => POLL_MS);
 	let stopped = false;
 	let socket: SocketLike | null = null;
-	let poll: ReturnType<typeof setInterval> | null = null;
+	let poll: ReturnType<typeof setTimeout> | null = null;
 
 	const startPolling = () => {
 		if (stopped || poll) return;
-		poll = setInterval(() => void options.refresh(), pollMs);
+		const wait = () => {
+			poll = setTimeout(() => {
+				wait();
+				void options.refresh();
+			}, pollMs());
+		};
+		wait();
 	};
 
 	const onMessage = (data: unknown) => {
@@ -76,7 +83,7 @@ export function followOrder(options: FollowOptions): () => void {
 
 	return () => {
 		stopped = true;
-		if (poll) clearInterval(poll);
+		if (poll) clearTimeout(poll);
 		poll = null;
 		if (socket) {
 			socket.onclose = null;

@@ -66,6 +66,19 @@ describe('followOrder', () => {
 		expect(refresh).toHaveBeenCalledTimes(3);
 	});
 
+	it('changes its pace without following again', async () => {
+		const refresh = vi.fn();
+		const ticket = vi.fn(async () => null);
+		let pace = 30_000;
+		followOrder({ orderId: ORDER, ticket, open: vi.fn(), refresh, pollMs: () => pace });
+		await vi.advanceTimersByTimeAsync(29_000);
+		expect(refresh).not.toHaveBeenCalled();
+		pace = 3_000;
+		await vi.advanceTimersByTimeAsync(7_100);
+		expect(refresh).toHaveBeenCalledTimes(3);
+		expect(ticket).toHaveBeenCalledTimes(1);
+	});
+
 	it('polls when the socket fails or closes, once, not twice', async () => {
 		const { socket } = fakeSocket();
 		const refresh = vi.fn();

@@ -775,7 +775,9 @@ test.describe('b4: holding the pick', () => {
 			const other = await browser.newPage();
 			await registerBuyer(other);
 			await other.goto(checkout);
-			await expect(other.getByRole('heading', { name: "This hold isn't here" })).toBeVisible();
+			await expect(
+				other.getByRole('heading', { level: 1, name: "This hold isn't here" })
+			).toBeVisible();
 			await expect(other.getByRole('button', { name: /^Pay / })).toHaveCount(0);
 			await other.close();
 
@@ -791,7 +793,9 @@ test.describe('b4: holding the pick', () => {
 			await bar(page).getByRole('button', { name: 'Release' }).click();
 			await expect(bar(page)).toHaveCount(0);
 			await page.goto(checkout);
-			await expect(page.getByRole('heading', { name: "This hold isn't here" })).toBeVisible();
+			await expect(
+				page.getByRole('heading', { level: 1, name: "This hold isn't here" })
+			).toBeVisible();
 			await expect(page.getByRole('button', { name: /^Pay / })).toHaveCount(0);
 		});
 
