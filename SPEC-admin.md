@@ -32,7 +32,7 @@ Success looks like this:
 | A7  | admin    | see what admins did            | An audit log, newest first, filtered by event or business.                                                                                                                        |
 | A8  | admin    | see revenue                    | Revenue by day for a chosen range and by business, as a table with a bar per row, and a CSV of the same.                                                                          |
 | A9  | admin    | see problems                   | Failed payments, refunds not finished after 10 minutes, and dead letters, each with what it belongs to.                                                                           |
-| A10 | business | see how an event is selling    | The event's Studio page gains Sales: tickets sold and revenue, and per block sold of capacity; numbers from ticketmesh.                                                           |
+| A10 | business | see how an event is selling    | A Sales page linked from the event's Studio page (its own page since 2026-12-22): tickets sold and revenue, and per block sold of capacity; numbers from ticketmesh.              |
 
 ## Backend contract it needs (ticketmesh B13 and B16)
 
@@ -79,7 +79,7 @@ The same as [SPEC.md](SPEC.md); no new ones.
 ```
 src/routes/admin/                          the console: +layout (the shell), businesses, events, audit, reports, problems
 src/routes/admin/events/[id]/              an event's admin page: unpublish, cancel, refunds
-src/routes/studio/events/[id]/             gains Sales (A10)
+src/routes/studio/events/[id]/sales/       the business's Sales (A10)
 src/lib/server/gateway.ts                  C20–C26
 src/contracts/http.ts                      their zod schemas, exported to contracts/http/
 src/mocks/                                 C20–C26 in the mock: unpublish, cancel with refunds, the audit log, reports
