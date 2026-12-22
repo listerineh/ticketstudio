@@ -52,6 +52,8 @@ import {
 	ReferralVisit,
 	type ReferralVisitInput,
 	Registered,
+	type RevenueBy,
+	RevenueReport,
 	SeatSummary,
 	WsTicket
 } from '#lib/api/schemas.js';
@@ -314,6 +316,17 @@ export function createGateway(options: GatewayOptions) {
 			const qs = params.size ? `?${params}` : '';
 			return call({ method: 'GET', path: `/v1/admin/audit${qs}`, schema: AuditPage, token });
 		},
+		/**
+		 * C26: paid minus refunded, by day or by business, from `from` to `to` (YYYY-MM-DD, both
+		 * included, in Ecuador's days, 366 at most).
+		 */
+		revenue: (token: string, q: { from: string; to: string; by: RevenueBy }) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/reports/revenue?${new URLSearchParams(q)}`,
+				schema: RevenueReport,
+				token
+			}),
 
 		// catalog
 		/**
