@@ -20,7 +20,6 @@
       "error": "provider unavailable",
       "orderId": "d0000000-0000-4000-8000-000000000001",
       "eventId": "e0000000-0000-4000-8000-000000000001",
-      "eventName": "Sample night (sample data)",
       "retries": 0
     },
     {
@@ -29,7 +28,6 @@
       "at": "2026-12-22T15:30:00Z",
       "orderId": "d0000000-0000-4000-8000-000000000001",
       "eventId": "e0000000-0000-4000-8000-000000000001",
-      "eventName": "Sample night (sample data)",
       "amountCents": 5000,
       "currency": "USD",
       "cause": "event_cancelled"

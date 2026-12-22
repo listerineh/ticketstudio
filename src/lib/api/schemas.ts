@@ -488,8 +488,8 @@ export const EventSales = z.object({
 	countedSince,
 	blocks: z.array(
 		z.object({
+			/** The layout's block; its name is catalog's, and the BFF reads it there. */
 			id: blockId,
-			name: z.string().min(1),
 			kind: z.enum(['seated', 'standing']),
 			priceCents: cents,
 			capacity: count,
@@ -517,7 +517,8 @@ export type EventSales = z.infer<typeof EventSales>;
 export const REFUND_LATE_MINUTES = 10;
 /** How many days, today included, the failed payments are counted over. */
 export const FAILED_PAYMENT_DAYS = 7;
-const problemEvent = { eventId: uuid.nullable(), eventName: z.string().nullable() };
+/** Its id only: names are catalog's, and the BFF reads them there. */
+const problemEvent = { eventId: uuid.nullable() };
 export const RefundProblem = z.object({
 	kind: z.literal('refund_unfinished'),
 	/** The order's id: an order is refunded once. */

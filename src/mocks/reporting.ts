@@ -78,18 +78,16 @@ export function resetReporting() {
 }
 
 /** A message a consumer gave up on, as the `DLQ` stream would show it. */
-export function addDeadLetter(
-	letter: Omit<DeadLetterProblem, 'kind' | 'eventName' | 'retries'> & { retries?: number },
+function addDeadLetter(
+	letter: Omit<DeadLetterProblem, 'kind' | 'retries'> & { retries?: number },
 	{ poison = false } = {}
 ) {
 	letters.set(letter.id, {
-		problem: { retries: 0, ...letter, kind: 'dead_letter', eventName: nameOf(letter.eventId) },
+		problem: { retries: 0, ...letter, kind: 'dead_letter' },
 		poison,
 		retried: false
 	});
 }
-
-const nameOf = (eventId: string | null) => (eventId && adminEvent(eventId)?.name) || null;
 
 const once = <T>(log: Map<string, T>, id: string, entry: T) => {
 	if (!log.has(id)) log.set(id, entry);
@@ -217,7 +215,6 @@ export function eventSales(eventId: string, businessId: string): EventSales | un
 		);
 		return {
 			id: block.id,
-			name: block.name,
 			kind: block.kind,
 			priceCents: block.priceCents,
 			capacity: block.kind === 'standing' ? block.capacity : seats!.size,
@@ -277,7 +274,6 @@ export function problems(limit: number, cursor: string | null): ProblemPage | nu
 				at,
 				orderId: order.orderId,
 				eventId: order.eventId,
-				eventName: nameOf(order.eventId),
 				amountCents: totalOf(order),
 				currency: order.currency ?? 'USD',
 				cause

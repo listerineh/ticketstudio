@@ -5,7 +5,6 @@
   "blocks": [
     {
       "id": "floor",
-      "name": "Floor",
       "kind": "seated",
       "priceCents": 2500,
       "capacity": 20,

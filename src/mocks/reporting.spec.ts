@@ -16,7 +16,7 @@ import { mockGateway } from './node.js';
 import { resetNotifier } from './notifier.js';
 import { placeOrderFromHold, resetOrders, settleOrders } from './orders.js';
 import { createReferral, resetReferrals } from './referrals.js';
-import { DEAD_LETTER_ID, POISON_LETTER_ID, addDeadLetter, dayOf } from './reporting.js';
+import { DEAD_LETTER_ID, POISON_LETTER_ID, dayOf } from './reporting.js';
 import { background, mixedEvent } from './venues.js';
 
 // Reports in the mock (C24, C26; F6 slice d), by the rules agreed for ticketmesh's `reporting`.
@@ -297,7 +297,6 @@ describe('C26 in the mock: problems and the retry', () => {
 				at: '2026-12-22T17:00:00.000Z',
 				orderId: order.orderId,
 				eventId: mixedEvent.id,
-				eventName: mixedEvent.name,
 				amountCents: order.totalCents,
 				currency: 'USD',
 				cause: 'event_cancelled'
@@ -346,20 +345,6 @@ describe('C26 in the mock: problems and the retry', () => {
 		const back = (await problems()).items.find((p) => p.kind === 'dead_letter' && p.retries === 1);
 		expect(back).toMatchObject({ subject: 'orders.order.paid', at: '2026-12-22T17:00:00.000Z' });
 		expect(back!.id).not.toBe(POISON_LETTER_ID);
-	});
-
-	it('names the event of a letter only when it is known', async () => {
-		addDeadLetter({
-			id: 'f0000000-0000-4000-8000-0000000000f3',
-			at: '2026-12-22T16:00:00Z',
-			subject: 'catalog.event.published',
-			consumer: 'inventory',
-			error: 'boom',
-			orderId: null,
-			eventId: 'e0000000-0000-4000-8000-0000000000ff'
-		});
-		const names = (await problems()).items.map((p) => p.eventName);
-		expect(names).toEqual([null, mixedEvent.name, null]);
 	});
 
 	it('an unknown problem is 404, and only admins read or retry', async () => {

@@ -48,7 +48,7 @@ New contracts continue after [SPEC-referrals.md](SPEC-referrals.md) (C16–C19).
   - `GET /v1/admin/reports/revenue?from=&to=&by=day|business`: paid, refunded and the difference, per currency, in days of `America/Guayaquil`, at most 366. A refund counts only when its sale does.
   - `GET /v1/admin/reports/problems` (cursor): the failed payments of the last 7 days by day and reason, and what an admin can act on: refunds not finished after 10 minutes, and dead letters.
   - `POST /v1/admin/reports/problems/{id}/retry` with a reason: sends a dead letter again, once, and answers its audit row.
-  - `GET /v1/business/events/{id}/sales`: per block sold, capacity and revenue at its price; in total, minus the discounts; and what was refunded.
+  - `GET /v1/business/events/{id}/sales`: per block (its id; the BFF joins the names, which no message carries) sold, capacity and revenue at its price; in total, minus the discounts; and what was refunded.
   - Every report says from when it counts (`countedSince`). The BFF writes the CSV (amended by the owner on 2026-12-22; before, each read answered `Accept: text/csv`), as it knows the businesses' names.
 
 ## Decisions (proposed 2026-12-21; all ten confirmed by the owner on 2026-12-21)

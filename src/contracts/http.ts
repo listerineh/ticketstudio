@@ -345,7 +345,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C26',
 		sentBy: ['GET /v1/admin/reports/problems → 200'],
 		description:
-			"What went wrong, answered by reporting. `failedPayments` counts the payments refused over the last 7 days, today included (`America/Guayaquil`), by day and reason, the latest day first; it is the same on every page. `items` are what an admin can act on, newest first, a page at a time: `refund_unfinished`, a refund asked for more than 10 minutes ago and not finished (its id is the order's), and `dead_letter`, a message a consumer gave up on. The event is null when reporting does not know it. A dead letter leaves the list when it is retried; one that fails again comes back as a new item with `retries` one higher. `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).",
+			"What went wrong, answered by reporting. `failedPayments` counts the payments refused over the last 7 days, today included (`America/Guayaquil`), by day and reason, the latest day first; it is the same on every page. `items` are what an admin can act on, newest first, a page at a time: `refund_unfinished`, a refund asked for more than 10 minutes ago and not finished (its id is the order's), and `dead_letter`, a message a consumer gave up on. The event is its id, as reporting's messages carry no names, and null when unknown. A dead letter leaves the list when it is retried; one that fails again comes back as a new item with `retries` one higher. `limit` is 1 to 100, 50 by default; a cursor that is not one of ours is 400 `invalid_cursor`. Admins only (403 `insufficient_role`).",
 		schema: ProblemPage,
 		example: {
 			failedPayments: {
@@ -363,7 +363,6 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 					error: 'provider unavailable',
 					orderId: retryRow.target.orderId,
 					eventId: sample.event.id,
-					eventName: sample.event.name,
 					retries: 0
 				},
 				{
@@ -372,7 +371,6 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 					at: '2026-12-22T15:30:00Z',
 					orderId: retryRow.target.orderId,
 					eventId: sample.event.id,
-					eventName: sample.event.name,
 					amountCents: 5000,
 					currency: 'USD',
 					cause: 'event_cancelled'
@@ -395,7 +393,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'C26',
 		sentBy: ['GET /v1/business/events/{id}/sales → 200'],
 		description:
-			"How one of the business's events sells, answered by reporting: per block (in the layout's order) its price, capacity, tickets sold and their value at that price; in total, the blocks added up, minus the discounts, equal to what buyers paid. A refunded ticket is in neither `sold` nor the money, and is counted in `refunded`. An event that was unpublished or cancelled still answers. `countedSince` is when reporting's oldest message was sent: earlier sales are not counted. Another business's event, one never published and an unknown id are 404 `not_found`. Business members only (403 `insufficient_role`).",
+			"How one of the business's events sells, answered by reporting: per block (by its id, in the layout's order; its name is catalog's, as reporting's messages carry none) its price, capacity, tickets sold and their value at that price; in total, the blocks added up, minus the discounts, equal to what buyers paid. A refunded ticket is in neither `sold` nor the money, and is counted in `refunded`. An event that was unpublished or cancelled still answers. `countedSince` is when reporting's oldest message was sent: earlier sales are not counted. Another business's event, one never published and an unknown id are 404 `not_found`. Business members only (403 `insufficient_role`).",
 		schema: EventSales,
 		example: {
 			eventId: sample.event.id,
@@ -404,7 +402,6 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			blocks: [
 				{
 					id: 'floor',
-					name: 'Floor',
 					kind: 'seated',
 					priceCents: 2500,
 					capacity: 20,
