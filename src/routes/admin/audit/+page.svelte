@@ -18,7 +18,13 @@
 	let { data }: PageProps = $props();
 
 	const eventLink = (id: string) => resolve(localizeHref(`/admin/events/${id}`) as Href);
-	const businessLink = (id: string) => resolve(auditHref({ business: id }) as Href);
+	// Beside an event, the business narrows the log; in its own list it leads to its events.
+	const businessLink = (id: string) =>
+		resolve(
+			(data.filters.list === 'businesses'
+				? localizeHref(`/admin/events?business=${id}`)
+				: auditHref({ business: id })) as Href
+		);
 	const when = (iso: string) =>
 		new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
 			new Date(iso)
