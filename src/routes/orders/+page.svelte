@@ -39,6 +39,28 @@
 		refunding: { label: m.orders_status_refunded, tone: 'neutral', settled: true },
 		refunded: { label: m.orders_status_refunded, tone: 'neutral', settled: true }
 	};
+	/**
+	 * What the row says of an order: its status, or that its event was cancelled (C25), and then
+	 * what became of its money, beside the badge so that stays short.
+	 */
+	function statusOf(o: { status: OrderStatus; calledOff: boolean; totalCents: number | null }) {
+		const own = { ...STATUS[o.status], money: '' };
+		if (!o.calledOff || own.tone === 'yellow') return own;
+		const money =
+			o.totalCents === 0
+				? ''
+				: o.status === 'refunded'
+					? m.orders_status_refunded()
+					: o.status === 'refunding' || o.status === 'paid'
+						? m.orders_status_refunding()
+						: '';
+		return {
+			label: m.orders_status_called_off,
+			tone: own.settled ? own.tone : 'neutral',
+			settled: true,
+			money
+		} as const;
+	}
 	const when = (e: { startsAt: string; venue: string; city: string } | null) =>
 		e ? `${eventDate(e.startsAt, locale)} · ${e.venue}, ${e.city}` : '';
 	const total = (cents: number | null, currency: string | null) =>
@@ -121,7 +143,7 @@
 					</thead>
 					<tbody>
 						{#each data.orders as o (o.orderId)}
-							{@const s = STATUS[o.status]}
+							{@const s = statusOf(o)}
 							<tr class="relative {s.settled ? 'text-muted' : ''}" data-status={o.status}>
 								<td class="whitespace-nowrap"
 									>{o.event ? eventDate(o.event.startsAt, locale) : ''}</td
@@ -135,7 +157,10 @@
 								</th>
 								<td>{o.event ? `${o.event.venue}, ${o.event.city}` : ''}</td>
 								<td>{o.lines.join(', ')}</td>
-								<td><Badge tone={s.tone}>{s.label()}</Badge></td>
+								<td>
+									<Badge tone={s.tone}>{s.label()}</Badge>
+									{#if s.money}<p class="mt-1 text-sm">{s.money}</p>{/if}
+								</td>
 								<td class="num font-bold">{total(o.totalCents, o.currency)}</td>
 							</tr>
 						{/each}
@@ -144,7 +169,7 @@
 			</div>
 			<ul class="border-t-2 border-line-strong lg:hidden">
 				{#each data.orders as o (o.orderId)}
-					{@const s = STATUS[o.status]}
+					{@const s = statusOf(o)}
 					<li
 						class="relative flex flex-wrap items-start gap-x-4 gap-y-2 border-b border-line py-4 {s.settled
 							? 'text-muted'
@@ -165,6 +190,7 @@
 						</div>
 						<div class="flex flex-col items-end gap-2">
 							<Badge tone={s.tone}>{s.label()}</Badge>
+							{#if s.money}<p class="text-sm">{s.money}</p>{/if}
 							<p class="numeric font-bold">{total(o.totalCents, o.currency)}</p>
 						</div>
 					</li>

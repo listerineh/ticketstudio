@@ -22,8 +22,8 @@ export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHe
 		error(503, 'unavailable');
 	}
 	const event = result.value;
-	// Drafts and cancelled events are not public pages.
-	if (event.status !== 'published') error(404, 'not_found');
+	// A draft is not a public page. A cancelled event is (C23): it says so and why, and sells nothing.
+	if (event.status === 'draft') error(404, 'not_found');
 
 	setHeaders({
 		'cache-control': locals.session
@@ -34,7 +34,7 @@ export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHe
 	// Signed in: the buyer's active hold for this event (C6), so a reload or a new tab finds it
 	// again. The server's time goes with it, to correct the countdown for the browser's clock.
 	let hold: (Hold & { serverNow: number }) | null = null;
-	if (locals.session) {
+	if (locals.session && !event.cancellation) {
 		const holds = await gatewayFor(fetch).activeHolds(locals.session.token);
 		// The page still works without it, but the buyer's hold goes missing: say so in the log.
 		if (!holds.ok)
@@ -48,17 +48,34 @@ export const load: LayoutServerLoad = async ({ params, url, fetch, locals, setHe
 	return {
 		hold,
 		/**
-		 * The event's share image (F4 d4), in this language. `v` is its last change: a new URL
-		 * whenever the event changes, so the edge may keep each one for a day (decision 4).
+		 * What a cancelled event's page says instead of its room. In words from here, not from the
+		 * page's own messages: every visit to an event on sale would download them (decision 11).
 		 */
-		ogImage: {
-			url: `${localizeHref(`/events/${event.slug}/og.png`)}?v=${Date.parse(event.updatedAt).toString(36)}`,
-			alt: m.og_event_alt({
-				name: event.name,
-				date: eventDate(event.startsAt, getLocale()),
-				city: event.venue.city
-			})
-		},
+		cancelled: event.cancellation
+			? {
+					title: m.event_cancelled_title(),
+					body: m.event_cancelled_body(),
+					why: m.order_called_off_reason(),
+					reason: event.cancellation.reason,
+					home: m.checkout_home(),
+					tickets: m.orders_title()
+				}
+			: null,
+		/**
+		 * The event's share image (F4 d4), in this language. `v` is its last change: a new URL
+		 * whenever the event changes, so the edge may keep each one for a day (decision 4). A
+		 * cancelled event previews with the default one.
+		 */
+		ogImage: event.cancellation
+			? undefined
+			: {
+					url: `${localizeHref(`/events/${event.slug}/og.png`)}?v=${Date.parse(event.updatedAt).toString(36)}`,
+					alt: m.og_event_alt({
+						name: event.name,
+						date: eventDate(event.startsAt, getLocale()),
+						city: event.venue.city
+					})
+				},
 		/** The event's live channel (C3): public and the same for everyone, so it may be cached. */
 		channel: eventChannelUrl(notifierOriginFor(url), event.id),
 		event: {

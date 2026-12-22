@@ -2,7 +2,10 @@
 	// The show and its room, shared by the event page and each section's seat picker: the
 	// date band, the name, the venue, then the plan with live availability. The picker
 	// (map, pick, hold) is its own route, so a shared event link loads none of it.
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
+	import { resolve } from '$app/paths';
+	import type { Href } from '#lib/href.js';
+	import { Button } from '#lib/components/button/index.js';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { HoldBar } from '#lib/components/hold-bar/index.js';
@@ -26,7 +29,13 @@
 	const live = new LiveAvailability(() => `${base}/availability?event=${event.id}`);
 	setLive(live);
 	// The plan and the open section follow the room: each change arrives on the event's channel.
-	onMount(() => live.start(event.id, data.channel));
+	// Strings, so a refresh with the same event does not start again; a cancelled event has no room.
+	const following = $derived(data.cancelled ? '' : event.id);
+	const channel = $derived(data.channel);
+	$effect(() => {
+		const [id, url] = [following, channel];
+		if (id) return untrack(() => live.start(id, url));
+	});
 
 	const openId = $derived.by(() => {
 		const id = page.params.section;
@@ -103,7 +112,28 @@
 			{event.name}
 		</h1>
 		<p class="mt-3 text-lg text-muted">{event.venue.name} · {event.venue.city}</p>
-		{#if event.description}
+		{#if data.cancelled}
+			{@const off = data.cancelled}
+			<section aria-labelledby="cancelled" class="mt-8 border-y-2 border-line-strong py-6">
+				<h2
+					id="cancelled"
+					class="font-display text-display-m leading-[var(--leading-display)] uppercase"
+				>
+					{off.title}
+				</h2>
+				<p class="mt-3 max-w-[60ch] text-lg break-words whitespace-pre-line" data-reason>
+					<span class="font-semibold">{off.why}</span>
+					{off.reason}
+				</p>
+				<p class="mt-3 max-w-[60ch] text-muted">{off.body}</p>
+				<div class="mt-6 flex flex-wrap gap-3">
+					<Button href={resolve(localizeHref('/') as Href)}>{off.home}</Button>
+					<Button href={resolve(localizeHref('/orders') as Href)} variant="outline"
+						>{off.tickets}</Button
+					>
+				</div>
+			</section>
+		{:else if event.description}
 			<!-- The business's own words, line breaks kept; plain text, never markup. -->
 			<p class="mt-5 max-w-[60ch] text-lg whitespace-pre-line">{event.description}</p>
 		{/if}
@@ -117,36 +147,44 @@
 		room as the locator (`.picker`; the section page's two parts are its items).
 		On a phone, one column in the same order as before.
 	-->
-	<div class={['page mt-10', page.params.section ? 'picker' : 'split']}>
-		<section aria-labelledby="room" class="picker-plan min-w-0">
-			<h2 id="room" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-				{m.plan_title()}
-			</h2>
-			<p class="mt-2 text-sm text-muted" aria-live="polite">
-				{live.failed ? m.map_unavailable() : live.loaded ? m.plan_hint() : m.map_checking()}
-			</p>
-			<div class="mt-5">
-				<VenuePlan
-					{layout}
-					states={live.states}
-					zones={live.zones}
-					currency={event.currency}
-					{locale}
-					{openId}
-					hrefFor={sectionHref}
-				/>
-			</div>
-		</section>
-		{#if page.params.section}
-			<div class="picker-facts">{@render facts()}</div>
-			{@render children()}
-		{:else}
-			<div class="split-aside flex flex-col gap-10">
-				{@render facts()}
+	{#if data.cancelled}
+		<!-- Only the page's head: what it is called and how its link previews. -->
+		{@render children()}
+	{:else}
+		<div class={['page mt-10', page.params.section ? 'picker' : 'split']}>
+			<section aria-labelledby="room" class="picker-plan min-w-0">
+				<h2
+					id="room"
+					class="font-display text-display-m leading-[var(--leading-display)] uppercase"
+				>
+					{m.plan_title()}
+				</h2>
+				<p class="mt-2 text-sm text-muted" aria-live="polite">
+					{live.failed ? m.map_unavailable() : live.loaded ? m.plan_hint() : m.map_checking()}
+				</p>
+				<div class="mt-5">
+					<VenuePlan
+						{layout}
+						states={live.states}
+						zones={live.zones}
+						currency={event.currency}
+						{locale}
+						{openId}
+						hrefFor={sectionHref}
+					/>
+				</div>
+			</section>
+			{#if page.params.section}
+				<div class="picker-facts">{@render facts()}</div>
 				{@render children()}
-			</div>
-		{/if}
-	</div>
+			{:else}
+				<div class="split-aside flex flex-col gap-10">
+					{@render facts()}
+					{@render children()}
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	{#if hold}
 		<HoldBar

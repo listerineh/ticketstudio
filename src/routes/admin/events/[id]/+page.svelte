@@ -128,7 +128,7 @@
 					{/key}
 				</section>
 			{/if}
-			{#if ev.status === 'published' || data.cancellable}
+			{#if ev.status !== 'draft' || data.cancellable}
 				<div class="flex flex-wrap gap-3">
 					{#if ev.status === 'published'}
 						<Button href={link(unpublishPath(ev.id))} onclick={ask}
@@ -140,7 +140,7 @@
 							>{m.admin_event_cancel()}</Button
 						>
 					{/if}
-					{#if ev.status === 'published'}
+					{#if ev.status !== 'draft'}
 						<Button href={link(`/events/${ev.slug}`)} variant="ghost"
 							>{m.admin_event_public()}</Button
 						>

@@ -22,8 +22,11 @@ import type { Actions, PageServerLoad } from './$types';
 /** The sample cards the simulated provider knows; anything else is refused before the gateway. */
 const CARDS = ['tok_ok', 'tok_declined', 'tok_flaky'] as const;
 
-/** Why a hold cannot be paid here: gone (not this buyer's, or unknown), lapsed, or paid. */
-export type HoldGone = 'gone' | 'lapsed' | 'paid';
+/**
+ * Why a hold cannot be paid here: gone (not this buyer's, or unknown), lapsed, paid, or its event
+ * was cancelled.
+ */
+export type HoldGone = 'gone' | 'lapsed' | 'paid' | 'cancelled';
 
 export type PayFailure =
 	'card' | 'gone' | 'lapsed' | 'paid' | 'in_progress' | 'busy' | 'unavailable' | 'price_changed';
@@ -47,7 +50,8 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 		if (hold.error.kind === 'unauthorized')
 			sessionRejected(cookies, localizeHref('/auth/login'), url.pathname);
 		// Someone else's hold is a 404 too: the page says it is not there, never whose it is.
-		if (hold.error.kind === 'not_found') return { gone: 'gone' as HoldGone, event: null };
+		if (hold.error.kind === 'not_found')
+			return { gone: 'gone' as HoldGone, event: null, reason: null };
 		error(503, 'unavailable');
 	}
 	const h = hold.value;
@@ -63,11 +67,15 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 		startsAt: e.startsAt
 	};
 
+	// Whatever became of the hold, the reason is the event's: nothing here can be paid (C23).
+	if (e.cancellation)
+		return { gone: 'cancelled' as HoldGone, event: summary, reason: e.cancellation.reason };
+
 	if (h.status !== 'held') {
 		// A released hold was let go on purpose: "not here", not "ran out".
 		const gone: HoldGone =
 			h.status === 'confirmed' ? 'paid' : h.status === 'expired' ? 'lapsed' : 'gone';
-		return { gone, event: summary };
+		return { gone, event: summary, reason: null };
 	}
 
 	// With a code a link left for this event, ticketmesh prices the order (C18, decision 1); a
@@ -82,6 +90,7 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 	}
 	return {
 		gone: null,
+		reason: null,
 		event: summary,
 		hold: {
 			holdId: h.holdId,

@@ -4,6 +4,7 @@ import { blocksOf } from '#lib/api/layout.js';
 import type { CatalogEvent, Order } from '#lib/api/schemas.js';
 import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
 import { layoutBlocks } from '#lib/components/seat-map/seat-model.js';
+import { calledOff } from '#lib/orders/called-off.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
@@ -95,6 +96,8 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 			status: o.status,
 			totalCents: o.totalCents,
 			currency: o.currency,
+			/** Its event was cancelled (C25): the order's page says why. */
+			calledOff: calledOff(o.refund, events.get(o.eventId)?.cancellation) !== null,
 			...describe(o)
 		})),
 		nextCursor: page.value.nextCursor,

@@ -1,14 +1,15 @@
 <script lang="ts">
-	// The order (S6): what it is now, from the server, then live. While the payment is being
-	// answered the page listens on the notifier (polling if it cannot) and reads the order again
-	// when it changes; the new status is said in a live region.
+	// The order (S6): what it is now, from the server, then live. While it can still change (its
+	// payment is being answered, it is being refunded, or it is paid and the show is ahead, which
+	// may be cancelled) the page listens on the notifier (polling if it cannot) and reads the order
+	// again when it changes; the new status is said in a live region.
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { Href } from '#lib/href.js';
 	import { Button } from '#lib/components/button/index.js';
-	import { eventDate } from '#lib/format.js';
+	import { eventDate, money } from '#lib/format.js';
 	import PriceLines from '#lib/orders/PriceLines.svelte';
-	import { browserSocket, followOrder } from '#lib/orders/follow.js';
+	import { POLL_MS, browserSocket, followOrder } from '#lib/orders/follow.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 	import type { PageProps } from './$types';
@@ -22,11 +23,20 @@
 	// start again because of it (it did: every `ready` refreshed, and the refresh reopened it).
 	const orderId = $derived(order.orderId);
 
-	// Follow while it is being paid; a settled order (or leaving the page) stops it.
+	// The event was cancelled (C25): its money is on its way, or back.
+	const off = $derived(data.calledOff);
+	const refunding = $derived(order.status === 'refunding' || (off && order.status === 'paid'));
+	const ahead = $derived(data.event !== null && Date.parse(data.event.startsAt) > Date.now());
+	// How often to read when there is no socket: often while money moves, seldom for a paid order
+	// that only a cancel would change. Null once it is settled. A number, as `orderId` is a string.
+	const pollMs = $derived(
+		pending || refunding ? POLL_MS : order.status === 'paid' && ahead ? 30_000 : null
+	);
 	$effect(() => {
-		if (!pending) return;
+		if (pollMs === null) return;
 		return followOrder({
 			orderId,
+			pollMs,
 			ticket: async () => {
 				const response = await fetch(resolve('/orders/ws-ticket'), { method: 'POST' });
 				if (!response.ok) return null;
@@ -44,7 +54,14 @@
 		order.status === 'cancelled' &&
 			(order.cancellationReason === 'declined' || order.cancellationReason === 'invalid_token')
 	);
+	const total = $derived(
+		order.totalCents && order.currency ? money(order.totalCents, order.currency, locale) : null
+	);
 	const title = $derived.by(() => {
+		if (off && !pending)
+			return order.status === 'refunded' && total
+				? m.order_called_off_refunded_title()
+				: m.order_called_off_title();
 		switch (order.status) {
 			case 'pending':
 			case 'awaiting_payment':
@@ -63,6 +80,13 @@
 		}
 	});
 	const body = $derived.by(() => {
+		if (off && !pending) {
+			if (order.status !== 'refunded' && !refunding) return m.order_called_off_uncharged();
+			if (!total) return m.order_called_off_free();
+			return refunding
+				? m.order_called_off_refunding({ total })
+				: m.order_called_off_refunded({ total });
+		}
 		switch (order.status) {
 			case 'pending':
 			case 'awaiting_payment':
@@ -98,13 +122,19 @@
 	<p class="text-sm text-muted">{m.order_number({ id: order.orderId.slice(0, 8) })}</p>
 	<!-- The status is said when it changes: the region is on the page from the first render. -->
 	<div role="status" aria-live="polite" class="mt-2">
-		<!-- A new status settles in (desktop pass B4): keyed, so the new title is a new element. -->
-		{#key order.status}
+		<!-- A new title settles in (desktop pass B4): keyed, so it is a new element. -->
+		{#key title}
 			<h1 class="settle font-display text-4xl uppercase sm:text-5xl" data-status={order.status}>
 				{title}
 			</h1>
 		{/key}
 		<p class="mt-3 text-lg">{body}</p>
+		{#if off?.reason && !pending}
+			<p class="mt-3 max-w-[60ch] text-lg break-words whitespace-pre-line" data-reason>
+				<span class="font-semibold">{m.order_called_off_reason()}</span>
+				{off.reason}
+			</p>
+		{/if}
 	</div>
 	{#if pending}
 		<div class="mt-4 h-1 w-full overflow-hidden bg-line" aria-hidden="true">

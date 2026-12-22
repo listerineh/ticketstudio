@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { blocksOf } from '#lib/api/layout.js';
 import { pickLabels } from '#lib/components/seat-map/pick-labels.js';
 import { layoutBlocks } from '#lib/components/seat-map/seat-model.js';
+import { calledOff } from '#lib/orders/called-off.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
@@ -72,6 +73,8 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			referral: o.referral ? { label: o.referral.label } : null,
 			cancellationReason: o.cancellationReason
 		},
+		/** Its event was cancelled (C25): why, as the admin wrote it. */
+		calledOff: calledOff(o.refund, live?.cancellation),
 		event,
 		retryHoldId
 	};

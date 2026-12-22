@@ -16,9 +16,13 @@ import { holdKey, parseAttempt, parsePageNonce } from '#lib/server/hold-key.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
 import type { Actions, PageServerLoad } from './$types';
 
+/** A cancelled event sells nothing: its page says why (C23). */
+const toCancelled = (slug: string) => redirect(303, localizeHref(`/events/${slug}`));
+
 /** A section of this event's room; any other name is the designed 404. */
 export const load: PageServerLoad = async ({ params, parent }) => {
-	const { event } = await parent();
+	const { event, cancelled } = await parent();
+	if (cancelled) toCancelled(event.slug);
 	if (!event.layout.some((block) => block.id === params.section)) error(404, 'not_found');
 	// Goes into each hold's Idempotency-Key (hold-key.ts): a reload is a new page, so seats
 	// released earlier can be held again. A cached copy shares it, harmlessly: the key also
@@ -69,6 +73,8 @@ export const actions: Actions = {
 
 		const gateway = gatewayFor(fetch);
 		const event = await gateway.getEventBySlug(params.slug);
+		// Cancelled while the buyer was picking: the event's page says so and why.
+		if (event.ok && event.value.status === 'cancelled') toCancelled(params.slug);
 		if (!event.ok || event.value.status !== 'published') error(404, 'not_found');
 		// The limit is checked here too: the page enforces it, but a form can be posted by hand.
 		if (tickets > selectionLimit(event.value.limits)) return failed(400, 'limit');

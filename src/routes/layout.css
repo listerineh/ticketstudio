@@ -5,6 +5,9 @@
 @import '@fontsource-variable/geist-mono/wght.css';
 @import 'tailwindcss';
 @import '../lib/design/tokens.css';
+/* Only the app's own files: a locator in an e2e test, or a selector quoted in a note, reads as a class,
+   and an invalid one breaks the build (it happened with both). */
+@source not '../../{tests,tasks,docs}';
 
 /* Tokens as Tailwind utilities: bg-ground, text-muted, bg-band-hook, font-display, … */
 @theme inline {

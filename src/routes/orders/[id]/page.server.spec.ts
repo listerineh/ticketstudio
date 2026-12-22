@@ -3,10 +3,16 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { GATEWAY, errorResponse } from '../../../mocks/handlers.js';
 import { mockJwt } from '../../../mocks/fixtures.js';
 import { resetAccounts } from '../../../mocks/accounts.js';
-import { resetCatalog, unpublishEvent } from '../../../mocks/catalog.js';
+import { cancelEvent, resetCatalog, unpublishEvent } from '../../../mocks/catalog.js';
 import { placeHold, resetHolds } from '../../../mocks/holds.js';
 import { mockGateway } from '../../../mocks/node.js';
-import { getOrder, placeOrderFromHold, resetOrders } from '../../../mocks/orders.js';
+import {
+	getOrder,
+	placeOrderFromHold,
+	refundEvent,
+	resetOrders,
+	settleOrders
+} from '../../../mocks/orders.js';
 import { background, mixedEvent } from '../../../mocks/venues.js';
 import { createGateway } from '#lib/server/gateway.js';
 
@@ -46,7 +52,8 @@ function anOrder(): string {
 }
 
 type Loaded = {
-	order: { seats: string[] };
+	order: { seats: string[]; status: string };
+	calledOff: { reason: string | null } | null;
 	event: { slug: string | null; name: string; venue: { name: string; city: string } } | null;
 };
 const open = async (id: string) =>
@@ -97,5 +104,30 @@ describe('an order page names its event (F6 decision 7, b5a)', () => {
 			http.get(`${GATEWAY}/v1/events/:id`, () => errorResponse(503, 'unavailable', 'down'))
 		);
 		await expect(open(id)).rejects.toMatchObject({ status: 503 });
+	});
+});
+
+describe('an order whose event was cancelled (F6 c6, C25)', () => {
+	it('says why from the cancel to the refund, and still links the event', async () => {
+		resetOrders({ settleMs: null });
+		const id = anOrder();
+		settleOrders();
+		expect(await open(id)).toMatchObject({ order: { status: 'paid' }, calledOff: null });
+
+		// Before orders hears of it, the event itself says so.
+		cancelEvent(mixedEvent.id, actor, 'The artist is ill.');
+		expect(await open(id)).toMatchObject({
+			order: { status: 'paid' },
+			calledOff: { reason: 'The artist is ill.' }
+		});
+
+		refundEvent(mixedEvent.id);
+		expect((await open(id)).order.status).toBe('refunding');
+		settleOrders();
+		expect(await open(id)).toMatchObject({
+			order: { status: 'refunded' },
+			calledOff: { reason: 'The artist is ill.' },
+			event: { slug: mixedEvent.slug }
+		});
 	});
 });

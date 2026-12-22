@@ -105,16 +105,20 @@
 	{#if !hold}
 		{@const gone = data.gone}
 		<EmptyState
-			title={gone === 'paid'
-				? m.checkout_paid_title()
-				: gone === 'lapsed'
-					? m.checkout_lapsed_title()
-					: m.checkout_gone_title()}
-			body={gone === 'paid'
-				? m.checkout_paid_body()
-				: gone === 'lapsed'
-					? m.checkout_lapsed_body()
-					: m.checkout_gone_body()}
+			title={gone === 'cancelled'
+				? m.checkout_cancelled_title()
+				: gone === 'paid'
+					? m.checkout_paid_title()
+					: gone === 'lapsed'
+						? m.checkout_lapsed_title()
+						: m.checkout_gone_title()}
+			body={gone === 'cancelled'
+				? m.checkout_cancelled_body({ reason: data.reason ?? '' })
+				: gone === 'paid'
+					? m.checkout_paid_body()
+					: gone === 'lapsed'
+						? m.checkout_lapsed_body()
+						: m.checkout_gone_body()}
 		>
 			{#snippet action()}
 				<Button href={eventHref}>{data.event ? m.checkout_back() : m.checkout_home()}</Button>

@@ -16,6 +16,7 @@
 	/** Open Graph names a language with its region: the formats each locale is written for. */
 	const ogLocale = { en: 'en_US', es: 'es_EC' } as const;
 	const share = $derived.by(() => {
+		if (data.cancelled) return data.cancelled.title;
 		const locale = getLocale();
 		const from = m.home_from({ price: money(event.fromCents, event.currency, locale) });
 		const date = eventDate(event.startsAt, locale);
@@ -42,10 +43,12 @@
 	<link rel="canonical" href={address} />
 </svelte:head>
 
-<section aria-labelledby="share">
-	<h2 id="share" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
-		{m.event_share_title()}
-	</h2>
-	<p class="mt-2 mb-4 max-w-[60ch] text-muted">{m.event_share_hint()}</p>
-	<ShareLink url={address} title={event.name} />
-</section>
+{#if !data.cancelled}
+	<section aria-labelledby="share">
+		<h2 id="share" class="font-display text-display-m leading-[var(--leading-display)] uppercase">
+			{m.event_share_title()}
+		</h2>
+		<p class="mt-2 mb-4 max-w-[60ch] text-muted">{m.event_share_hint()}</p>
+		<ShareLink url={address} title={event.name} />
+	</section>
+{/if}
