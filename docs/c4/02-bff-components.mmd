@@ -14,7 +14,7 @@ flowchart LR
             orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
             studio["<b>/studio</b><br/><sub>business members only (phase F3; F6 b5):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5);<br/>…/referrals/results: what each code brought (C19)</sub>"]
-            adminr["<b>/admin</b><br/><sub>admins only (phase F6): every business,<br/>the newest first (C20), and a new one<br/>with its first member (C8);<br/>/admin/events: every event (C21);<br/>/admin/events/{id}: one event, its history (C24)<br/>and Unpublish (C22);<br/>/admin/audit: what admins did (C24)</sub>"]
+            adminr["<b>/admin</b><br/><sub>admins only (phase F6): every business,<br/>the newest first (C20), and a new one<br/>with its first member (C8);<br/>/admin/events: every event (C21);<br/>/admin/events/{id}: one event, its history (C24),<br/>Unpublish (C22), Cancel and its refunds (C23);<br/>/admin/audit: what admins did (C24)</sub>"]
             geocode["<b>/studio/geocode</b><br/><sub>the pin picker's address search,<br/>private, no-store (F4 b5)</sub>"]
             theme["<b>/theme</b><br/><sub>theme cookie</sub>"]
             city["<b>/city</b><br/><sub>the city picker's form:<br/>ts_city cookie, back to ?city=</sub>"]
