@@ -55,7 +55,7 @@ New contracts continue after [SPEC-referrals.md](SPEC-referrals.md) (C16–C19).
 5. **Buyers are told through the notifier only** (live and inbox), as for a paid order. There is no email service in ticketmesh, and adding one is not part of F6.
 6. **The admin console is the Studio's app shell** at `/admin`: the same sidebar, bar and footer, its own sections (Businesses, Events, Audit, Reports, Problems). An account with both roles sees a link between the two.
 7. **Reports without a chart library:** tables with a CSS bar per row, as the Studio's events list does; CSV for anything more. A chart library would be a new dependency and a budget question.
-8. **Budgets:** admin pages ≤ 64 KB of JavaScript (gzip), like the Studio's; the event's Studio page with Sales stays within its 68 KB; INP ≤ 200 ms (SPEC's existing row "Studio, Admin"). A sale reaches the reports within 5 s at p95 on the local stack.
+8. **Budgets:** admin pages ≤ 64 KB of JavaScript (gzip), like the Studio's, and `/admin` itself ≤ 65 KB (owner, 2026-12-21, F6 b5: the event page's Unpublish dialog brought it to 64.1); the event's Studio page with Sales stays within its 68 KB; INP ≤ 200 ms (SPEC's existing row "Studio, Admin"). A sale reaches the reports within 5 s at p95 on the local stack.
 9. **Admins are made by ticketmesh's seed, not in the console.** No screen creates or removes an admin in v1.
 10. **Order of work in four slices,** each ending in a checkpoint on both stacks:
     - (a) the console and businesses: the shell, C20, the create form (A1, A2);
