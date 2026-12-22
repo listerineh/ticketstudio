@@ -281,6 +281,12 @@ test('an event’s referral results ship at most 64 KB of JavaScript, gzipped (o
 	expect(kb).toBeLessThanOrEqual(64);
 });
 
+test('an event’s Sales page ships at most 64 KB of JavaScript, gzipped (F6 slice d, decision 11)', () => {
+	const kb = routeJsGzip('/studio/events/[id]/sales') / 1024;
+	console.log(`sales JS: ${kb.toFixed(1)} KB gzip`);
+	expect(kb).toBeLessThanOrEqual(64);
+});
+
 test('an event’s Studio page ships at most 68 KB of JavaScript, gzipped (owner, desktop pass M1)', () => {
 	// Raised by the owner on 2026-12-16 (desktop pass M1): room for motion and UI craft; the
 	// speed budgets (LCP, INP) are unchanged. Earlier history below.

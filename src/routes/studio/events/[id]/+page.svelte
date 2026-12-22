@@ -123,6 +123,13 @@
 				{/if}
 			</dl>
 
+			<!-- A cancelled event keeps its numbers, so the link stays. -->
+			<div class={onSale ? '' : 'mt-6'}>
+				<Button href={link(`/studio/events/${event.id}/sales`)} variant="outline"
+					>{m.studio_event_sales()}</Button
+				>
+			</div>
+
 			{#if onSale}
 				<section aria-labelledby="event-share" class="flex flex-col gap-4">
 					<h2 id="event-share" class="font-display text-2xl uppercase">{m.studio_event_share()}</h2>

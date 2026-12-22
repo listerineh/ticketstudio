@@ -28,6 +28,7 @@ import {
 	type Credentials,
 	ErrorEnvelope,
 	EventPage,
+	EventSales,
 	EventRefunds,
 	type EventStatus,
 	Hold,
@@ -448,6 +449,18 @@ export function createGateway(options: GatewayOptions) {
 				method: 'GET',
 				path: `/v1/business/events/${seg(eventId)}/referrals/results`,
 				schema: ReferralResults,
+				token
+			}),
+		/**
+		 * C26: how one of the business's events sells, per block and in total; an event taken off
+		 * sale or cancelled still answers. Another business's event, a draft never published and
+		 * one `reporting` has not read yet are `not_found`.
+		 */
+		eventSales: (token: string, eventId: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/business/events/${seg(eventId)}/sales`,
+				schema: EventSales,
 				token
 			}),
 		/**
