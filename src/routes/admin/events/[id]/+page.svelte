@@ -1,7 +1,8 @@
 <script lang="ts">
-	// An event's admin page (F6 slice b, A3 and A4): its facts, its business, its history from the
-	// audit log (C24), and Unpublish while it is on sale. Unpublish is a link to its own page, so
-	// it works without JavaScript; with JavaScript the dialog opens instead, loaded on that click.
+	// An event's admin page (F6 slices b and c, A3 to A5): its facts, its business, its history from
+	// the audit log (C24), Unpublish while it is on sale and Cancel while it can be. Unpublish is a
+	// link to its own page, so it works without JavaScript; with JavaScript the dialog opens
+	// instead, loaded on that click. Cancel is always a page. Once cancelled: why, and its refunds.
 	import type { Component } from 'svelte';
 	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
@@ -14,6 +15,8 @@
 	import type { PageProps } from './$types';
 	import { actionLabel } from '../../actions.js';
 	import { auditHref } from '../../audit/filters.js';
+	import RefundProgress from './RefundProgress.svelte';
+	import { cancelPath } from './cancel/reason.js';
 	import { unpublishPath } from './reason.js';
 
 	let { data }: PageProps = $props();
@@ -64,6 +67,8 @@
 	</div>
 	{#if data.unpublished}
 		<p role="status" class="mt-3 font-semibold">{m.admin_event_unpublished_done()}</p>
+	{:else if data.cancelled && ev.cancellation}
+		<p role="status" class="mt-3 font-semibold">{m.admin_event_cancelled_done()}</p>
 	{/if}
 
 	<div class="split mt-8">
@@ -107,14 +112,39 @@
 					<dd class="num mt-1">{ev.capacity}</dd>
 				</div>
 			</dl>
-			{#if ev.status === 'published'}
+			{#if ev.cancellation}
+				<section aria-labelledby="event-cancellation" class="flex flex-col gap-4">
+					<div>
+						<h2 id="event-cancellation" class="text-xl font-bold">
+							{m.admin_event_cancellation()}
+						</h2>
+						<p class="text-sm text-muted">
+							<time datetime={ev.cancellation.at}>{when(ev.cancellation.at)}</time>
+						</p>
+					</div>
+					<p class="break-words whitespace-pre-line">{ev.cancellation.reason}</p>
+					{#key ev.id}
+						<RefundProgress id={ev.id} counts={data.refunds} recent={data.recent} />
+					{/key}
+				</section>
+			{/if}
+			{#if ev.status === 'published' || data.cancellable}
 				<div class="flex flex-wrap gap-3">
-					<Button href={link(unpublishPath(ev.id))} onclick={ask}
-						>{m.admin_event_unpublish()}</Button
-					>
-					<Button href={link(`/events/${ev.slug}`)} variant="outline"
-						>{m.admin_event_public()}</Button
-					>
+					{#if ev.status === 'published'}
+						<Button href={link(unpublishPath(ev.id))} onclick={ask}
+							>{m.admin_event_unpublish()}</Button
+						>
+					{/if}
+					{#if data.cancellable}
+						<Button href={link(cancelPath(ev.id))} variant="outline"
+							>{m.admin_event_cancel()}</Button
+						>
+					{/if}
+					{#if ev.status === 'published'}
+						<Button href={link(`/events/${ev.slug}`)} variant="ghost"
+							>{m.admin_event_public()}</Button
+						>
+					{/if}
 				</div>
 			{/if}
 		</section>

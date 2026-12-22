@@ -68,7 +68,9 @@ export const load: PageServerLoad = async ({
 			description: e.description ?? '',
 			venue: e.venue ?? null,
 			capacity: e.capacity,
-			version: e.version
+			version: e.version,
+			// C23: when and why an admin cancelled it; the business reads what buyers read.
+			cancellation: e.cancellation ?? null
 		},
 		left,
 		// Absolute, as it is copied and shared: in the page's language.

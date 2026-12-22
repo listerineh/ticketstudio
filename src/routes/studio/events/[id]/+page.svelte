@@ -83,6 +83,16 @@
 		<p class="max-w-[60ch] text-lg">
 			{onSale ? m.studio_event_on_sale() : m.studio_event_cancelled()}
 		</p>
+		{#if event.cancellation}
+			<div class="max-w-[60ch]" data-cancellation>
+				<p class="text-sm text-muted">
+					{m.studio_event_cancelled_why({ date: eventDate(event.cancellation.at, locale) })}
+				</p>
+				<p class="mt-1 text-lg font-semibold break-words whitespace-pre-line">
+					{event.cancellation.reason}
+				</p>
+			</div>
+		{/if}
 	</div>
 
 	<!--

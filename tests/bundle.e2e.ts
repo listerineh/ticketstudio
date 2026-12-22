@@ -165,11 +165,12 @@ test('the console events list ships at most 64 KB of JavaScript, gzipped (F6 b, 
 	expect(kb).toBeLessThanOrEqual(64);
 });
 
-test("an event's console page and its unpublish page ship at most 64 KB each (F6 b5)", () => {
+test("an event's console page, its unpublish and its cancel page ship at most 64 KB each (F6 b5, c5)", () => {
 	// The facts and the history; the dialog comes on demand, the form only on its own page.
 	for (const [page, label] of [
 		['/admin/events/[id]', 'admin event'],
-		['/admin/events/[id]/unpublish', 'admin unpublish']
+		['/admin/events/[id]/unpublish', 'admin unpublish'],
+		['/admin/events/[id]/cancel', 'admin cancel']
 	]) {
 		const kb = routeJsGzip(page) / 1024;
 		console.log(`${label} JS: ${kb.toFixed(1)} KB gzip`);

@@ -65,6 +65,20 @@ export async function logIn(page: Page, who: { email: string; password: string }
 	await page.getByRole('button', { name: 'Log in' }).click();
 }
 
+/**
+ * Logs in and waits for the landing: a `goto` right after the click cancels the login request,
+ * which ticketmesh answers more slowly than the mock.
+ */
+export async function logInTo(
+	page: Page,
+	who: { email: string; password: string },
+	landing: RegExp
+) {
+	await page.goto('/auth/login');
+	await logIn(page, who);
+	await expect(page).toHaveURL(landing);
+}
+
 /** Registers a new buyer through the UI; registering signs them in. */
 export async function registerBuyer(page: Page) {
 	const buyer = {

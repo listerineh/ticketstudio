@@ -3,7 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { GATEWAY } from '../../../../mocks/handlers.js';
 import { BUSINESS_ID, QUIET_BUSINESS_ID, mockJwt } from '../../../../mocks/fixtures.js';
 import { mockGateway } from '../../../../mocks/node.js';
-import { resetCatalog } from '../../../../mocks/catalog.js';
+import { cancelEvent, resetCatalog } from '../../../../mocks/catalog.js';
+import { mixedEvent } from '../../../../mocks/venues.js';
 import { createGateway } from '#lib/server/gateway.js';
 
 vi.mock('#lib/server/gateway-instance.js', () => ({
@@ -182,5 +183,21 @@ describe('a published event’s page in the Studio (T7, F3 slice e)', () => {
 			'Noche de cumbia',
 			event.version
 		]);
+	});
+});
+
+describe('an event an admin cancelled (C23, F6 c5)', () => {
+	it('tells the business when and why, as buyers read it; one on sale has no reason', async () => {
+		expect(await resume(member(BUSINESS_ID), mixedEvent.id)).toMatchObject({
+			event: { status: 'published', cancellation: null }
+		});
+		cancelEvent(mixedEvent.id, { id: 'admin-1', email: 'admin@sample.test' }, 'The artist is ill.');
+		expect(await resume(member(BUSINESS_ID), mixedEvent.id)).toMatchObject({
+			event: {
+				status: 'cancelled',
+				cancellation: { at: expect.any(String), reason: 'The artist is ill.' }
+			},
+			left: null
+		});
 	});
 });

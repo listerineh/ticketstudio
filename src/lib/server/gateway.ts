@@ -18,6 +18,7 @@ import {
 	BusinessEventPage,
 	type BusinessInput,
 	Availability,
+	type CancelInput,
 	CatalogEvent,
 	CityList,
 	EventNearPage,
@@ -27,6 +28,7 @@ import {
 	type Credentials,
 	ErrorEnvelope,
 	EventPage,
+	EventRefunds,
 	type EventStatus,
 	Hold,
 	type HoldInput,
@@ -278,6 +280,27 @@ export function createGateway(options: GatewayOptions) {
 				schema: AdminEvent,
 				token,
 				body
+			}),
+		/**
+		 * C23: cancelled for good, with the reason buyers read; orders then refunds every paid order.
+		 * A second call answers the same event and keeps the first reason. 409
+		 * `event_not_cancellable` for a draft that was never on sale.
+		 */
+		cancelEvent: (token: string, id: string, body: CancelInput) =>
+			call({
+				method: 'POST',
+				path: `/v1/admin/events/${encodeURIComponent(id)}/cancel`,
+				schema: AdminEvent,
+				token,
+				body
+			}),
+		/** C23: an event's paid orders and how many the cancellation has refunded, by orders. */
+		eventRefunds: (token: string, id: string) =>
+			call({
+				method: 'GET',
+				path: `/v1/admin/events/${encodeURIComponent(id)}/refunds`,
+				schema: EventRefunds,
+				token
 			}),
 		/** C24: what admins did, newest first, of one event or one business. */
 		audit: (

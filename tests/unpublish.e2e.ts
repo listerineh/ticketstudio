@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { type BrowserContext, type Page, expect, test } from '@playwright/test';
-import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
+import { ADMIN, BUSINESS, REAL, logInTo, registerBuyer } from './accounts.js';
 import { buyOneSeat, publishNew } from './new-event.js';
 
 // F6 slice (b), b5: an admin unpublishes an event from its console page (C22). The event is this
@@ -22,16 +22,6 @@ async function expectNoAxeViolations(page: Page, label: string) {
 		return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
 	});
 	expect(found, label).toEqual([]);
-}
-
-/**
- * Logs in and waits for the landing: a `goto` right after the click cancels the login request,
- * which ticketmesh answers more slowly than the mock.
- */
-async function logInTo(page: Page, who: { email: string; password: string }, landing: RegExp) {
-	await page.goto('/auth/login');
-	await logIn(page, who);
-	await expect(page).toHaveURL(landing);
 }
 
 test.describe('b5: an admin unpublishes an event', () => {
