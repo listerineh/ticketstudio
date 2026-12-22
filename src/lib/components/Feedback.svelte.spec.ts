@@ -48,6 +48,8 @@ describe.each(['center', 'bottom'] as const)('Dialog (%s)', (side) => {
 			.toHaveAccessibleDescription('Row C, seats 4 and 5 go back on sale for everyone.');
 		expect((await dialog.element()).contains(document.activeElement)).toBe(true);
 		await expectNoAxeViolations(await dialog.element());
+		// No landmark of its own: on a page, a <header> here is a second banner (F6 b5's axe run).
+		expect((await dialog.element()).querySelector('header, footer, [role="banner"]')).toBeNull();
 
 		await userEvent.keyboard('{Escape}');
 		await expect.element(dialog).not.toBeInTheDocument();

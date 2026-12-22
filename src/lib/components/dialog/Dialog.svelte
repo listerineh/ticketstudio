@@ -45,7 +45,7 @@
 		<Dialog.Content
 			class="fixed z-50 flex flex-col overflow-y-auto border-line-strong bg-ground-raised text-text {placement}"
 		>
-			<header class="flex items-start justify-between gap-4 px-5 pt-5">
+			<div class="flex items-start justify-between gap-4 px-5 pt-5">
 				<div>
 					<Dialog.Title
 						class="font-display text-display-m leading-[var(--leading-display)] uppercase"
@@ -62,11 +62,11 @@
 				>
 					<X size={22} aria-hidden="true" />
 				</Dialog.Close>
-			</header>
+			</div>
 			{#if children}<div class="px-5 py-4">{@render children()}</div>{/if}
-			{#if footer}<footer class="mt-auto flex flex-col gap-2 px-5 pb-5">
+			{#if footer}<div class="mt-auto flex flex-col gap-2 px-5 pb-5">
 					{@render footer()}
-				</footer>{/if}
+				</div>{/if}
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>
