@@ -98,7 +98,8 @@ export function availabilityFor(event: CatalogEvent, { buyer = true } = {}): Ava
 		// seats however many other tests read the event in between (a7 failed when the reads in
 		// between brought a read-counted pick back to the same seat).
 		// Never the last two free seats: f4's tests watch those, one buyer holding as another looks.
-		if (!buyer) continue;
+		// Nor any seat of an event off sale (unpublished or cancelled): inventory has closed it.
+		if (!buyer || event.status !== 'published') continue;
 		const ids = seatsOf(block).map((seat) => seat.id);
 		const backHalf = ids.slice(Math.floor(ids.length / 2));
 		// Nor the first 13 free seats: tests pick the first free ones outside b3 (7 seats), at

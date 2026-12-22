@@ -1,7 +1,20 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { CatalogEvent, EventRefunds, Notification } from '#lib/api/schemas.js';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+	AvailabilityDelta,
+	CatalogEvent,
+	EventRefunds,
+	Notification
+} from '#lib/api/schemas.js';
 import { admin, resetAccounts } from './accounts.js';
-import { DRAFT_EVENT_ID, auditLog, publicEvents, publishEvent, resetCatalog } from './catalog.js';
+import { subscribeAvailability } from './availability-feed.js';
+import {
+	DRAFT_EVENT_ID,
+	auditLog,
+	eventById,
+	publicEvents,
+	publishEvent,
+	resetCatalog
+} from './catalog.js';
 import { BUSINESS_ID, mockJwt } from './fixtures.js';
 import { GATEWAY } from './handlers.js';
 import { getHold, placeHold, resetHolds } from './holds.js';
@@ -9,7 +22,7 @@ import { mockGateway } from './node.js';
 import { resetNotifier, subscribe } from './notifier.js';
 import { getOrder, placeOrderFromHold, resetOrders, settleOrders } from './orders.js';
 import { createReferral, resetReferrals } from './referrals.js';
-import { background, mixedEvent } from './venues.js';
+import { availabilityFor, background, mixedEvent } from './venues.js';
 
 // Cancel with refunds in the mock (C23, C25; F6 slice c), by the rules agreed for ticketmesh.
 let token: string;
@@ -24,6 +37,7 @@ beforeEach(async () => {
 	token = ((await res.json()) as { access_token: string }).access_token;
 });
 afterEach(() => {
+	vi.useRealTimers();
 	resetCatalog();
 	resetOrders();
 	resetHolds();
@@ -99,6 +113,35 @@ describe('C23 in the mock: cancel an event', () => {
 		);
 		const publish = publishEvent(mixedEvent.id, { userId: 'm', businessId: BUSINESS_ID });
 		expect(publish).toMatchObject({ ok: false, status: 409 });
+	});
+
+	// The full e2e run of 2026-12-22: the cancel freed another buyer's hold, and the simulated
+	// buyer then took a picked seat of an event nobody can buy any more, so the pick left its page.
+	it('no simulated buyer takes a seat of an event off sale; its freed seats are heard free', async () => {
+		const seats = Object.entries(availabilityFor(mixedEvent, { buyer: false }).seats);
+		const free = seats.filter(([, state]) => state === 'available').map(([id]) => id);
+		const last = free.at(-1)!;
+		const placed = placeHold(
+			mixedEvent,
+			'b1',
+			'hold-last-seat',
+			{ eventId: mixedEvent.id, seatIds: [last] },
+			background
+		);
+		expect(placed.kind).toBe('created');
+		const heard: AvailabilityDelta[] = [];
+		const stop = subscribeAvailability(mixedEvent.id, (delta) => heard.push(delta));
+		await cancel(mixedEvent.id);
+		stop();
+		expect(heard.at(-1)?.seats[last]).toBe('available');
+
+		const event = eventById(mixedEvent.id)!;
+		vi.useFakeTimers({ toFake: ['Date'] });
+		for (let second = 0; second < seats.length; second++) {
+			vi.setSystemTime(Date.now() + 1000);
+			const now = availabilityFor(event).seats;
+			for (const id of free) expect(now[id], `${id} at ${second} s`).toBe('available');
+		}
 	});
 
 	it('cancelling again answers the same event: the first reason, one audit row', async () => {
