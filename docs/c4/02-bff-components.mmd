@@ -11,7 +11,7 @@ flowchart LR
             og["<b>/events/{slug}/og.png</b><br/><sub>the event's preview image (F4 d4):<br/>satori and resvg, a day at the edge</sub>"]
             avail["<b>/events/{slug}/availability</b><br/><sub>C2 proxy, no-store</sub>"]
             checkout["<b>/checkout/{holdId}</b><br/><sub>quote with the code, pay</sub>"]
-            orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order</sub>"]
+            orders["<b>/orders, /orders/{id}</b><br/><sub>My tickets, one order, live<br/>until its show or its refund (C25)</sub>"]
             ticket["<b>/orders/ws-ticket</b><br/><sub>single-use socket ticket</sub>"]
             studio["<b>/studio</b><br/><sub>business members only (phase F3; F6 b5):<br/>my business's events (C11), tickets left (C2);<br/>/studio/venues: venues and layouts in the block editor (C10);<br/>/studio/events/new and …/edit/{step}: the event wizard (C11 drafts),<br/>saved after a pause; /studio/events/{id} resumes a draft;<br/>a venue's pin, copied onto an event with its layout (F4);<br/>/studio/events/{id}/referrals: the event's referral codes (C16, F5);<br/>…/referrals/results: what each code brought (C19)</sub>"]
             adminr["<b>/admin</b><br/><sub>admins only (phase F6): every business,<br/>the newest first (C20), and a new one<br/>with its first member (C8);<br/>/admin/events: every event (C21);<br/>/admin/events/{id}: one event, its history (C24),<br/>Unpublish (C22), Cancel and its refunds (C23);<br/>/admin/audit: what admins did (C24)</sub>"]
