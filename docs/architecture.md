@@ -195,6 +195,37 @@ sequenceDiagram
 
 The same form sent twice carries the same Idempotency-Key, so ticketmesh answers with the order it already has, and a buyer is never charged twice. A quote that does not answer in time leaves checkout with the hold's own price; if ticketmesh then prices the code after all, the order is refused with the new price to confirm, never charged silently.
 
+## Dynamic view: a cancelled event reaches its buyers
+
+An admin cancels an event while a buyer has a paid order open (C23 and C25, F6 slice c).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Admin's browser
+    participant S as BFF
+    participant G as ticketmesh gateway
+    actor B as Buyer's browser
+
+    Note over B,G: The order's page keeps the socket it opened while paying, until the show starts
+    A->>S: POST /admin/events/{id}/cancel (reason, the event's name)
+    S->>S: the name typed is the event's
+    S->>G: POST /v1/admin/events/{id}/cancel {reason}
+    G->>S: 200, the event cancelled
+    S->>A: 303 to the event's console page
+    loop every 2 s while visible, until none is in progress
+        A->>S: GET /admin/events/{id}/refunds
+        S->>G: GET /v1/admin/events/{id}/refunds
+        G->>S: orders, refunded, in progress
+        S->>A: the counts
+    end
+    G-->>B: {type: refunded, refund: {cause, message}}
+    B->>B: "Event cancelled, refunded" with the reason, no reload
+    Note over B,S: No socket: the page reads the order every 30 s while paid, every 3 s while refunding.
+```
+
+The event's public page says it was cancelled and why, in text from the server. A copy cached at the edge can show it on sale for its 60 s and one revalidation, but sells nothing: availability and holds are never cached.
+
 ## Dynamic view: the live seat map
 
 Two buyers on one section: buyer A's hold shows on buyer B's map as it happens (C2 and C3, slice f).

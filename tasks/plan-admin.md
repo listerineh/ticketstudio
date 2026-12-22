@@ -140,3 +140,48 @@ An admin cancels an event with a reason. Every paid order is refunded once, the 
 | An order paid during the cancel is never refunded  | Decision 4: the worker keeps looking for paid orders of cancelled events; an integration test pays one after the cancel.         |
 | An admin cancels the wrong event                   | Decision 9: the event's name typed in, on a page that says how many orders will be refunded.                                     |
 | The edge serves the event on sale after the cancel | Holds are refused at once by inventory; the cached page can live for its `s-maxage` of 60 s, then says it was cancelled.         |
+
+## Slice (d): reports (A8, A9, A10; C26)
+
+An admin sees revenue by day and by business, and what went wrong. A business sees how each event sells, per block. ticketmesh's phase 16 builds the service behind both. This slice closes F6 and ticketmesh's phases 13 and 16.
+
+### Decisions this slice needs (proposed 2026-12-22; nothing is built until the owner confirms them)
+
+1. **A new service, `reporting`, in Go on its own PostgreSQL database behind its own sidecar,** laid out like `promotions` (ticketmesh ADR 0015). The consumer, inbox, dead letters, test harness and image already exist there. It only listens: no other service calls it or waits for it.
+2. **It keeps its own log of the messages it reads,** and builds its numbers from that log. NATS holds a message for 7 days, so "rebuild by replaying the history" is only true if `reporting` keeps the history. A command drops the numbers and builds them again; the integration test compares both. The buyer's id is removed before a message is stored.
+3. **No backfill of older sales.** On its first start it reads what the streams still hold (7 days). Nothing is deployed, so only an old local stack loses anything; the pages say from which date they count. Republishing the catalog on demand stays a follow-up.
+4. **Revenue is what buyers paid minus what was refunded.** A sale counts on the day it was paid and a refund on the day it was made, in Ecuador's time zone (`America/Guayaquil`). Amounts in different currencies are never added. A range is at most 366 days.
+5. **Per block: sold, capacity, and revenue at the block's price,** with the discounts as one line below, so blocks minus discounts equal the total. A refunded ticket leaves both sold and revenue.
+6. **Sales is its own page, `/studio/events/{id}/sales` (amends A10),** linked from the event's Studio page, which is at 67.4 KB of its 68. It is read on load, with a link to refresh.
+7. **Problems has three kinds:** payments that failed, refunds not finished after 10 minutes, and dead letters. A declined card is a buyer's everyday event, so failed payments are shown as counts by day and reason, and only the other two are a list to act on.
+8. **A dead letter can be retried from the console.** `POST /v1/admin/reports/problems/{id}/retry` with a reason sends the message again to its own subject; every consumer already applies a repeated message once, and payments refunds a payment id once, so a retry cannot refund twice. Without it, a refund that failed five times can only be finished by hand. This adds a write to C26.
+9. **Each service keeps the audit rows of its own actions (closes ticketmesh's follow-up).** `auth` writes a row when it creates a business and `reporting` when it retries, each in the transaction of the action, as ADR 0014 asks. The console's Audit page gains a choice of Events, Businesses or Retries, one list each, so no page merges two cursors.
+10. **The BFF writes the CSV (amends C26's `Accept: text/csv`).** It already joins the businesses' names, which `reporting` does not have. A cell that a spreadsheet would run as a formula is escaped.
+11. **Budgets:** the three new pages at most 64 KB of JavaScript each, the others unchanged; a sale in the numbers within 5 s at p95 on the local stack (SPEC-admin, decision 8). On GCP the service scales to zero and its database sits on the shared Postgres VM; its Pub/Sub route is built with `promotions`' own, before the first deploy.
+
+### Tasks
+
+- [ ] **d1, the contracts and the mock (TicketStudio).** C26 as JSON Schema with examples: revenue, problems, the retry, an event's sales, and the audit rows of decision 9. The mock computes them from its own orders. Verify: `src/mocks/*.spec.ts`, `contracts.spec.ts`, server tests.
+- [ ] **d2, the `reporting` service (ticketmesh).** ADR 0015, the database, the consumer, the log and the numbers built from it; Compose, CI and the image check. Verify: integration tests (each message twice, a refund before its sale, a rebuild equal to a recount).
+- [ ] **d3, its reads (ticketmesh).** Revenue by day and by business, an event's sales, the gateway's routes, roles checked by the service. Verify: unit and integration tests, `make e2e` (a sale in the numbers, timed; another business gets a 404).
+- [ ] **d4, problems and the retry (ticketmesh).** The dead letters, the refunds not finished, the retry and its audit row; `auth`'s audit row for a new business. Verify: integration tests (a retry applied once, a second retry refused), `make e2e`.
+- [ ] **d5, a business's Sales (TicketStudio).** The page and its link. Verify: e2e on both stacks (a purchase shows), axe, the budget, without JavaScript.
+- [ ] **d6, the console's Reports (TicketStudio).** Revenue by day and by business with a bar per row, and the CSV. Verify: e2e on both stacks, axe, the budget, 390 px.
+- [ ] **d7, Problems and the audit choice (TicketStudio).** The list, the retry with its reason, and Audit's three lists. Verify: e2e on both stacks, axe, the budgets.
+
+### Checkpoint (d), which closes F6
+
+- [ ] Both CIs green; the contract files byte-identical.
+- [ ] TicketStudio's full e2e on both stacks and ticketmesh's `make e2e`; budgets, axe and the time from a sale to the numbers recorded.
+- [ ] Docs improved in both repos (READMEs, the containers and events views with `reporting`, ADR 0015, SPEC-admin's success criteria ticked one by one).
+- [ ] Architecture and process review; ticketmesh's phases 13 and 16 closed; the next phase proposed.
+
+### Risks for slice (d)
+
+| Risk                                                | Mitigation                                                                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The numbers drift from the orders                   | The rebuild test, and an integration test that recounts from the messages; every message is applied once by its id.    |
+| A refund arrives before its sale                    | Both are kept in the log and the numbers follow from the pair, whatever the order.                                     |
+| A republished event changed a block's price         | Inventory keeps the old price (ticketmesh's follow-up); the total comes from the orders, so only the split can be off. |
+| A retry repeats a message that can never be applied | It returns to the dead letters as a new row, and the console shows how many times it was tried.                        |
+| A new service slows the local stack's start         | Measure `make up` before and after; `reporting` waits for no other service.                                            |
