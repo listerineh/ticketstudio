@@ -79,6 +79,7 @@ The same as [SPEC.md](SPEC.md); no new ones.
 ```
 src/routes/admin/                          the console: +layout (the shell), businesses, events, audit, reports, problems
 src/routes/admin/events/[id]/              an event's admin page: unpublish, cancel, refunds
+src/routes/admin/reports/                  revenue by day or business, and its CSV (A8)
 src/routes/studio/events/[id]/sales/       the business's Sales (A10)
 src/lib/server/gateway.ts                  C20–C26
 src/contracts/http.ts                      their zod schemas, exported to contracts/http/
