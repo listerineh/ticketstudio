@@ -7,11 +7,34 @@ import { calledOff } from '#lib/orders/called-off.js';
 import { localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
+import { followable } from '#lib/server/payment-link.js';
+import { paymentsOrigin } from '#lib/server/payments-instance.js';
+import type { Order } from '#lib/api/schemas.js';
 import type { PageServerLoad } from './$types';
+
+export type PaymentState =
+	/** The buyer came back from paying; the provider's word is on its way. A hint, never a proof. */
+	| { step: 'confirming' }
+	/** The hold ran out: the order is about to say what became of it. */
+	| { step: 'lapsed' }
+	/** The page is ready for the buyer. */
+	| { step: 'waiting'; url: string; expiresAt: string }
+	/** The page is not ready yet. */
+	| { step: 'opening' };
+
+function paymentState(o: Order, url: URL, now: number): PaymentState {
+	if (url.searchParams.get('payment') === 'done') return { step: 'confirming' };
+	if (o.holdExpiresAt && Date.parse(o.holdExpiresAt) <= now) return { step: 'lapsed' };
+	const link = followable(o, paymentsOrigin);
+	return link && o.payment
+		? { step: 'waiting', url: link, expiresAt: o.payment.expiresAt }
+		: { step: 'opening' };
+}
 
 /**
  * The order (S6), read from the server on every load, so a reload mid-payment shows where it
- * is; the page then follows it live (follow.ts) and loads again when it changes. Someone
+ * is; the page then follows it live (follow.ts) and loads again when it changes. An unpaid one has
+ * the way back to the provider's page (F7). Someone
  * else's order is the designed 404, like an unknown one. A declined card whose hold is still
  * the buyer's leads back to checkout with it (c2: the hold is kept).
  */
@@ -60,7 +83,11 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 		if (hold.ok && hold.value.status === 'held') retryHoldId = hold.value.holdId;
 	}
 
+	const now = Date.now();
 	return {
+		serverNow: now,
+		/** Where an unpaid order stands with the provider's page (C27); null once it has an outcome. */
+		payment: o.status === 'awaiting_payment' ? paymentState(o, url, now) : null,
 		order: {
 			orderId: o.orderId,
 			status: o.status,

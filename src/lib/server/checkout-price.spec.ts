@@ -74,20 +74,25 @@ describe('what the form sends back', () => {
 	});
 });
 
+const CHECKOUT = {
+	returnUrl: 'http://localhost:4173/orders/{orderId}',
+	locale: 'en'
+} as const;
+
 describe('the order for the hold (decisions 2 and 6)', () => {
-	it('carries the card, the code and the total the page showed', () => {
-		const body = orderBody(HOLD, 4000, 'tok_ok', 'RADIO-K7Q');
+	it('carries the way to pay, the code and the total the page showed', () => {
+		const body = orderBody(HOLD, 4000, CHECKOUT, 'RADIO-K7Q');
 		expect(body).toEqual({
 			holdId: HOLD,
-			paymentToken: 'tok_ok',
+			checkout: CHECKOUT,
 			referralCode: 'RADIO-K7Q',
 			expectedTotalCents: 4000
 		});
 		expect(OrderFromHold.safeParse(body).success).toBe(true);
 	});
 
-	it('a free order goes without a card, whatever was chosen', () => {
-		expect(orderBody(HOLD, 0, 'tok_ok', 'FREE-0001')).toEqual({
+	it('a free order goes without the payment page', () => {
+		expect(orderBody(HOLD, 0, CHECKOUT, 'FREE-0001')).toEqual({
 			holdId: HOLD,
 			referralCode: 'FREE-0001',
 			expectedTotalCents: 0
@@ -95,9 +100,9 @@ describe('the order for the hold (decisions 2 and 6)', () => {
 	});
 
 	it('without a code it still says what the page showed', () => {
-		expect(orderBody(HOLD, 5000, 'tok_ok', null)).toEqual({
+		expect(orderBody(HOLD, 5000, CHECKOUT, null)).toEqual({
 			holdId: HOLD,
-			paymentToken: 'tok_ok',
+			checkout: CHECKOUT,
 			expectedTotalCents: 5000
 		});
 	});

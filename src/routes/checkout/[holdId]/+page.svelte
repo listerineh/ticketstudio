@@ -1,7 +1,7 @@
 <script lang="ts">
-	// Checkout (S6): what is held, the time left on the server's clock, the sample cards and Pay.
-	// Pay is a plain form post (works without JavaScript); `enhance` keeps the chosen card and
-	// says what went wrong in place.
+	// Checkout (S6): what is held, the time left on the server's clock, the price and Pay, which
+	// leaves for the provider's page (F7). Pay is a plain form post (works without JavaScript);
+	// `enhance` says what went wrong in place.
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { refreshAll } from '$app/navigation';
@@ -15,7 +15,6 @@
 		formatRemaining,
 		remainingMs
 	} from '#lib/components/hold-bar/countdown.js';
-	import { RadioCards, type RadioCardOption } from '#lib/components/radio-cards/index.js';
 	import { eventDate, money } from '#lib/format.js';
 	import PriceLines from '#lib/orders/PriceLines.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -26,14 +25,7 @@
 	let { data, form }: PageProps = $props();
 
 	const locale = $derived(getLocale());
-	const cards: RadioCardOption[] = [
-		{ value: 'tok_ok', label: m.card_ok(), description: m.card_ok_hint() },
-		{ value: 'tok_declined', label: m.card_declined(), description: m.card_declined_hint() },
-		{ value: 'tok_flaky', label: m.card_flaky(), description: m.card_flaky_hint() }
-	];
 
-	// svelte-ignore state_referenced_locally
-	let card = $state(form?.card || 'tok_ok');
 	// svelte-ignore state_referenced_locally
 	let attempt = $state(form?.attempt ?? 0);
 	let paying = $state(false);
@@ -42,8 +34,8 @@
 		switch (failure) {
 			case undefined:
 				return '';
-			case 'card':
-				return m.pay_card();
+			case 'too_small':
+				return m.pay_too_small();
 			case 'in_progress':
 				return m.pay_in_progress();
 			case 'busy':
@@ -96,6 +88,9 @@
 	);
 </script>
 
+<!-- Back from the provider's page by the browser's Back: the page may return as it was left. -->
+<svelte:window onpageshow={(e) => e.persisted && (paying = false)} />
+
 <svelte:head>
 	<title>{m.checkout_title()} · {m.app_name()}</title>
 	<meta name="robots" content="noindex" />
@@ -128,7 +123,7 @@
 	{:else}
 		{@const event = data.event!}
 		<!--
-			From 1024 px (desktop pass B2) what is held beside what to pay with: the total, the cards
+			From 1024 px (desktop pass B2) what is held beside what to pay: the total
 			and Pay in a column that stays in view. On a phone, one column as before.
 		-->
 		<div class="split">
@@ -173,6 +168,8 @@
 						notice = '';
 						return async ({ update, result }) => {
 							await update({ reset: false });
+							// Leaving for the provider's page: busy until the browser is there.
+							if (result.type === 'redirect') return;
 							paying = false;
 							if (result.type !== 'failure') return;
 							const failure = result.data?.failure as PayFailure | undefined;
@@ -189,14 +186,7 @@
 					{#if free}
 						<p class="font-semibold">{m.checkout_free()}</p>
 					{:else}
-						<RadioCards
-							legend={m.checkout_cards()}
-							hint={m.checkout_cards_hint()}
-							name="card"
-							options={cards}
-							bind:value={card}
-							required
-						/>
+						<p>{m.checkout_next()}</p>
 					{/if}
 					<input type="hidden" name="expected" value={price!.totalCents} />
 					{#if data.code}<input type="hidden" name="code" value={data.code} />{/if}

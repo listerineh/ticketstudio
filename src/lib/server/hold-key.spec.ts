@@ -45,21 +45,21 @@ describe('parsePageNonce', () => {
 describe('orderKey', () => {
 	const HOLD = 'a1000000-0000-4000-8000-000000000001';
 
-	it('is the same for the same buyer, hold, card, page and attempt', () => {
-		expect(orderKey('b1', HOLD, 'tok_ok', PAGE, 0)).toBe(orderKey('b1', HOLD, 'tok_ok', PAGE, 0));
+	it('is the same for the same buyer, hold, way to pay, page and attempt', () => {
+		expect(orderKey('b1', HOLD, 'hosted', PAGE, 0)).toBe(orderKey('b1', HOLD, 'hosted', PAGE, 0));
 	});
 
-	it('changes with the card, the attempt, the page, the hold or the buyer', () => {
-		const key = orderKey('b1', HOLD, 'tok_ok', PAGE, 0);
-		expect(orderKey('b1', HOLD, 'tok_declined', PAGE, 0)).not.toBe(key);
-		expect(orderKey('b1', HOLD, 'tok_ok', PAGE, 1)).not.toBe(key);
-		expect(orderKey('b1', HOLD, 'tok_ok', 'a0000000-0000-4000-8000-000000000001', 0)).not.toBe(key);
-		expect(orderKey('b1', 'a1000000-0000-4000-8000-000000000002', 'tok_ok', PAGE, 0)).not.toBe(key);
-		expect(orderKey('b2', HOLD, 'tok_ok', PAGE, 0)).not.toBe(key);
+	it('changes with the way to pay, the attempt, the page, the hold or the buyer', () => {
+		const key = orderKey('b1', HOLD, 'hosted', PAGE, 0);
+		expect(orderKey('b1', HOLD, 'free', PAGE, 0)).not.toBe(key);
+		expect(orderKey('b1', HOLD, 'hosted', PAGE, 1)).not.toBe(key);
+		expect(orderKey('b1', HOLD, 'hosted', 'a0000000-0000-4000-8000-000000000001', 0)).not.toBe(key);
+		expect(orderKey('b1', 'a1000000-0000-4000-8000-000000000002', 'hosted', PAGE, 0)).not.toBe(key);
+		expect(orderKey('b2', HOLD, 'hosted', PAGE, 0)).not.toBe(key);
 	});
 
 	it('fits orders’ key format (8–128 of A-Z a-z 0-9 . _ -)', () => {
-		const key = orderKey('b1', HOLD, 'tok_ok', PAGE, 0);
+		const key = orderKey('b1', HOLD, 'hosted', PAGE, 0);
 		expect(key).toMatch(/^[A-Za-z0-9._-]{8,128}$/);
 		expect(key.startsWith('order-')).toBe(true);
 	});

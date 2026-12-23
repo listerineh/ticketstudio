@@ -20,6 +20,7 @@ vi.mock('#lib/server/gateway-instance.js', () => ({
 	gatewayFor: (fetch: typeof globalThis.fetch) =>
 		createGateway({ baseUrl: GATEWAY, fetch, strict: true })
 }));
+vi.mock('#lib/server/payments-instance.js', () => ({ paymentsOrigin: 'http://localhost:4179' }));
 const { load } = await import('./+page.server.js');
 
 beforeAll(() => mockGateway.listen({ onUnhandledRequest: 'error' }));
@@ -54,14 +55,15 @@ function anOrder(): string {
 type Loaded = {
 	order: { seats: string[]; status: string };
 	calledOff: { reason: string | null } | null;
+	payment: { step: string; url?: string; expiresAt?: string } | null;
 	event: { slug: string | null; name: string; venue: { name: string; city: string } } | null;
 };
-const open = async (id: string) =>
+const open = async (id: string, query = '') =>
 	(await load({
 		locals: { session: { token: mockJwt(BUYER, ['buyer'], 900, Date.now()), roles: ['buyer'] } },
 		fetch: globalThis.fetch,
 		cookies: { delete: vi.fn(), set: vi.fn(), get: vi.fn() },
-		url: new URL(`http://studio.test/orders/${id}`),
+		url: new URL(`http://studio.test/orders/${id}${query}`),
 		params: { id },
 		setHeaders: vi.fn()
 	} as never)) as Loaded;
@@ -129,5 +131,65 @@ describe('an order whose event was cancelled (F6 c6, C25)', () => {
 			calledOff: { reason: 'The artist is ill.' },
 			event: { slug: mixedEvent.slug }
 		});
+	});
+});
+
+describe('an order that waits for its payment (F7 a5, C27)', () => {
+	function hosted() {
+		const held = placeHold(
+			mixedEvent,
+			BUYER,
+			`hold-${Math.random()}`,
+			{ eventId: mixedEvent.id, zones: [{ zoneId: 'pista', quantity: 2 }] },
+			background
+		);
+		if (held.kind !== 'created') throw new Error(held.kind);
+		const placed = placeOrderFromHold(BUYER, `pay-${Math.random()}`, {
+			holdId: held.hold.holdId,
+			checkout: { returnUrl: 'http://studio.test/orders/{orderId}', locale: 'en' }
+		});
+		if (placed.kind !== 'created') throw new Error(placed.kind);
+		return { id: placed.order.orderId, expiresAt: held.hold.expiresAt };
+	}
+	const answering = (over: object) =>
+		mockGateway.use(
+			http.get(`${GATEWAY}/v1/orders/:id`, ({ params }) =>
+				Response.json({ ...getOrder(String(params.id), BUYER), ...over })
+			)
+		);
+
+	it('has the way to the page and until when', async () => {
+		resetOrders({ settleMs: null });
+		const { id, expiresAt } = hosted();
+		expect((await open(id)).payment).toEqual({
+			step: 'waiting',
+			url: expect.stringMatching(/^http:\/\/localhost:4179\/pay\//),
+			expiresAt
+		});
+	});
+
+	it('back from paying it confirms, and says "paid" only when the order does', async () => {
+		resetOrders({ settleMs: null });
+		const { id } = hosted();
+		const page = await open(id, '?payment=done');
+		expect(page.payment).toEqual({ step: 'confirming' });
+		expect(page.order.status).toBe('awaiting_payment');
+	});
+
+	it('without a link yet, or with one to somewhere else, it is still opening', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const { id, expiresAt } = hosted();
+		answering({ payment: null });
+		expect((await open(id)).payment).toEqual({ step: 'opening' });
+		answering({ payment: { url: 'https://evil.example/pay/1', expiresAt } });
+		expect((await open(id)).payment).toEqual({ step: 'opening' });
+	});
+
+	it('offers no payment once the hold ran out, nor on a paid order', async () => {
+		const { id } = hosted();
+		answering({ holdExpiresAt: '2026-01-01T00:00:00Z' });
+		expect((await open(id)).payment).toEqual({ step: 'lapsed' });
+		answering({ status: 'paid', payment: null });
+		expect((await open(id, '?payment=done')).payment).toBeNull();
 	});
 });

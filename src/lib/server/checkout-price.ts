@@ -4,7 +4,7 @@
  * ticketmesh for a quote, and the order carries the total the page showed, so ticketmesh refuses
  * any other with `price_changed` (decision 2). Pure, so the server tests pin each case.
  */
-import { OrderQuote, type OrderFromHold } from '#lib/api/schemas.js';
+import { type HostedCheckout, OrderQuote, type OrderFromHold } from '#lib/api/schemas.js';
 import type { ApiError } from '#lib/api/result.js';
 import { readReferrals } from './referral-link.js';
 
@@ -51,18 +51,18 @@ export function parseExpected(value: FormDataEntryValue | null): number | null {
 }
 
 /**
- * The order for the hold. A total of 0 needs no card (decision 6); any other needs one. The total
- * the page showed always goes with it, so the buyer is never charged another.
+ * The order for the hold. A total of 0 needs no payment (decision 6); any other is paid on
+ * the provider's page (C27). The total the page showed always goes with it, so the buyer is never charged another.
  */
 export function orderBody(
 	holdId: string,
 	expected: number,
-	card: string | null,
+	checkout: HostedCheckout,
 	code: string | null
 ): OrderFromHold {
 	return {
 		holdId,
-		...(expected > 0 && card ? { paymentToken: card } : {}),
+		...(expected > 0 ? { checkout } : {}),
 		...(code ? { referralCode: code } : {}),
 		expectedTotalCents: expected
 	};

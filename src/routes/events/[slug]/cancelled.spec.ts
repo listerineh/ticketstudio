@@ -22,6 +22,7 @@ vi.mock('#lib/server/gateway-instance.js', () => ({
 		createGateway({ baseUrl: GATEWAY, fetch, strict: true })
 }));
 vi.mock('#lib/server/notifier-instance.js', () => ({ notifierOriginFor: () => null }));
+vi.mock('#lib/server/payments-instance.js', () => ({ paymentsOrigin: 'http://localhost:4179' }));
 vi.mock('$app/env/private', () => ({ ORDERS_PAGE_SIZE: 20 }));
 const layout = await import('./+layout.server.js');
 const section = await import('./[section]/+page.server.js');

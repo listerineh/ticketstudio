@@ -12,6 +12,7 @@
 	import { POLL_MS, browserSocket, followOrder } from '#lib/orders/follow.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
+	import ContinuePayment from './ContinuePayment.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -19,6 +20,8 @@
 	const locale = $derived(getLocale());
 	const order = $derived(data.order);
 	const pending = $derived(order.status === 'pending' || order.status === 'awaiting_payment');
+	const payment = $derived(data.payment);
+	const step = $derived(payment?.step);
 	// A string, not the order: each refresh brings a new order object, and following must not
 	// start again because of it (it did: every `ready` refreshed, and the refresh reopened it).
 	const orderId = $derived(order.orderId);
@@ -50,6 +53,14 @@
 		});
 	});
 
+	// Nothing tells the page that its link is ready, or that the hold's end was dealt with: it asks.
+	const asking = $derived(step === 'opening' || step === 'lapsed');
+	$effect(() => {
+		if (!asking) return;
+		const timer = setInterval(() => void refreshAll(), POLL_MS);
+		return () => clearInterval(timer);
+	});
+
 	const declined = $derived(
 		order.status === 'cancelled' &&
 			(order.cancellationReason === 'declined' || order.cancellationReason === 'invalid_token')
@@ -65,7 +76,13 @@
 		switch (order.status) {
 			case 'pending':
 			case 'awaiting_payment':
-				return m.order_paying_title();
+				return step === 'waiting'
+					? m.order_waiting_title()
+					: step === 'opening'
+						? m.order_opening_title()
+						: step === 'lapsed'
+							? m.order_expired_title()
+							: m.order_paying_title();
 			case 'paid':
 				return m.order_paid_title();
 			case 'expired':
@@ -90,7 +107,13 @@
 		switch (order.status) {
 			case 'pending':
 			case 'awaiting_payment':
-				return m.order_paying_body();
+				return step === 'waiting'
+					? m.order_waiting_body()
+					: step === 'opening'
+						? m.order_opening_body()
+						: step === 'lapsed'
+							? m.order_lapsed_body()
+							: m.order_paying_body();
 			case 'paid':
 				return m.order_paid_body();
 			case 'expired':
@@ -116,6 +139,10 @@
 <svelte:head>
 	<title>{title} · {m.app_name()}</title>
 	<meta name="robots" content="noindex" />
+	<!-- "This page updates by itself" holds without JavaScript too. -->
+	{#if pending && step !== 'waiting'}
+		<noscript><meta http-equiv="refresh" content="3" /></noscript>
+	{/if}
 </svelte:head>
 
 <div class="page py-8">
@@ -136,7 +163,9 @@
 			</p>
 		{/if}
 	</div>
-	{#if pending}
+	{#if payment?.step === 'waiting'}
+		<ContinuePayment url={payment.url} expiresAt={payment.expiresAt} serverNow={data.serverNow} />
+	{:else if pending}
 		<div class="mt-4 h-1 w-full overflow-hidden bg-line" aria-hidden="true">
 			<div class="h-full w-1/3 animate-pulse bg-action motion-reduce:animate-none"></div>
 		</div>
@@ -176,7 +205,7 @@
 				{#if retryHref}
 					<Button href={retryHref} size="lg">{m.order_try_again()}</Button>
 				{/if}
-				<Button href={eventHref} variant={retryHref ? 'outline' : 'action'}
+				<Button href={eventHref} variant={retryHref || step === 'waiting' ? 'outline' : 'action'}
 					>{data.event?.slug ? m.checkout_back() : m.orders_title()}</Button
 				>
 			</div>

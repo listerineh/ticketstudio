@@ -43,8 +43,14 @@
 	 * What the row says of an order: its status, or that its event was cancelled (C25), and then
 	 * what became of its money, beside the badge so that stays short.
 	 */
-	function statusOf(o: { status: OrderStatus; calledOff: boolean; totalCents: number | null }) {
+	function statusOf(o: {
+		status: OrderStatus;
+		payable: boolean;
+		calledOff: boolean;
+		totalCents: number | null;
+	}) {
 		const own = { ...STATUS[o.status], money: '' };
+		if (o.payable) return { ...own, label: m.orders_status_to_pay };
 		if (!o.calledOff || own.tone === 'yellow') return own;
 		const money =
 			o.totalCents === 0
@@ -92,7 +98,7 @@
 							total={total(h.totalCents, h.currency)}
 							expiresAt={h.expiresAt}
 							serverNow={data.serverNow}
-							payHref={link(`/checkout/${h.holdId}`)}
+							payHref={link(h.orderId ? `/orders/${h.orderId}` : `/checkout/${h.holdId}`)}
 						/>
 					</li>
 				{/each}

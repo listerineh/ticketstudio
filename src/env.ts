@@ -1,4 +1,5 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
+import { parseOrigin } from './lib/server/payment-link.js';
 
 // Server-only configuration, read when the app starts ($app/env/private).
 export const variables = defineEnvVars({
@@ -30,6 +31,11 @@ export const variables = defineEnvVars({
 				throw new Error(`MOCK_PAYMENTS_PORT must be a port, got ${value}`);
 			return port;
 		}
+	},
+	PAYMENTS_ORIGIN: {
+		description:
+			"Origin of the payment provider's page, the only other site a buyer is sent to (F7). ticketmesh's local stand-in serves it on :8090. The mock has its own (MOCK_PAYMENTS_PORT).",
+		schema: (value) => parseOrigin('PAYMENTS_ORIGIN', value || 'http://localhost:8090')
 	},
 	MOCK_HOLD_TTL_SECONDS: {
 		description:

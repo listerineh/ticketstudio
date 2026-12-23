@@ -23,17 +23,17 @@ export function holdKey(
 
 /**
  * The Idempotency-Key of an order from a hold (C5), derived like the hold's: the same buyer
- * paying the same hold with the same card from the same page at the same attempt replays one
- * order, so a double tap or a resubmitted form never pays twice. Another card is another key.
+ * paying the same hold the same way (on the provider's page, or free) from the same page at the same
+ * attempt replays one order, so a double tap or a resubmitted form never makes two.
  */
 export function orderKey(
 	buyerId: string,
 	holdId: string,
-	paymentToken: string,
+	way: 'hosted' | 'free',
 	page: string,
 	attempt: number
 ) {
-	const input = [buyerId, holdId, paymentToken, page, String(attempt)].join('|');
+	const input = [buyerId, holdId, way, page, String(attempt)].join('|');
 	return `order-${createHash('sha256').update(input).digest('base64url').slice(0, 32)}`;
 }
 

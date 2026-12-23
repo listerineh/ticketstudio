@@ -90,10 +90,17 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 		};
 	};
 
+	const paying = new Map(
+		page.value.items
+			.filter((o) => o.status === 'awaiting_payment')
+			.map((o) => [o.holdId, o.orderId])
+	);
 	return {
 		orders: page.value.items.map((o) => ({
 			orderId: o.orderId,
 			status: o.status,
+			/** It waits for its buyer on the provider's page (C27); the order has the way there. */
+			payable: o.payable ?? false,
 			totalCents: o.totalCents,
 			currency: o.currency,
 			/** Its event was cancelled (C25): the order's page says why. */
@@ -107,7 +114,9 @@ export const load: PageServerLoad = async ({ locals, fetch, cookies, url, setHea
 			expiresAt: h.expiresAt,
 			totalCents: h.totalCents,
 			currency: h.currency,
-			...describe(h)
+			...describe(h),
+			/** The order already paying it, if there is one: Pay goes on there. */
+			orderId: paying.get(h.holdId) ?? null
 		})),
 		serverNow: Date.now()
 	};

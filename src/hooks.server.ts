@@ -16,6 +16,8 @@ import { resumeSession } from '#lib/server/refresh.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import { notifierOriginFor } from '#lib/server/notifier-instance.js';
 import { allowConnect, allowSource, showsMap } from '#lib/server/notifier-url.js';
+import { paysThere } from '#lib/server/payment-link.js';
+import { paymentsOrigin } from '#lib/server/payments-instance.js';
 import { OSM_TILE_ORIGIN } from '#lib/components/map-pin/geo.js';
 
 // MOCK_GATEWAY=1 (Playwright, demos) answers ticketmesh calls with the MSW mock in this
@@ -124,12 +126,18 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	// Pages may open the notifier's socket (the order page, c4): its origin joins connect-src.
 	// The venue pages' map shows OpenStreetMap's tiles (F4 b3): only there, that origin joins
 	// img-src; every other page keeps the static policy's images.
+	// Checkout's Pay is a form whose answer sends the buyer to the provider (F7): browsers check
+	// form-action on that redirect too, so there, and only there, its origin joins.
 	const csp = response.headers.get('content-security-policy');
 	if (csp) {
 		const connect = allowConnect(csp, notifierOriginFor(event.url));
 		response.headers.set(
 			'content-security-policy',
-			showsMap(event.route.id) ? allowSource(connect, 'img-src', OSM_TILE_ORIGIN) : connect
+			showsMap(event.route.id)
+				? allowSource(connect, 'img-src', OSM_TILE_ORIGIN)
+				: paysThere(event.route.id)
+					? allowSource(connect, 'form-action', paymentsOrigin)
+					: connect
 		);
 	}
 	response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
