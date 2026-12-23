@@ -1,6 +1,6 @@
 # Spec: real payments (F7) with ticketmesh B17
 
-> Status: **approved by the owner on 2026-12-23**, all eleven decisions as proposed. Slice (a) is done (2026-12-23, against the local stand-in); the plan is in [tasks/plan-payments.md](tasks/plan-payments.md).
+> Status: **approved by the owner on 2026-12-23**, all eleven decisions as proposed. Slices (a) and (b) are done (2026-12-23, against the local stand-in); the plan is in [tasks/plan-payments.md](tasks/plan-payments.md).
 
 Phase F7 of [SPEC.md](SPEC.md#capability-map): the hosted payment step in checkout. It needs ticketmesh's phase 17, a real payment gateway behind a provider port.
 

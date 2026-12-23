@@ -102,13 +102,56 @@ Order: b1 → b2 → b3; b4 can go at any point after b1. Docs with each task: A
 ### Checkpoint (b)
 
 - [ ] CI of both repos green; contracts identical.
-- [ ] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
+- [x] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
 - [ ] Measured on the real stack: a lost webhook → "Paid"; Pay → payment page and approve → "Paid" still within (a)'s targets.
-- [ ] Docs improved in both repos; review and follow-ups; slice (c) planned in detail with its decisions proposed.
+- [x] Docs improved in both repos; review and follow-ups; slice (c) planned in detail with its decisions proposed. The review found that a refund still waiting at the provider is reported as done, and that a cancelled event keeps its payment pages open; both are in slice (c).
 
-## Slice (c), outline: refunds and refusals (P6)
+## Slice (c): refunds that wait or fail, and refusals (P5, P6)
 
-Refunds that stay pending or fail; one retried after its key was forgotten; a cancelled event end to end; `attempt_refused` in Problems.
+"Refunded" means the provider gave the money back. A refund it holds, refuses or takes back is seen by an admin, a cancelled event stops taking money at once, and a refused card reaches Problems.
+
+### What reading the code and Stripe's documentation changed
+
+| Found                                                                                                                                                 | So                                                                                                                                              |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payments` treats a refund that is `pending` as done and publishes `payments.payment.refunded`.                                                       | The order would say "Refunded" while the provider still holds the money, against the spec. It waits for `succeeded` (decision 1).               |
+| A refund can answer `succeeded` and turn `failed` later (Stripe's test card 4000 0000 0000 5126); the money returns to our balance, not to the buyer. | Nobody would know today. An admin must (decision 2).                                                                                            |
+| A repeated idempotency key answers with the first result for a day, so sending a failed refund again gets the same failure.                           | Retrying on its own cannot fix it: a person refunds it at the provider, and its webhook closes the problem (decision 2).                        |
+| `charge_already_refunded` counts as done, but that earlier refund may itself be waiting.                                                              | The refund's own status is read instead of assumed.                                                                                             |
+| Refund webhooks and `payment_intent.payment_failed` name the provider's payment, not ours.                                                            | A refund is found by its stored id. For a refusal, ours travels in `payment_intent_data[metadata]` when the session opens.                      |
+| `reporting` keeps one refused payment per payment id, and a buyer may be refused three times on one page.                                             | Refusals are counted by message, each one once.                                                                                                 |
+| Problems says an unfinished refund "keeps being tried on its own", which is not true of a refused one.                                                | The sentence changes; the contract does not (decision 6).                                                                                       |
+| A cancelled event's waiting orders keep their payment pages open until the hold runs out.                                                             | `orders` ends them at once (decision 4). That also gives the e2e that is missing today, a page closed by its order, without waiting 10 minutes. |
+
+### Decisions this slice needs (proposed 2026-12-23, waiting for the owner)
+
+1. **An order says "Refunded" only when the provider says `succeeded`.** A `pending` refund leaves the payment `refunding` (migration 0005, with the refund's id). `refund.updated` and `refund.failed` move it, and the check for lost webhooks asks about it too: after 60 s, then once an hour, as a refund can take days.
+2. **A refund that fails, before or after it succeeded, is an admin's to fix, and is not retried by us.** `payments` publishes a new message, `payments.payment.refund_failed` v1 (order, payment, amount), read by `reporting` alone, and Problems lists it as an unfinished refund. The owner refunds it from the provider's dashboard; the webhook then settles it and it leaves the list. The buyer's order does not change: it already says the money is on its way.
+3. **Refused cards are counted, nothing more:** `payments.payment.attempt_refused` v1 (approved in the spec) carries the order, the payment and `declined`. The provider's detailed code stays out: some codes, such as a stolen card, are not to be told. Problems counts attempts, not buyers.
+4. **A cancelled event ends its waiting orders at once,** as `expired`, which closes their payment pages. Whoever paid just before is refunded, as today.
+5. **`psp-sandbox` learns three things:** Refuse sends its webhook; a refund can wait and then succeed, or succeed and then fail, chosen on its page by two actions no button shows (as `approve_silently`); and a refund can be read.
+6. **No HTTP contract changes.** Two message contracts are new (decisions 2 and 3). `refund_failed` is the one the spec had not foreseen.
+
+### Tasks
+
+- [ ] **c1, the stand-in learns refunds and refusals (ticketmesh, `psp-sandbox`).** Decision 5. Verify: `go test -race`; each new webhook signed and sent again until taken. Size: S.
+- [ ] **c2, refunded means refunded (ticketmesh, `payments`).** Decision 1: `refunding`, migration 0005, the two webhooks, the check. Verify: unit tests; on Postgres, 20 copies of a refund's webhook → one message, a webhook that beats our own write, a refund retried after its key was forgotten → one refund; the owner's `make test-payments-it`. Size: M.
+- [ ] **c3, a failed refund and a refused card reach Problems (ticketmesh, `payments` and `reporting`).** Decisions 2 and 3, both messages with schema, example and README. Verify: messages in any order, twice, and after a rebuild leave the same rows; the owner's `make test-payments-it` and `make test-reporting-it`. Size: M.
+- [ ] **c4, a cancelled event stops taking money (ticketmesh, `orders` and e2e).** Decision 4, and the slice's e2e: cancel with a page open → the page is closed; a refund that waits → `refunding`, then `refunded`; one that fails → in Problems; refuse → counted. Verify: the owner's `make test-orders-it` and `make e2e`. Size: M.
+- [ ] **c5, what admins and buyers see (TicketStudio).** Problems' sentence, en/es; the mock counts refusals, holds a refund and closes a cancelled event's pages; e2e on both stacks, axe at 0. Problems ships 63.9 KB of a 64 KB budget, so the sentence is replaced and not added. Verify: the owner's `npm run test:e2e`, then `E2E_GATEWAY=real npm run test:e2e`. Size: M.
+
+Order: c1 → c2 → c3 → c4; c5 after c4. Docs with each task: ADR 0016, architecture ("How a payment on the provider's page ends"), READMEs en/es, verified-facts.
+
+### Checkpoint (c)
+
+- [ ] CI of both repos green; contracts identical.
+- [ ] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
+- [ ] Measured on the real stack: 100 paid orders refunded through `psp-sandbox` (budget 30 s, as with tokens), and cancel → an open payment page closed.
+- [ ] Docs improved in both repos; review and follow-ups; slice (d) planned in detail with its decisions proposed.
+
+### Not verified yet
+
+- That Stripe's hosted page sends `payment_intent.payment_failed` for each refused card: its documentation says when the event occurs, not that this page causes it. Slice (d)'s manual run shows it.
 
 ## Slice (d), outline: Stripe's sandbox (P2)
 
