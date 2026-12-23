@@ -40,7 +40,7 @@ A buyer presses Pay, lands on the sample payment page, approves, and comes back 
 - [x] **a2, `psp-sandbox` (ticketmesh), with ADR 0016.** Built 2026-12-23; the owner's `make up` passed at `3007e3e` with every container healthy. The four calls, the page in both languages, the signed webhook with retries; Compose, CI's build cache and image scan.
   - Accept: the same idempotency key gives the same session; a used or expired session cannot be paid; a webhook refused with a 500 is sent again.
   - Verify: `go test -race ./...` in the sandbox; the owner's `make up` and a look at the page.
-- [x] **a3, `payments` behind the port (ticketmesh).** Built 2026-12-23; the owner's `make test-payments-it` is pending. The Stripe adapter over `httpx`, the token adapter behind `PAYMENTS_ALLOW_TOKENS`, `pending` (migration 0002), `action_required`, the webhook, a refund through the session's payment.
+- [x] **a3, `payments` behind the port (ticketmesh).** Built 2026-12-23; the owner's `make test-payments-it` passed, 120 tests. The Stripe adapter over `httpx`, the token adapter behind `PAYMENTS_ALLOW_TOKENS`, `pending` (migration 0002), `action_required`, the webhook, a refund through the session's payment.
   - Accept: a live key stops the service at start; an altered body, a wrong secret and an old timestamp are 400 and touch no table; a message delivered twice opens one session.
   - Verify: unit and contract tests in the sandbox; the owner's `make test-payments-it`.
 - [ ] **a4, `orders` with C27 (ticketmesh).** The request, the link stored on the order (migration 0010), `action_required` consumed, `payable`, the error's order id; `payments`' sidecar and the gateway's `/v1/payments` route.
