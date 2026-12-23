@@ -10,12 +10,13 @@ flowchart TB
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
             msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data;<br/>a few places for the address search</sub>"]
             mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
-            mockpay["<b>Mock payment page</b><br/><sub>[Container: Node http server, port 4179]<br/>stands in for the provider's page (C27);<br/>checkout uses it from F7 a5</sub>"]
+            mockpay["<b>Mock payment page</b><br/><sub>[Container: Node http server, port 4179]<br/>stands in for the provider's page (C27)</sub>"]
         end
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
     osm["<b>OpenStreetMap</b><br/><sub>[External system]<br/>map tiles; Nominatim's address search</sub>"]
+    psp["<b>Payment provider's page</b><br/><sub>[External; ticketmesh's psp-sandbox locally]<br/>takes the payment and sends the buyer back</sub>"]
 
     buyer -->|uses| client
     member -->|uses| client
@@ -25,7 +26,8 @@ flowchart TB
     bff -->|HTTPS, JSON, bearer token from the cookie| tm
     client -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| tm
     client -.->|HTTPS, images: map tiles,<br/>venue pages only, when the map opens| osm
+    client -->|HTTPS: sent there by Pay (C27)| psp
     bff -.->|HTTPS, JSON: address search, Studio only,<br/>1 call a second, cached a day| osm
     bff -.->|in process, instead of HTTPS| msw
     client -.->|WebSocket, instead of the gateway's| mockws
-    client -.->|HTTP: pay on the provider's page, F7 a5| mockpay
+    client -.->|HTTP: pay, instead of the provider's page| mockpay

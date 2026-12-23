@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-23 (F7 task a1: the mock's payment page, C27, in the containers view; F6 tasks d5 to d7: a business's Sales and the console's Reports and Problems, C26, and the audit log's three lists, C24, in the BFF's view; F6 tasks c5 and c6: Cancel and its refunds, C23, and the buyer's side, C25, in the BFF's view; F6 slice b: the console's events, C21, C22 and C24, and the Studio for members only in the BFF's view; F6 slice a: the admin in the containers view, `/admin` and C20 in the BFF's view; F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the containers', the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-23 (F7 task a5: the provider's page, C27, in the containers and checkout views; F6 tasks d5 to d7: a business's Sales and the console's Reports and Problems, C26, and the audit log's three lists, C24, in the BFF's view; F6 tasks c5 and c6: Cancel and its refunds, C23, and the buyer's side, C25, in the BFF's view; F6 slice b: the console's events, C21, C22 and C24, and the Studio for members only in the BFF's view; F6 slice a: the admin in the containers view, `/admin` and C20 in the BFF's view; F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the containers', the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -31,12 +31,13 @@ flowchart TB
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
             msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data;<br/>a few places for the address search</sub>"]
             mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
-            mockpay["<b>Mock payment page</b><br/><sub>[Container: Node http server, port 4179]<br/>stands in for the provider's page (C27);<br/>checkout uses it from F7 a5</sub>"]
+            mockpay["<b>Mock payment page</b><br/><sub>[Container: Node http server, port 4179]<br/>stands in for the provider's page (C27)</sub>"]
         end
     end
 
     tm["<b>ticketmesh gateway</b><br/><sub>[Software system]<br/>see ticketmesh's level 2</sub>"]
     osm["<b>OpenStreetMap</b><br/><sub>[External system]<br/>map tiles; Nominatim's address search</sub>"]
+    psp["<b>Payment provider's page</b><br/><sub>[External; ticketmesh's psp-sandbox locally]<br/>takes the payment and sends the buyer back</sub>"]
 
     buyer -->|uses| client
     member -->|uses| client
@@ -46,13 +47,14 @@ flowchart TB
     bff -->|HTTPS, JSON, bearer token from the cookie| tm
     client -.->|WebSocket: an order with a single-use ticket,<br/>an event's public channel| tm
     client -.->|HTTPS, images: map tiles,<br/>venue pages only, when the map opens| osm
+    client -->|HTTPS: sent there by Pay (C27)| psp
     bff -.->|HTTPS, JSON: address search, Studio only,<br/>1 call a second, cached a day| osm
     bff -.->|in process, instead of HTTPS| msw
     client -.->|WebSocket, instead of the gateway's| mockws
-    client -.->|HTTP: pay on the provider's page, F7 a5| mockpay
+    client -.->|HTTP: pay, instead of the provider's page| mockpay
 ```
 
-The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened. The BFF calls one origin besides the gateway: OpenStreetMap's Nominatim, for the picker's address search (F4 b5), from `/studio/geocode` only. Its usage policy asks for at most one request a second, an identifying User-Agent, answers cached on our side and no autocomplete, so the BFF keeps one call a second per server instance (on Vercel each instance keeps its own; accepted at a portfolio's traffic), caches answers for a day, and the picker searches only on a button or Enter. The e2e never calls it: the mock answers instead, and the search tests skip against ticketmesh.
+The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3) (Pay also sends the buyer to the payment provider's page, see checkout below): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened. The BFF calls one origin besides the gateway: OpenStreetMap's Nominatim, for the picker's address search (F4 b5), from `/studio/geocode` only. Its usage policy asks for at most one request a second, an identifying User-Agent, answers cached on our side and no autocomplete, so the BFF keeps one call a second per server instance (on Vercel each instance keeps its own; accepted at a portfolio's traffic), caches answers for a day, and the picker searches only on a button or Enter. The e2e never calls it: the mock answers instead, and the search tests skip against ticketmesh.
 
 **The edge-cache boundary:**
 
@@ -156,7 +158,7 @@ sequenceDiagram
 
 ## Dynamic view: checkout
 
-A signed-in buyer with a hold pays with the approved sample card and sees "Paid" without a reload (S5, S6). Since F5 slice (c) checkout shows the price ticketmesh sets: with a code a referral link left for the event, the BFF asks `orders` for a quote and the order carries the total the page showed, so a buyer is never charged another (C18). TicketStudio never computes a price; `src/lib/server/checkout-price.ts` only reads the cookie, builds the order and reads a `price_changed` refusal.
+A signed-in buyer with a hold presses Pay, pays on the provider's own page and comes back to an order that says "Paid" without a reload (S5, S6, C27). TicketStudio never sees a card. Since F5 slice (c) checkout shows the price ticketmesh sets: with a code a referral link left for the event, the BFF asks `orders` for a quote and the order carries the total the page showed, so a buyer is never charged another (C18). TicketStudio never computes a price; `src/lib/server/checkout-price.ts` only reads the cookie, builds the order and reads a `price_changed` refusal.
 
 ```mermaid
 sequenceDiagram
@@ -164,6 +166,7 @@ sequenceDiagram
     actor B as Browser app
     participant S as BFF
     participant G as ticketmesh gateway
+    participant P as Provider's payment page
 
     B->>S: GET /checkout/{holdId}
     S->>G: GET /v1/inventory/holds/{id}
@@ -173,14 +176,24 @@ sequenceDiagram
     end
     S->>B: checkout: the price lines, the total to pay
     B->>S: POST /checkout/{holdId}?/pay (form action, with the total shown)
-    S->>G: POST /v1/orders {holdId, paymentToken, referralCode, expectedTotalCents},<br/>Idempotency-Key from buyer, hold, card, attempt
+    S->>G: POST /v1/orders {holdId, checkout: {returnUrl, locale}, referralCode,<br/>expectedTotalCents}, Idempotency-Key from buyer, hold, page, attempt
     alt the price is the one shown
-        G->>S: 201 awaiting_payment (a total of 0: paid at once, no card)
+        G->>S: 201 awaiting_payment (a total of 0: paid at once, straight to the order)
     else the code was turned off or ran out meanwhile
         G->>S: 409 price_changed, the new quote
         S->>B: checkout again: the new total to confirm
     end
-    S->>B: 303 to /orders/{id}
+    loop every 100 ms, up to 3 s
+        S->>G: GET /v1/orders/{id}
+        G->>S: payment.url once the page is ready
+    end
+    alt the link is on PAYMENTS_ORIGIN
+        S->>B: 303 to the provider's page
+        B->>P: approve, refuse, or leave
+        P->>B: 303 to /orders/{id}?payment=done (a hint, never a proof)
+    else no link in time, or one to another origin (logged, never followed)
+        S->>B: 303 to /orders/{id}
+    end
     B->>S: GET /orders/{id}
     S->>G: GET /v1/orders/{id}
     G->>S: 200 awaiting_payment
@@ -196,6 +209,14 @@ sequenceDiagram
 ```
 
 The same form sent twice carries the same Idempotency-Key, so ticketmesh answers with the order it already has, and a buyer is never charged twice. A quote that does not answer in time leaves checkout with the hold's own price; if ticketmesh then prices the code after all, the order is refused with the new price to confirm, never charged silently.
+
+What the provider's page adds (F7 slice a, `src/lib/server/payment-link.ts`):
+
+- **One origin.** A buyer is sent only to `PAYMENTS_ORIGIN` (the mock's page with `MOCK_GATEWAY`). A link to any other origin is not followed: the order's page takes over and an error is logged without the link, since whoever holds it can pay.
+- **The CSP.** Browsers apply `form-action` to the redirect after a form post, so checkout, and no other page, adds that origin to it. It matters without JavaScript, when Pay is a native post; with it, Pay is a `fetch` and the browser then navigates.
+- **Leaving is not losing.** An order that waits for its buyer shows the time left on the hold and "Continue to payment". My tickets marks it "Payment pending", and Pay on its hold goes to that order. A second Pay on the same hold does too (409 `order_in_progress`).
+- **Coming back proves nothing.** `?payment=done` only changes the words from "waiting for your payment" to "paying"; "Paid" comes from the order.
+- **Nothing pushes "your page is ready"**, so an order without its link asks every 3 s. Without JavaScript the page reloads itself every 3 s until there is something to do.
 
 ## Dynamic view: a cancelled event reaches its buyers
 

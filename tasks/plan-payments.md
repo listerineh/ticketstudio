@@ -46,13 +46,13 @@ A buyer presses Pay, lands on the sample payment page, approves, and comes back 
 - [x] **a4, `orders` with C27 (ticketmesh).** Built 2026-12-23; the owner's `make test-orders-it` (252 tests) and `make e2e` passed, the new case included. The request, the link stored on the order (migration 0010), `action_required` consumed, `payable`, the error's order id; `payments`' sidecar and the gateway's `/v1/payments` route.
   - Accept: a link that comes after the order ended is ignored; another buyer never sees it; it is in no log.
   - Verify: unit and contract tests in the sandbox; the owner's `make test-orders-it`, then `make e2e` with a new case: place, open the page, approve, paid; and refuse, approve, paid.
-- [ ] **a5, checkout and the order (TicketStudio).** One Pay button and what happens next; the wait and the redirect; the order's "Waiting for your payment", its time left and "Continue to payment"; "Payment pending" in My tickets; en/es. The sample cards leave.
+- [x] **a5, checkout and the order (TicketStudio).** Built 2026-12-23, tested in the sandbox; its e2e is a6. One Pay button and what happens next; the wait and the redirect; the order's "Waiting for your payment", its time left and "Continue to payment"; "Payment pending" in My tickets; en/es. The sample cards leave.
   - Accept: works without JavaScript; the seats and price survive leaving and coming back; a link to another origin is never followed.
-  - Verify: `npm run check`, unit tests; checkout ≤ 64 KB and the order page ≤ 64 KB (61.8 and 58.8 today).
+  - Verify: `npm run check`, unit tests; checkout ≤ 64 KB and the order page ≤ 64 KB (61.8 and 58.8 before; **60.7 and 59.9** after).
 - [ ] **a6, the suites pay on the page (TicketStudio).** One `payOnPage` helper replaces the card radios in the eight test files that use them; `tests/payments.e2e.ts` covers approve, refuse then approve, leave and continue, and no JavaScript; axe on checkout and the waiting order in both themes and languages.
   - Verify: the owner's `npm run test:e2e`, then `E2E_GATEWAY=real npm run test:e2e`.
 
-Order: a1, then a2 → a3 → a4, then a5 → a6. Each leaves both stacks working: until a5 lands, TicketStudio keeps paying with the sample cards.
+Order: a1, then a2 → a3 → a4, then a5 → a6. Each leaves both stacks working: until a5 lands, TicketStudio keeps paying with the sample cards. a5 and a6 are pushed together: between them the e2e still look for the cards.
 
 ### Checkpoint (a)
 

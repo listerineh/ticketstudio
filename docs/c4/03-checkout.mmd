@@ -3,6 +3,7 @@ sequenceDiagram
     actor B as Browser app
     participant S as BFF
     participant G as ticketmesh gateway
+    participant P as Provider's payment page
 
     B->>S: GET /checkout/{holdId}
     S->>G: GET /v1/inventory/holds/{id}
@@ -12,14 +13,24 @@ sequenceDiagram
     end
     S->>B: checkout: the price lines, the total to pay
     B->>S: POST /checkout/{holdId}?/pay (form action, with the total shown)
-    S->>G: POST /v1/orders {holdId, paymentToken, referralCode, expectedTotalCents},<br/>Idempotency-Key from buyer, hold, card, attempt
+    S->>G: POST /v1/orders {holdId, checkout: {returnUrl, locale}, referralCode,<br/>expectedTotalCents}, Idempotency-Key from buyer, hold, page, attempt
     alt the price is the one shown
-        G->>S: 201 awaiting_payment (a total of 0: paid at once, no card)
+        G->>S: 201 awaiting_payment (a total of 0: paid at once, straight to the order)
     else the code was turned off or ran out meanwhile
         G->>S: 409 price_changed, the new quote
         S->>B: checkout again: the new total to confirm
     end
-    S->>B: 303 to /orders/{id}
+    loop every 100 ms, up to 3 s
+        S->>G: GET /v1/orders/{id}
+        G->>S: payment.url once the page is ready
+    end
+    alt the link is on PAYMENTS_ORIGIN
+        S->>B: 303 to the provider's page
+        B->>P: approve, refuse, or leave
+        P->>B: 303 to /orders/{id}?payment=done (a hint, never a proof)
+    else no link in time, or one to another origin (logged, never followed)
+        S->>B: 303 to /orders/{id}
+    end
     B->>S: GET /orders/{id}
     S->>G: GET /v1/orders/{id}
     G->>S: 200 awaiting_payment
