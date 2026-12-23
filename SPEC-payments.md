@@ -15,9 +15,9 @@ Success looks like this:
 - [x] A buyer presses Pay, pays on the provider's page and comes back to an order that says "Paid", with and without JavaScript.
 - [ ] A buyer whose bank asks for 3-D Secure completes it there and comes back to a paid order.
 - [x] A buyer who leaves the provider's page finds the order waiting, with the time left and a way back to pay, until the hold runs out.
-- [ ] A payment that lands after the hold ran out is refunded, and the order says so.
-- [ ] A forged, altered or old webhook changes nothing; the same webhook 20 times at once has one effect.
-- [ ] A webhook that never arrives leaves no buyer charged without seats or a refund.
+- [x] A payment that lands after the hold ran out is refunded, and the order says so.
+- [x] A forged, altered or old webhook changes nothing; the same webhook 20 times at once has one effect.
+- [x] A webhook that never arrives leaves no buyer charged without seats or a refund.
 - [ ] A cancelled event refunds its orders through the provider.
 - [x] No card number reaches TicketStudio or ticketmesh.
 - [x] Everything runs locally and in CI with no account, no key and no network.
