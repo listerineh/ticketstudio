@@ -21,6 +21,16 @@ export const variables = defineEnvVars({
 			return port;
 		}
 	},
+	MOCK_PAYMENTS_PORT: {
+		description:
+			"Port of the mock's sample payment page (with MOCK_GATEWAY, F7 slice a). Playwright uses its own, so a dev server can keep 4179.",
+		schema: (value) => {
+			const port = Number(value || 4179);
+			if (!Number.isInteger(port) || port < 1 || port > 65535)
+				throw new Error(`MOCK_PAYMENTS_PORT must be a port, got ${value}`);
+			return port;
+		}
+	},
 	MOCK_HOLD_TTL_SECONDS: {
 		description:
 			'How long a mock hold lasts (with MOCK_GATEWAY), 600 like ticketmesh. The lapse e2e uses a few seconds.',

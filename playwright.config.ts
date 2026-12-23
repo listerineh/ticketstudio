@@ -18,6 +18,7 @@ export default defineConfig({
 					GATEWAY_URL: 'http://gateway.mock',
 					MOCK_GATEWAY: '1',
 					MOCK_NOTIFIER_PORT: '4176',
+					MOCK_PAYMENTS_PORT: '4180',
 					// My tickets and the Studio page by 2 here, so a few rows make a second page.
 					ORDERS_PAGE_SIZE: '2',
 					STUDIO_PAGE_SIZE: '2'

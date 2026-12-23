@@ -962,19 +962,41 @@ export type ActiveHolds = z.infer<typeof ActiveHolds>;
 const paymentToken = z.string().regex(/^tok_[a-z0-9_]{1,32}$/);
 
 /**
+ * Where the provider's page sends the buyer back, and its language (C27). `{orderId}` stands
+ * where the new order's id goes. `payments` only follows the origins on its own list.
+ */
+export const HostedCheckout = z.strictObject({
+	returnUrl: z
+		.string()
+		.max(300)
+		.regex(/^https?:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?\/[^\s{}?#]*\{orderId\}[^\s{}?#]*$/),
+	locale: z.enum(['en', 'es'])
+});
+export type HostedCheckout = z.infer<typeof HostedCheckout>;
+/** The least a card is charged, in cents (C27): 1 to 49 is 422 `amount_too_small`. */
+export const MIN_CHARGE_CENTS = 50;
+
+/**
  * An order is placed one of two ways, never both (ticketmesh answers 400 to extra fields):
  * from the buyer's own hold, which the checkout pays (C5), or for seats, held by the order
  * itself (the original saga).
  */
-export const OrderFromHold = z.strictObject({
-	holdId: uuid,
-	/** Required unless the order's total is 0 (a free order, F5 slice c decision 6): 422 `payment_required`. */
-	paymentToken: paymentToken.optional(),
-	/** The referral code remembered for the hold's event (C18); unknown, off or another event's is ignored. */
-	referralCode: ReferralCode.optional(),
-	/** The total the buyer was shown (C18, decision 2): a different price is 409 `price_changed`. */
-	expectedTotalCents: cents.optional()
-});
+export const OrderFromHold = z
+	.strictObject({
+		holdId: uuid,
+		/**
+		 * One of these two unless the order's total is 0 (a free order, F5 slice c decision 6):
+		 * 422 `payment_required`. Both together is a 400.
+		 */
+		paymentToken: paymentToken.optional(),
+		/** Pay on the provider's page (C27, F7 slice a): the order then waits, with a link to it. */
+		checkout: HostedCheckout.optional(),
+		/** The referral code remembered for the hold's event (C18); unknown, off or another event's is ignored. */
+		referralCode: ReferralCode.optional(),
+		/** The total the buyer was shown (C18, decision 2): a different price is 409 `price_changed`. */
+		expectedTotalCents: cents.optional()
+	})
+	.refine((o) => !(o.paymentToken && o.checkout), 'a card token or the checkout, not both');
 export type OrderFromHold = z.infer<typeof OrderFromHold>;
 
 /** `POST /v1/orders/quote` (C18): what an order from this hold would cost, reserving nothing. */
@@ -1044,6 +1066,13 @@ export const OrderRefund = z.object({
 });
 export type OrderRefund = z.infer<typeof OrderRefund>;
 
+/**
+ * The way to pay a waiting order (C27, F7 slice a): the provider's page and until when, which is
+ * the hold's expiry. Whoever has the link can pay, so only the order's buyer reads it.
+ */
+export const OrderPayment = z.object({ url: z.url(), expiresAt: timestamp });
+export type OrderPayment = z.infer<typeof OrderPayment>;
+
 export const Order = z.object({
 	orderId: uuid,
 	status: OrderStatus,
@@ -1069,13 +1098,23 @@ export const Order = z.object({
 	createdAt: timestamp,
 	event: OrderEvent.nullable().optional(),
 	/** On an order `refunding` or `refunded`; absent before F6 slice (c). */
-	refund: OrderRefund.nullable().optional()
+	refund: OrderRefund.nullable().optional(),
+	/** While it waits for the buyer on the provider's page (C27); null or absent otherwise. */
+	payment: OrderPayment.nullable().optional()
 });
 export type Order = z.infer<typeof Order>;
 
+/** An order in the list (C6): `payable` when it has a payment to finish (C27), never the link. */
+export const OrderListItem = Order.omit({ payment: true }).extend({
+	payable: z.boolean().optional()
+});
+export type OrderListItem = z.infer<typeof OrderListItem>;
+/** `details` of a 409 `order_in_progress` (C27): the order that is already paying the hold. */
+export const OrderInProgress = z.object({ orderId: uuid });
+
 /** The caller's orders, newest first (C6, S7): a page, and the cursor of the next one or null. */
 export const OrderPage = z.object({
-	items: z.array(Order),
+	items: z.array(OrderListItem),
 	nextCursor: z.string().min(1).nullable()
 });
 export type OrderPage = z.infer<typeof OrderPage>;

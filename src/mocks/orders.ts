@@ -18,16 +18,24 @@
  * `refunded` a moment later, and the buyer hears it once, with the admin's reason. An order paid
  * while the event is being cancelled is refunded too; a free one has no money to wait for.
  *
+ * An order may instead be paid on the provider's page (C27, F7 slice a; `payments.ts` serves it):
+ * it waits with a link until the buyer approves there, or expires when its hold ends. An approval
+ * that lands after the hold is refunded, as ticketmesh's saga does (`hold_lapsed`).
+ *
  * Every outcome is told to `reporting.ts` (C26, F6 slice d), as ticketmesh's messages do.
  */
-import type {
-	EventRefunds,
-	Hold,
-	Notification,
-	Order,
-	OrderFromHold,
-	OrderQuote,
-	OrderQuoteInput
+import {
+	type EventRefunds,
+	type Hold,
+	type HostedCheckout,
+	MIN_CHARGE_CENTS,
+	type Notification,
+	type Order,
+	type OrderFromHold,
+	type OrderListItem,
+	type OrderQuote,
+	type OrderQuoteInput,
+	type OrderRefund
 } from '#lib/api/schemas.js';
 import { cancellationOf, publicEvent } from './catalog.js';
 import { confirmHold, getHold } from './holds.js';
@@ -54,14 +62,27 @@ interface MockOrder {
 	request: string;
 	paymentToken: string | undefined;
 	timer?: ReturnType<typeof setTimeout>;
+	/** Paid on the provider's page: the session there, `open` once its link is out. */
+	checkout?: HostedCheckout & {
+		sessionId: string;
+		open: boolean;
+		approved: boolean;
+		lapse?: ReturnType<typeof setTimeout>;
+	};
 }
 
 const orders = new Map<string, MockOrder>();
 /** How long a payment takes; `null` settles only on `settleOrders()` (unit tests). */
 let settleMs: number | null = 300;
+/** Where the payment page is served; its server says so when it starts. */
+let paymentOrigin = 'http://localhost:4179';
+export const setPaymentOrigin = (origin: string) => (paymentOrigin = origin);
 
 export function resetOrders(options: { settleMs?: number | null } = {}) {
-	for (const o of orders.values()) clearTimeout(o.timer);
+	for (const o of orders.values()) {
+		clearTimeout(o.timer);
+		clearTimeout(o.checkout?.lapse);
+	}
 	orders.clear();
 	resetReporting();
 	settleMs = options.settleMs === undefined ? 300 : options.settleMs;
@@ -72,7 +93,8 @@ type HoldProblem = { kind: 'hold_not_found' | 'hold_expired' | 'hold_not_active'
 export type OrderResult =
 	| { kind: 'created' | 'replayed'; order: Order }
 	| HoldProblem
-	| { kind: 'order_in_progress' | 'key_reused' | 'payment_required' }
+	| { kind: 'key_reused' | 'payment_required' | 'amount_too_small' }
+	| { kind: 'order_in_progress'; orderId: string }
 	| { kind: 'price_changed'; quote: OrderQuote };
 
 /** The buyer's hold, if it can still be priced and paid. */
@@ -120,26 +142,30 @@ export function placeOrderFromHold(buyerId: string, key: string, body: OrderFrom
 		body.holdId,
 		body.paymentToken,
 		body.referralCode,
-		body.expectedTotalCents
+		body.expectedTotalCents,
+		Boolean(body.checkout)
 	]);
 	const previous = [...orders.values()].find((o) => o.buyerId === buyerId && o.key === key);
 	if (previous) {
 		return previous.request === request
-			? { kind: 'replayed', order: previous.order }
+			? { kind: 'replayed', order: view(previous) }
 			: { kind: 'key_reused' };
 	}
 
 	const hold = heldBy(buyerId, body.holdId);
 	if ('kind' in hold) return hold;
-	const paying = [...orders.values()].some(
+	const paying = [...orders.values()].find(
 		(o) => o.order.holdId === hold.holdId && o.order.status === 'awaiting_payment'
 	);
-	if (paying) return { kind: 'order_in_progress' };
+	if (paying) return { kind: 'order_in_progress', orderId: paying.order.orderId };
 
 	const quote = priceOf(hold, body.referralCode);
 	if (body.expectedTotalCents !== undefined && body.expectedTotalCents !== quote.totalCents)
 		return { kind: 'price_changed', quote };
-	if (quote.totalCents > 0 && !body.paymentToken) return { kind: 'payment_required' };
+	if (quote.totalCents > 0 && !body.paymentToken && !body.checkout)
+		return { kind: 'payment_required' };
+	if (body.checkout && quote.totalCents > 0 && quote.totalCents < MIN_CHARGE_CENTS)
+		return { kind: 'amount_too_small' };
 
 	const mock: MockOrder = {
 		order: orderFor(hold, quote),
@@ -154,13 +180,95 @@ export function placeOrderFromHold(buyerId: string, key: string, body: OrderFrom
 	if (quote.totalCents === 0) {
 		// A free order skips the card: the hold is confirmed now (decision 6).
 		settle(mock);
-		return { kind: 'created', order: mock.order };
+		return { kind: 'created', order: view(mock) };
+	}
+	if (body.checkout) {
+		// The link comes a moment after the order, as from ticketmesh's `payments`.
+		const order = view(mock);
+		openSession(mock, body.checkout);
+		return { kind: 'created', order };
 	}
 	if (settleMs !== null) {
 		const ms = body.paymentToken === 'tok_flaky' ? settleMs * 3 : settleMs;
 		mock.timer = setTimeout(() => settle(mock), ms);
 	}
-	return { kind: 'created', order: mock.order };
+	return { kind: 'created', order: view(mock) };
+}
+
+/** The order as its buyer reads it: with the way to pay while it waits for that (C27). */
+function view(o: MockOrder): Order {
+	const payment =
+		o.checkout?.open && o.order.status === 'awaiting_payment' && o.order.holdExpiresAt
+			? {
+					url: `${paymentOrigin}/pay/${o.checkout.sessionId}`,
+					expiresAt: o.order.holdExpiresAt
+				}
+			: null;
+	return { ...o.order, payment };
+}
+
+function openSession(o: MockOrder, asked: HostedCheckout) {
+	const checkout = { ...asked, sessionId: crypto.randomUUID(), open: false, approved: false };
+	o.checkout = checkout;
+	if (settleMs === null) {
+		checkout.open = true;
+		return;
+	}
+	o.timer = setTimeout(() => (checkout.open = true), settleMs / 3);
+	// Its buyer hears that it expired with its hold, as ticketmesh's sweeper tells.
+	const left = Date.parse(o.order.holdExpiresAt ?? '') - Date.now();
+	o.checkout.lapse = setTimeout(() => lapse(o), left + 50);
+	o.checkout.lapse.unref();
+}
+
+/** An order waiting on the page ends with its hold: lapsed, released, or its event cancelled. */
+function lapse(o: MockOrder) {
+	const { order, checkout } = o;
+	if (!checkout || checkout.approved || order.status !== 'awaiting_payment' || !order.holdId)
+		return;
+	if (getHold(order.holdId, o.buyerId)?.status === 'held') return;
+	clearTimeout(checkout.lapse);
+	o.order = { ...order, status: 'expired' };
+	releaseRedemption(order.orderId);
+	tell(o, 'expired');
+}
+
+export interface PaymentSession {
+	locale: HostedCheckout['locale'];
+	/** The order's page, with its id in place. */
+	returnUrl: string;
+	eventName: string;
+	totalCents: number;
+	currency: string;
+	/** Whether it still takes a payment. */
+	open: boolean;
+}
+
+const bySession = (id: string) => [...orders.values()].find((o) => o.checkout?.sessionId === id);
+
+/** What the provider's page shows for a session; null for one that does not exist. */
+export function paymentSession(id: string): PaymentSession | null {
+	const o = bySession(id);
+	if (!o?.checkout) return null;
+	lapse(o);
+	return {
+		locale: o.checkout.locale,
+		returnUrl: o.checkout.returnUrl.replace('{orderId}', o.order.orderId),
+		eventName: o.order.event?.name ?? '',
+		totalCents: o.order.totalCents ?? 0,
+		currency: o.order.currency ?? 'USD',
+		open: !o.checkout.approved && o.order.status === 'awaiting_payment'
+	};
+}
+
+/** The buyer approved on the page; the order hears it a moment later. False when it is closed. */
+export function approvePayment(id: string): boolean {
+	const o = bySession(id);
+	if (!o?.checkout || !paymentSession(id)?.open) return false;
+	o.checkout.approved = true;
+	clearTimeout(o.checkout.lapse);
+	if (settleMs !== null) o.timer = setTimeout(() => settle(o), settleMs);
+	return true;
 }
 
 function orderFor(hold: Hold, quote: OrderQuote): Order {
@@ -201,7 +309,9 @@ function snapshotOf(eventId: string): Order['event'] {
 /** A buyer's own order; anyone else's reads as not found. */
 export function getOrder(id: string, buyerId: string): Order | null {
 	const o = orders.get(id);
-	return o && o.buyerId === buyerId ? o.order : null;
+	if (!o || o.buyerId !== buyerId) return null;
+	lapse(o);
+	return view(o);
 }
 
 /**
@@ -209,7 +319,7 @@ export function getOrder(id: string, buyerId: string): Order | null {
  * the last order's creation time and id, so a page never repeats or skips an order that
  * arrived between pages. Base64url of `[createdAt, orderId]`.
  */
-const cursorOf = (o: Order) =>
+const cursorOf = (o: OrderListItem) =>
 	Buffer.from(JSON.stringify([o.createdAt, o.orderId])).toString('base64url');
 
 function readCursor(cursor: string): [string, string] | null {
@@ -227,7 +337,7 @@ function readCursor(cursor: string): [string, string] | null {
 }
 
 /** Newest first; orders made in the same millisecond by id, also descending. */
-const newerFirst = (a: Order, b: Order) =>
+const newerFirst = (a: OrderListItem, b: OrderListItem) =>
 	b.createdAt.localeCompare(a.createdAt) || b.orderId.localeCompare(a.orderId);
 
 /**
@@ -239,12 +349,16 @@ export function listOrders(
 	buyerId: string,
 	limit: number,
 	cursor: string | null
-): { items: Order[]; nextCursor: string | null } | null {
+): { items: OrderListItem[]; nextCursor: string | null } | null {
 	const after = cursor === null ? null : readCursor(cursor);
 	if (cursor !== null && !after) return null;
 	const mine = [...orders.values()]
 		.filter((o) => o.buyerId === buyerId)
-		.map((o) => o.order)
+		.map((o): OrderListItem => {
+			lapse(o);
+			// Never the link: whoever has it can pay (C27).
+			return { ...o.order, payable: view(o).payment !== null };
+		})
 		.sort(newerFirst)
 		.filter(
 			(o) => !after || o.createdAt < after[0] || (o.createdAt === after[0] && o.orderId < after[1])
@@ -278,10 +392,10 @@ export function eventRefunds(eventId: string): EventRefunds {
 	return { orders: paid + refunded + inProgress, refunded, inProgress };
 }
 
-function startRefund(o: MockOrder) {
+function startRefund(o: MockOrder, cause: OrderRefund['cause'] = 'event_cancelled') {
 	const refund = {
-		cause: 'event_cancelled' as const,
-		message: cancellationOf(o.order.eventId) ?? null
+		cause,
+		message: cause === 'event_cancelled' ? (cancellationOf(o.order.eventId) ?? null) : null
 	};
 	o.order = { ...o.order, status: 'refunding', refund };
 	if (o.order.totalCents === 0) return finishRefund(o);
@@ -301,8 +415,10 @@ function settle(o: MockOrder) {
 	clearTimeout(o.timer);
 	const { order } = o;
 	if (order.status !== 'awaiting_payment' || !order.holdId) return;
+	if (o.checkout && !o.checkout.approved) return; // still on the provider's page
 	const free = order.totalCents === 0;
-	const approved = free || o.paymentToken === 'tok_ok' || o.paymentToken === 'tok_flaky';
+	const approved =
+		free || o.checkout || o.paymentToken === 'tok_ok' || o.paymentToken === 'tok_flaky';
 	let kind: Notification['kind'];
 	let reason: Notification['reason'];
 	if (!approved) {
@@ -321,6 +437,12 @@ function settle(o: MockOrder) {
 		o.order = { ...order, paymentId: crypto.randomUUID() };
 		releaseRedemption(order.orderId);
 		startRefund(o);
+		return;
+	} else if (o.checkout) {
+		// Paid on the page as the hold ran out: the money goes back.
+		o.order = { ...order, paymentId: crypto.randomUUID() };
+		releaseRedemption(order.orderId);
+		startRefund(o, 'hold_lapsed');
 		return;
 	} else {
 		// The hold lapsed while the card was being charged.

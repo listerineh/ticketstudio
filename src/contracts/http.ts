@@ -47,6 +47,7 @@ import {
 	NotificationList,
 	Order,
 	OrderFromHold,
+	OrderInProgress,
 	OrderQuote,
 	OrderQuoteInput,
 	OrderChannelMessage,
@@ -654,10 +655,10 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'orders.order',
-		contract: 'C5, C18',
+		contract: 'C5, C18, C27',
 		sentBy: ['POST /v1/orders → 201 or 200', 'GET /v1/orders/{id} → 200'],
 		description:
-			'An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null. From F6 b5a an order also carries `event`, its event as it was when placed (name, date, venue and city), so an unpublished event is still named; null when catalog did not answer in time and on orders placed before it. From F6 slice (c) an order `refunding` or `refunded` says why in `refund`: `event_cancelled`, with the reason the admin gave as `message`, or `hold_lapsed`, with none.',
+			"An order, placed from a hold (C5) or for seats; 200 when the same Idempotency-Key placed it before. From slice c of F5 (C18) an order from a hold also carries its price frozen at placement: `subtotalCents`, `discountCents` and `referral` (the code that brought it, discounted or not, or null); `totalCents` stays the amount to pay. A free order (total 0) is `paid` at once with `paymentId` null. From F6 b5a an order also carries `event`, its event as it was when placed (name, date, venue and city), so an unpublished event is still named; null when catalog did not answer in time and on orders placed before it. From F6 slice (c) an order `refunding` or `refunded` says why in `refund`: `event_cancelled`, with the reason the admin gave as `message`, or `hold_lapsed`, with none. From F7 slice (a) an order waiting for its buyer on the provider's page carries `payment`, the page and until when (C27), read by its buyer alone; null otherwise, and in the 201, since the link comes a moment later.",
 		schema: Order,
 		example: {
 			...sample.order,
@@ -674,14 +675,14 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'orders.order-from-hold',
-		contract: 'C5, C18',
+		contract: 'C5, C18, C27',
 		sentBy: ['POST /v1/orders (request body, with an Idempotency-Key header)'],
 		description:
-			"An order that pays the buyer's own hold. `paymentToken` may be left out only when the total is 0 (otherwise 422 `payment_required`). `referralCode` is the code TicketStudio remembered for the hold's event: unknown, off or another event's is ignored, never an error. `expectedTotalCents` is the total the buyer was shown: when ticketmesh's price differs, the order is refused with 409 `price_changed` and the new quote (error.price-changed).",
+			"An order that pays the buyer's own hold. `paymentToken` may be left out only when the total is 0 (otherwise 422 `payment_required`), or with `checkout` (C27) in its place: the buyer then pays on the provider's page, the order waits with a link in `payment`, and both fields together are a 400. `checkout.returnUrl` is where that page sends the buyer back, with `{orderId}` where the id goes and an origin on `payments`' own list; a finished payment comes back with `?payment=done` added, a hint and never a proof. A total of 1 to 49 cents is 422 `amount_too_small`; a free order ignores `checkout`. `referralCode` is the code TicketStudio remembered for the hold's event: unknown, off or another event's is ignored, never an error. `expectedTotalCents` is the total the buyer was shown: when ticketmesh's price differs, the order is refused with 409 `price_changed` and the new quote (error.price-changed).",
 		schema: OrderFromHold,
 		example: {
 			holdId: sample.hold.holdId,
-			paymentToken: 'tok_ok',
+			checkout: { returnUrl: 'http://localhost:4173/es/orders/{orderId}', locale: 'es' },
 			referralCode: sampleReferral.code,
 			expectedTotalCents: quote.totalCents
 		}
@@ -706,11 +707,12 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 	},
 	{
 		name: 'orders.order-page',
-		contract: 'C6',
+		contract: 'C6, C27',
 		sentBy: ['GET /v1/orders → 200'],
-		description: "The caller's orders, newest first, and the cursor of the next page or null.",
+		description:
+			"The caller's orders, newest first, and the cursor of the next page or null. `payable` (C27) is true on an order whose payment the buyer can still finish; the link itself is only on GET /v1/orders/{id}.",
 		schema: OrderPage,
-		example: { items: [sample.order], nextCursor: null }
+		example: { items: [{ ...sample.order, payable: false }], nextCursor: null }
 	},
 	{
 		name: 'notifications.list',
@@ -759,7 +761,7 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 		contract: 'platform',
 		sentBy: ['every 4xx and 5xx'],
 		description:
-			'The error body. `details` depends on `code`: see error.seats-unavailable, error.zone-unavailable, error.limit-exceeded and error.event-incomplete.',
+			'The error body. `details` depends on `code`: see error.seats-unavailable, error.zone-unavailable, error.limit-exceeded, error.price-changed, error.order-in-progress and error.event-incomplete.',
 		schema: ErrorEnvelope,
 		example: {
 			error: {
@@ -802,6 +804,15 @@ export const HTTP_CONTRACTS: HttpContract[] = [
 			'The new quote when the price is not the `expectedTotalCents` the order carried: the code was turned off, its cap ran out, or promotions did not answer in time.',
 		schema: OrderQuote,
 		example: { ...quote, discountCents: 0, totalCents: 5000, referral: null }
+	},
+	{
+		name: 'error.order-in-progress',
+		contract: 'C27',
+		sentBy: ['POST /v1/orders → 409 order_in_progress, as error.details'],
+		description:
+			"The order that is already paying this hold, so checkout can send its buyer there. The hold's buyer is always the order's.",
+		schema: OrderInProgress,
+		example: { orderId: sample.order.orderId }
 	},
 	{
 		name: 'error.event-incomplete',

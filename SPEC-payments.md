@@ -75,7 +75,7 @@ buyer       TicketStudio (BFF)        orders                 payments           
 
 ## Backend contract it needs (ticketmesh B17)
 
-New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26). [The plan](tasks/plan-payments.md) for slice (a) proposes two refinements, waiting for the owner: paying on the provider's page is asked for by name (a `checkout` object) and `payment_required` stays for a request with neither, and the signed webhook comes in slice (a), since no order could be paid without it.
+New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26). [The plan](tasks/plan-payments.md) for slice (a) refines two points, confirmed by the owner on 2026-12-23: paying on the provider's page is asked for by name (a `checkout` object) and `payment_required` stays for a request with neither, and the signed webhook comes in slice (a), since no order could be paid without it.
 
 - **C27, an order paid on the provider's page:** `POST /v1/orders` without `paymentToken` and with a total above 0 answers the order in `awaiting_payment`, instead of today's 422 `payment_required`. `GET /v1/orders/{id}` gains an optional `payment: {url, expiresAt}` for its buyer while it waits. C6's list gains `payable: true`, never the link.
 - **C28, the provider's webhook:** `POST /v1/payments/webhooks/stripe`, public, with its own rate limit and a body limit. 400 for a bad or old signature, 200 for an event already seen or one we do not use. It is not a TicketStudio contract: its fixtures live in ticketmesh.

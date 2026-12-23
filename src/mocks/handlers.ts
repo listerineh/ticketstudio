@@ -795,13 +795,17 @@ export const handlers = [
 			case 'hold_not_active':
 				return errorResponse(409, 'hold_not_active', 'the hold is released or already paid');
 			case 'order_in_progress':
-				return errorResponse(409, 'order_in_progress', 'an order is already paying this hold');
+				return errorResponse(409, 'order_in_progress', 'an order is already paying this hold', {
+					details: { orderId: result.orderId }
+				});
 			case 'price_changed':
 				return errorResponse(409, 'price_changed', 'the price is not the one shown', {
 					details: result.quote
 				});
 			case 'payment_required':
 				return errorResponse(422, 'payment_required', 'an order with a total above 0 needs a card');
+			case 'amount_too_small':
+				return errorResponse(422, 'amount_too_small', 'a card is charged 0.50 at least');
 			case 'key_reused':
 				return errorResponse(
 					422,

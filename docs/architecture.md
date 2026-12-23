@@ -14,7 +14,7 @@ Each view is also exported to [`docs/c4/`](c4/) as SVG and PNG, beside its Merma
 | Dynamic: the live seat map     | [mmd](c4/04-live-seat-map.mmd)   | [svg](c4/04-live-seat-map.svg)   | [png](c4/04-live-seat-map.png)   |
 | Dynamic: a session that renews | [mmd](c4/05-session-renewal.mmd) | [svg](c4/05-session-renewal.svg) | [png](c4/05-session-renewal.png) |
 
-The `.mmd` sources match this file as of 2026-12-22 (F6 tasks d5 to d7: a business's Sales and the console's Reports and Problems, C26, and the audit log's three lists, C24, in the BFF's view; F6 tasks c5 and c6: Cancel and its refunds, C23, and the buyer's side, C25, in the BFF's view; F6 slice b: the console's events, C21, C22 and C24, and the Studio for members only in the BFF's view; F6 slice a: the admin in the containers view, `/admin` and C20 in the BFF's view; F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the containers', the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
+The `.mmd` sources match this file as of 2026-12-23 (F7 task a1: the mock's payment page, C27, in the containers view; F6 tasks d5 to d7: a business's Sales and the console's Reports and Problems, C26, and the audit log's three lists, C24, in the BFF's view; F6 tasks c5 and c6: Cancel and its refunds, C23, and the buyer's side, C25, in the BFF's view; F6 slice b: the console's events, C21, C22 and C24, and the Studio for members only in the BFF's view; F6 slice a: the admin in the containers view, `/admin` and C20 in the BFF's view; F4 slice b: OpenStreetMap in the containers view; the geocode route and the geocoder in the BFF's view; slice d: the `og.png` route and Share in the BFF's view; F5 slice c: the quote in the BFF's view and the checkout view; F5 slice d: the results page in the BFF's view; the containers', the BFF's and checkout's exports are not yet redrawn). The containers and BFF views were exported again with Mermaid 11 on 2026-12-14 (owner); the other exports date from 2026-12-11. The diagrams in this file are the source of truth, so an edit to one must also update its `.mmd` and be exported again (for example with `npx @mermaid-js/mermaid-cli -i docs/c4/<view>.mmd -o docs/c4/<view>.svg`, and `-s 3` for the PNG).
 
 ## Level 2: containers
 
@@ -31,6 +31,7 @@ flowchart TB
         subgraph mock["mock, MOCK_GATEWAY=1 only"]
             msw["<b>Mock gateway</b><br/><sub>[Container: MSW, in the BFF's process]<br/>the same contract, sample data;<br/>a few places for the address search</sub>"]
             mockws["<b>Mock notifier</b><br/><sub>[Container: ws server, port 4175]<br/>order status, event channels</sub>"]
+            mockpay["<b>Mock payment page</b><br/><sub>[Container: Node http server, port 4179]<br/>stands in for the provider's page (C27);<br/>checkout uses it from F7 a5</sub>"]
         end
     end
 
@@ -48,6 +49,7 @@ flowchart TB
     bff -.->|HTTPS, JSON: address search, Studio only,<br/>1 call a second, cached a day| osm
     bff -.->|in process, instead of HTTPS| msw
     client -.->|WebSocket, instead of the gateway's| mockws
+    client -.->|HTTP: pay on the provider's page, F7 a5| mockpay
 ```
 
 The browser never holds a token. The BFF keeps ticketmesh's access token in an httpOnly cookie and calls the gateway for the user. Only WebSockets go from the browser to the gateway directly, and the BFF adds their origin to the page's `connect-src`. The other origin the browser reaches is OpenStreetMap's tile server, for the venue pin picker's map (F4 b3): only the Studio's venue pages (`/studio/venues/new` and `/studio/venues/[id]`) add it to `img-src`, and Leaflet loads only when the map is opened. The BFF calls one origin besides the gateway: OpenStreetMap's Nominatim, for the picker's address search (F4 b5), from `/studio/geocode` only. Its usage policy asks for at most one request a second, an identifying User-Agent, answers cached on our side and no autocomplete, so the BFF keeps one call a second per server instance (on Vercel each instance keeps its own; accepted at a portfolio's traffic), caches answers for a day, and the picker searches only on a button or Enter. The e2e never calls it: the mock answers instead, and the search tests skip against ticketmesh.

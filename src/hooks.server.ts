@@ -4,7 +4,8 @@ import {
 	MOCK_ACCESS_TTL_SECONDS,
 	MOCK_GATEWAY,
 	MOCK_HOLD_TTL_SECONDS,
-	MOCK_NOTIFIER_PORT
+	MOCK_NOTIFIER_PORT,
+	MOCK_PAYMENTS_PORT
 } from '$app/env/private';
 import { deLocalizeHref, getTextDirection, localizeHref } from '#lib/paraglide/runtime.js';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
@@ -22,29 +23,34 @@ import { OSM_TILE_ORIGIN } from '#lib/components/map-pin/geo.js';
 // Dev reloads re-run init in the same process. MSW refuses a second listen, and a server left
 // from before a reload keeps the old handlers, so the previous one is closed and a fresh one
 // (with the current handlers) takes over.
-// The mock's notifier socket is a real WebSocket server (the browser connects to it), closed
-// and opened again the same way.
+// The mock's notifier socket and its sample payment page are real servers (the browser goes to
+// them), closed and opened again the same way.
 const MOCK = Symbol.for('ticketstudio.mockGateway');
 const MOCK_SOCKET = Symbol.for('ticketstudio.mockNotifier');
+const MOCK_PAYMENTS = Symbol.for('ticketstudio.mockPayments');
 
 export const init: ServerInit = async () => {
 	if (!MOCK_GATEWAY) return;
 	const global = globalThis as {
 		[MOCK]?: { close(): void };
 		[MOCK_SOCKET]?: { close(): Promise<void> };
+		[MOCK_PAYMENTS]?: { close(): Promise<void> };
 	};
 	global[MOCK]?.close();
 	await global[MOCK_SOCKET]?.close();
+	await global[MOCK_PAYMENTS]?.close();
 	const [
 		{ setupServer },
 		{ handlers },
 		{ startNotifierSocket },
+		{ startPaymentPage },
 		{ resetHolds },
 		{ resetAccounts }
 	] = await Promise.all([
 		import('msw/node'),
 		import('./mocks/handlers.js'),
 		import('./mocks/notifier-socket.js'),
+		import('./mocks/payments.js'),
 		import('./mocks/holds.js'),
 		import('./mocks/accounts.js')
 	]);
@@ -54,6 +60,7 @@ export const init: ServerInit = async () => {
 	server.listen({ onUnhandledRequest: 'bypass' });
 	global[MOCK] = server;
 	global[MOCK_SOCKET] = await startNotifierSocket(MOCK_NOTIFIER_PORT);
+	global[MOCK_PAYMENTS] = await startPaymentPage(MOCK_PAYMENTS_PORT);
 };
 
 const handleParaglide: Handle = ({ event, resolve }) =>

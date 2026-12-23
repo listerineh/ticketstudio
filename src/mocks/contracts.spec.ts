@@ -438,6 +438,46 @@ describe('the mock keeps the contract', () => {
 			expectContract('notifications.order-channel-message', message);
 	});
 
+	it('an order paid on the provider’s page (C27)', async () => {
+		const hold = await call('POST', '/v1/inventory/holds', {
+			buyer: 'buyer-h',
+			key: 'contract-hold-hosted',
+			body: { eventId: MIXED_EVENT_ID, seatIds: ['platea-A-4'] }
+		});
+		expect(hold.status).toBe(201);
+		const body = {
+			holdId: (hold.body as { holdId: string }).holdId,
+			checkout: { returnUrl: 'http://localhost:4173/orders/{orderId}', locale: 'en' }
+		};
+		expectContract('orders.order-from-hold', body);
+		const placed = await call('POST', '/v1/orders', {
+			buyer: 'buyer-h',
+			key: 'contract-hosted-1',
+			body
+		});
+		expect(placed.status).toBe(201);
+		expectContract('orders.order', placed.body);
+		const { orderId } = placed.body as { orderId: string };
+		const waiting = await call('GET', `/v1/orders/${orderId}`, { buyer: 'buyer-h' });
+		expectContract('orders.order', waiting.body);
+		expect(waiting.body).toMatchObject({ payment: { url: expect.any(String) } });
+		expectContract(
+			'orders.order-page',
+			(await call('GET', '/v1/orders', { buyer: 'buyer-h' })).body
+		);
+		const again = await call('POST', '/v1/orders', {
+			buyer: 'buyer-h',
+			key: 'contract-hosted-2',
+			body
+		});
+		expect(again.status).toBe(409);
+		expectContract('error', again.body);
+		expectContract(
+			'error.order-in-progress',
+			(again.body as { error: { details: unknown } }).error.details
+		);
+	});
+
 	it('orders priced with a referral code, and a price that changed (C18)', async () => {
 		const code = 'CONTRACT-20';
 		const input = { code, label: 'Contract', discount: { kind: 'percent', percent: 20 } } as const;

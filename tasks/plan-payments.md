@@ -17,7 +17,7 @@ A buyer presses Pay, lands on the sample payment page, approves, and comes back 
 | A payment row exists only once it has an outcome.                                                                                             | It gains a `pending` status, written before the provider is called, so a webhook always finds its payment (decision 5).                                        |
 | SvelteKit 3.2 hands a redirect to another site to the browser (read in its client code).                                                      | The same action serves with and without JavaScript; a5's e2e proves it.                                                                                        |
 
-### Decisions this slice needs (proposed 2026-12-23)
+### Decisions this slice needs (proposed 2026-12-23; all eleven confirmed by the owner on 2026-12-23)
 
 1. **C27's request:** `POST /v1/orders` from a hold takes `checkout: {returnUrl, locale}` instead of `paymentToken`; both together is a 400. With `checkout`, a total above 0 answers 201 in `awaiting_payment`, and a total from 1 to 49 cents answers 422 `amount_too_small`. A free order ignores it. With neither, today's `payment_required` stays.
 2. **The return address comes from the BFF and is checked by `payments`' own list.** `returnUrl` holds `{orderId}` where the id goes, for example `http://localhost:4173/es/orders/{orderId}`. `orders` checks its shape, `payments` its origin against `PAYMENTS_RETURN_ORIGINS`; an origin outside the list is never sent to the provider, and the message goes to the dead letters. It is a wrong setting, not something a buyer can cause.
@@ -33,9 +33,10 @@ A buyer presses Pay, lands on the sample payment page, approves, and comes back 
 
 ### Tasks
 
-- [ ] **a1, C27's contract and the mock (TicketStudio).** The request, the answer and the error's `details` as zod schemas exported to `contracts/http/`; the mock opens a session, serves its payment page and settles the order.
+- [x] **a1, C27's contract and the mock (TicketStudio).** The request, the answer and the error's `details` as zod schemas exported to `contracts/http/`; the mock opens a session, serves its payment page and settles the order.
   - Accept: the mock refuses both ways of paying at once and a total under 50 cents; `payment` is there only while the order waits; `order_in_progress` names the order.
   - Verify: `npx vitest run --project server`, the contract export check.
+  - Built 2026-12-23: `HostedCheckout`, `OrderPayment`, `OrderListItem` and `OrderInProgress` in `src/lib/api/schemas.ts`; three contracts changed and `error.order-in-progress` is new. `src/mocks/payments.ts` serves the page on `MOCK_PAYMENTS_PORT` (4179; Playwright's two servers use 4180 and 4181), started and closed with the app like the notifier's socket. A waiting order expires with its hold, and one approved just before that is refunded as `hold_lapsed`. **Added to C27:** a finished payment comes back with `?payment=done`, so a5's order page can say "confirming" instead of asking for the payment again; it is a hint, never a proof. Nothing in the app sends `checkout` until a5.
 - [ ] **a2, `psp-sandbox` (ticketmesh), with ADR 0016.** The four calls, the page in both languages, the signed webhook with retries; Compose, CI's build cache and image scan.
   - Accept: the same idempotency key gives the same session; a used or expired session cannot be paid; a webhook refused with a 500 is sent again.
   - Verify: `go test -race ./...` in the sandbox; the owner's `make up` and a look at the page.

@@ -18,6 +18,7 @@ export default defineConfig({
 			GATEWAY_URL: 'http://gateway.mock',
 			MOCK_GATEWAY: '1',
 			MOCK_NOTIFIER_PORT: '4178',
+			MOCK_PAYMENTS_PORT: '4181',
 			MOCK_HOLD_TTL_SECONDS: '6',
 			MOCK_ACCESS_TTL_SECONDS: '4'
 		}
