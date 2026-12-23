@@ -171,10 +171,16 @@ An admin sees revenue by day and by business, and what went wrong. A business se
 
 ### Checkpoint (d), which closes F6
 
-- [ ] Both CIs green; the contract files byte-identical.
-- [ ] TicketStudio's full e2e on both stacks and ticketmesh's `make e2e`; budgets, axe and the time from a sale to the numbers recorded.
-- [ ] Docs improved in both repos (READMEs, the containers and events views with `reporting`, ADR 0015, SPEC-admin's success criteria ticked one by one).
-- [ ] Architecture and process review; ticketmesh's phases 13 and 16 closed; the next phase proposed.
+**Closed 2026-12-23.**
+
+- [x] Both CIs green at the last pushed code (TicketStudio `7dc846e`, ticketmesh `778246e`); the 52 contract files byte-identical.
+- [x] TicketStudio's full e2e on both stacks (235 on the mock, 229 on ticketmesh, lapse 3 of 3 on each) and ticketmesh's `make e2e` (87.7 s); budgets, axe and the time from a sale to the numbers (p95 768 ms) recorded in verified-facts.
+- [x] Docs improved in both repos (READMEs, the containers and events views with `reporting`, ADR 0015, SPEC-admin's success criteria ticked one by one).
+- [x] Architecture and process review; ticketmesh's phases 13 and 16 closed; the next phase proposed.
+  - Held up: `reporting` only listens, so no sale waits for it; the names joined in the BFF keep each service's data in one place; a Problems page makes at most 22 reads, far under the gateway's 200 a second.
+  - Follow-ups in ticketmesh's plan: the outbox relays' 250 ms wait, which would explain Pay → "Paid" near 800 ms; `reporting` and `promotions` need their Pub/Sub routes and Terraform before a deploy; the republish that keeps inventory's old layout.
+  - Follow-up in `todo.md`: eight routes are within 0.5 KB of their JavaScript budget, so the next phase starts by looking for a saving.
+  - Process: the hold-ran-out test failed once because the laptop's lid was closed mid-run; the trace and the Mac's sleep log said so, and the test was left as it is.
 
 ### Risks for slice (d)
 
