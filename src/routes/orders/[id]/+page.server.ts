@@ -100,6 +100,8 @@ export const load: PageServerLoad = async ({ params, locals, fetch, cookies, url
 			referral: o.referral ? { label: o.referral.label } : null,
 			cancellationReason: o.cancellationReason
 		},
+		/** Paid once the seats were no longer the buyer's (F7 b4): the money goes back. */
+		paidLate: o.refund?.cause === 'hold_lapsed',
 		/** Its event was cancelled (C25): why, as the admin wrote it. */
 		calledOff: calledOff(o.refund, live?.cancellation),
 		event,

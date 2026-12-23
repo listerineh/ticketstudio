@@ -5,7 +5,7 @@ import { GATEWAY } from './handlers.js';
 import { releaseHold, resetHolds } from './holds.js';
 import { mockGateway } from './node.js';
 import { resetNotifier, subscribe } from './notifier.js';
-import { resetOrders, settleOrders } from './orders.js';
+import { getOrder, resetOrders, settleOrders } from './orders.js';
 import { type PaymentPage, startPaymentPage } from './payments.js';
 import { createReferral, resetReferrals } from './referrals.js';
 import { MIXED_EVENT_ID, resetAvailability } from './venues.js';
@@ -141,13 +141,27 @@ describe('an order paid on the provider’s page (C27)', () => {
 	});
 
 	it('expires with its hold, and its page then takes no payment', async () => {
-		const { holdId, id, url } = await waiting('buyer-1');
+		const { id, url, order } = await waiting('buyer-1');
 		const heard: unknown[] = [];
 		subscribe('buyer-1', (m) => heard.push(m));
-		releaseHold(holdId, 'buyer-1');
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(Date.parse(order.holdExpiresAt!) + 1);
 		expect((await press(url, 'approve')).status).toBe(410);
-		expect(await read('buyer-1', id)).toMatchObject({ status: 'expired', payment: null });
+		expect(getOrder(id, 'buyer-1')).toMatchObject({ status: 'expired', payment: null });
+		vi.useRealTimers();
 		expect(heard).toMatchObject([{ type: 'notification', notification: { kind: 'expired' } }]);
+	});
+
+	it('refunds a payment for seats already given back: the page still takes it', async () => {
+		const { holdId, id, url } = await waiting('buyer-1');
+		releaseHold(holdId, 'buyer-1');
+		expect(await read('buyer-1', id)).toMatchObject({ status: 'awaiting_payment' });
+		expect((await press(url, 'approve')).status).toBe(303);
+		settleOrders();
+		expect(await read('buyer-1', id)).toMatchObject({
+			status: 'refunded',
+			refund: { cause: 'hold_lapsed', message: null }
+		});
 	});
 
 	it('refunds a payment approved just before its hold ran out', async () => {

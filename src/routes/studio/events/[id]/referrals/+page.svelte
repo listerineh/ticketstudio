@@ -83,9 +83,12 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<!-- A code's link and On/Off: under its row in the table, inside its card on a phone. -->
+<!--
+	A code's warning, link and On/Off: under its row in the table, inside its card on a phone.
+-->
 {#snippet tools(r: ReferralRow)}
 	<div class="flex flex-col gap-3">
+		{#if r.warning}<p class="max-w-[60ch] font-semibold" data-warning>{r.warning}</p>{/if}
 		<ShareLink url={r.url} title={data.event.name}>
 			{#snippet actions()}
 				<form method="POST" action="?/toggle" use:enhance>

@@ -3,6 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { gatewayClient } from '../scripts/sample-gateway.js';
 import { MIXED_EVENT_ID } from '../src/mocks/sample-events.js';
 import { ORGANIZER, REAL, logIn } from './accounts.js';
+import { makeCode } from './referral-codes.js';
 import { EVENT_SLUG } from './sample-event.js';
 
 // F5 slice a, task a4: a business's referral codes, from the event's Studio page. The organizer
@@ -73,6 +74,19 @@ test('a business creates a code with a suggested name, shares its link and turns
 	await expect(code).toHaveAttribute('aria-invalid', 'true');
 });
 
+test('a code that leaves one ticket under 50 cents says at which prices, in both languages (F7 b4)', async ({
+	page
+}) => {
+	const code = await makeCode(page, `Nearly ${run}`, false, 99);
+	await expect(codeRow(page, code).locator('[data-warning]')).toHaveText(
+		"One ticket at $15, $25, or $35 would cost less than $0.50 with this code, and a card can't be charged so little. Two or more together may reach it."
+	);
+	await page.goto(`/es/studio/events/${await eventId()}/referrals`);
+	await expect(codeRow(page, code).locator('[data-warning]')).toContainText(
+		'a una tarjeta no se le puede cobrar tan poco'
+	);
+});
+
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
@@ -108,11 +122,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				await page.goto(url);
 				if (!lang) {
 					// At least one code in the list, whatever the other tests have made so far.
+					// With the warning (F7 b4), so axe reads that too.
 					await page.getByLabel(/^Who it is for/).fill(`Axe ${colorScheme} ${run}`);
+					await page.getByRole('radio', { name: 'A percentage' }).check();
+					await page.getByLabel(/^Percentage off/).fill('99');
 					await page.getByRole('button', { name: 'Create the code' }).click();
 					await expect(createdLine(page)).toContainText('created');
 				}
 				await expect(page.locator('[data-code]').filter({ visible: true }).first()).toBeVisible();
+				await expect(
+					page.locator('[data-warning]').filter({ visible: true }).first()
+				).toBeVisible();
 				await page.addScriptTag({ path: axePath });
 				const found = await page.evaluate(async () => {
 					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;

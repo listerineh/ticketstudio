@@ -4,9 +4,10 @@ import { GATEWAY, errorResponse } from '../../../mocks/handlers.js';
 import { mockJwt } from '../../../mocks/fixtures.js';
 import { resetAccounts } from '../../../mocks/accounts.js';
 import { cancelEvent, resetCatalog, unpublishEvent } from '../../../mocks/catalog.js';
-import { placeHold, resetHolds } from '../../../mocks/holds.js';
+import { placeHold, releaseHold, resetHolds } from '../../../mocks/holds.js';
 import { mockGateway } from '../../../mocks/node.js';
 import {
+	approvePayment,
 	getOrder,
 	placeOrderFromHold,
 	refundEvent,
@@ -55,6 +56,7 @@ function anOrder(): string {
 type Loaded = {
 	order: { seats: string[]; status: string };
 	calledOff: { reason: string | null } | null;
+	paidLate: boolean;
 	payment: { step: string; url?: string; expiresAt?: string } | null;
 	event: { slug: string | null; name: string; venue: { name: string; city: string } } | null;
 };
@@ -149,7 +151,11 @@ describe('an order that waits for its payment (F7 a5, C27)', () => {
 			checkout: { returnUrl: 'http://studio.test/orders/{orderId}', locale: 'en' }
 		});
 		if (placed.kind !== 'created') throw new Error(placed.kind);
-		return { id: placed.order.orderId, expiresAt: held.hold.expiresAt };
+		return {
+			id: placed.order.orderId,
+			holdId: held.hold.holdId,
+			expiresAt: held.hold.expiresAt
+		};
 	}
 	const answering = (over: object) =>
 		mockGateway.use(
@@ -183,6 +189,21 @@ describe('an order that waits for its payment (F7 a5, C27)', () => {
 		expect((await open(id)).payment).toEqual({ step: 'opening' });
 		answering({ payment: { url: 'https://evil.example/pay/1', expiresAt } });
 		expect((await open(id)).payment).toEqual({ step: 'opening' });
+	});
+
+	it('paid after its seats were given back: refunded, and it says that it came late (b4)', async () => {
+		resetOrders({ settleMs: null });
+		const { id, holdId } = hosted();
+		expect(await open(id)).toMatchObject({ paidLate: false });
+		const session = getOrder(id, BUYER)!.payment!.url.split('/').at(-1)!;
+		releaseHold(holdId, BUYER);
+		expect(approvePayment(session)).toBe(true);
+		settleOrders();
+		expect(await open(id)).toMatchObject({
+			order: { status: 'refunded' },
+			paidLate: true,
+			calledOff: null
+		});
 	});
 
 	it('offers no payment once the hold ran out, nor on a paid order', async () => {

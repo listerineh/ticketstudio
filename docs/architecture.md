@@ -216,6 +216,8 @@ What the provider's page adds (F7 slice a, `src/lib/server/payment-link.ts`):
 - **The CSP.** Browsers apply `form-action` to the redirect after a form post, so checkout, and no other page, adds that origin to it. It matters without JavaScript, when Pay is a native post; with it, Pay is a `fetch` and the browser then navigates.
 - **Leaving is not losing.** An order that waits for its buyer shows the time left on the hold and "Continue to payment". My tickets marks it "Payment pending", and Pay on its hold goes to that order. A second Pay on the same hold does too (409 `order_in_progress`).
 - **Coming back proves nothing.** `?payment=done` only changes the words from "waiting for your payment" to "paying"; "Paid" comes from the order.
+- **Paid too late is refunded, and says why** (slice b, b4). If the money arrives when the seats are no longer the buyer's (the hold ran out, or they gave the seats back), ticketmesh refunds it with the cause `hold_lapsed`, and the order names the reason and the amount.
+- **A code can make a ticket too cheap to charge.** The provider takes nothing under $0.50, so the Studio warns on a referral code's row when it leaves one ticket at 1 to 49 cents, and at which prices (`src/lib/server/small-charge.ts`). The sentence is written on the server, as that page is at its JavaScript budget. It warns and does not block: two tickets together may pass the minimum.
 - **Nothing pushes "your page is ready"**, so an order without its link asks every 3 s. Without JavaScript the page reloads itself every 3 s until there is something to do.
 
 ## Dynamic view: a cancelled event reaches its buyers

@@ -19,8 +19,9 @@
  * while the event is being cancelled is refunded too; a free one has no money to wait for.
  *
  * An order may instead be paid on the provider's page (C27, F7 slice a; `payments.ts` serves it):
- * it waits with a link until the buyer approves there, or expires when its hold ends. An approval
- * that lands after the hold is refunded, as ticketmesh's saga does (`hold_lapsed`).
+ * it waits with a link until the buyer approves there, or expires when its hold runs out. A hold
+ * the buyer gives back does not end it, as on ticketmesh: an approval that lands after that is
+ * refunded, as its saga does (`hold_lapsed`).
  *
  * Every outcome is told to `reporting.ts` (C26, F6 slice d), as ticketmesh's messages do.
  */
@@ -221,12 +222,17 @@ function openSession(o: MockOrder, asked: HostedCheckout) {
 	o.checkout.lapse.unref();
 }
 
-/** An order waiting on the page ends with its hold: lapsed, released, or its event cancelled. */
+/**
+ * An order waiting on the page ends when its hold runs out or its event leaves the site. Seats the
+ * buyer gave back do not end it: ticketmesh's orders only look at the hold's expiry.
+ */
 function lapse(o: MockOrder) {
 	const { order, checkout } = o;
 	if (!checkout || checkout.approved || order.status !== 'awaiting_payment' || !order.holdId)
 		return;
 	if (getHold(order.holdId, o.buyerId)?.status === 'held') return;
+	const onSale = publicEvent(order.eventId) && cancellationOf(order.eventId) === undefined;
+	if (onSale && Date.parse(order.holdExpiresAt ?? '') > Date.now()) return;
 	clearTimeout(checkout.lapse);
 	o.order = { ...order, status: 'expired' };
 	releaseRedemption(order.orderId);

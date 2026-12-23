@@ -122,7 +122,7 @@
 				return m.order_rejected_body();
 			case 'refunding':
 			case 'refunded':
-				return m.order_refunded_body();
+				return data.paidLate && total ? m.order_refunded_late({ total }) : m.order_refunded_body();
 			default:
 				return data.retryHoldId ? m.order_retry_body() : m.order_failed_body();
 		}

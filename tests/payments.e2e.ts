@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { type Browser, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
 import { ORDER, PAYMENT_PAGE, SETTLE_MS, leaveUnpaid, toPaymentPage } from './pay-on-page.js';
@@ -6,6 +7,7 @@ import { EVENT } from './sample-event.js';
 // F7 slice (a), C27: Pay leaves for the provider's page and the buyer comes back to the order.
 // P1 to P4 of SPEC-payments.md on both stacks. Places in Pista, so no test races another for a
 // seat. The live order page (socket, polling, times) is in storefront.e2e.ts, c4.
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const paid = (page: Page, text = 'Paid') =>
 	expect(title(page)).toHaveText(text, { timeout: SETTLE_MS });
@@ -87,6 +89,55 @@ test('leave and continue later, in Spanish: from the order, My tickets and check
 	await page.getByRole('button', { name: 'Aprobar' }).click();
 	await expect(page).toHaveURL(new RegExp(`${order}\\?payment=done$`));
 	await paid(page, 'Pagado');
+});
+
+// Slice (b), b4: the money arrives for a place that is no longer the buyer's. Giving the place back
+// is how a test gets there: ticketmesh's saga takes the same path when the 10 minutes run out.
+test.describe('paid too late', () => {
+	// axe goes in as an inline script, which the app's CSP rightly refuses.
+	test.use({ bypassCSP: true });
+
+	test('the order says it is refunded, how much and why, in both languages and themes', async ({
+		page
+	}) => {
+		await toCheckout(page);
+		const link = await toPaymentPage(page);
+		await page.goto(`${EVENT}/pista`);
+		const bar = page.getByRole('complementary', { name: 'Held for you' });
+		await bar.getByRole('button', { name: 'Release' }).click();
+		await expect(bar).toHaveCount(0);
+
+		await page.goto(link);
+		await page.getByRole('button', { name: 'Approve' }).click();
+		await expect(page).toHaveURL(ORDER);
+		await expect(title(page)).toHaveText('Refunded', { timeout: SETTLE_MS });
+		await expect(page.getByRole('status')).toContainText(
+			'Your payment arrived after your hold had ended, so the tickets are not yours. All of it, $15, goes back to you.'
+		);
+
+		const order = new URL(page.url()).pathname;
+		for (const lang of ['', '/es'])
+			for (const colorScheme of ['light', 'dark'] as const) {
+				await page.emulateMedia({ colorScheme });
+				await page.goto(`${lang}${order}`);
+				await expect(title(page)).toHaveText(lang ? 'Reembolsado' : 'Refunded');
+				if (lang)
+					await expect(page.getByRole('status')).toContainText(
+						'Tu pago llegó cuando tu reserva ya se había acabado'
+					);
+				await page.addScriptTag({ path: axePath });
+				const found = await page.evaluate(async () => {
+					const axe = (window as unknown as { axe: typeof import('axe-core') }).axe;
+					const results = await axe.run(document, { resultTypes: ['violations'] });
+					return results.violations.map(
+						(v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`
+					);
+				});
+				expect(found, `${lang || '/en'} ${colorScheme}`).toEqual([]);
+			}
+		await page.goto('/orders');
+		await expect(page.locator('[data-status="refunded"]:visible')).toHaveCount(1);
+	});
 });
 
 test('without JavaScript: refuse, leave, continue, approve, and "Paid" shows by itself', async ({

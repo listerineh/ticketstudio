@@ -9,7 +9,8 @@ import {
 } from '../../../../../mocks/fixtures.js';
 import { mockGateway } from '../../../../../mocks/node.js';
 import { DRAFT_EVENT_ID, resetCatalog } from '../../../../../mocks/catalog.js';
-import { resetReferrals } from '../../../../../mocks/referrals.js';
+import { createReferral, resetReferrals } from '../../../../../mocks/referrals.js';
+import { MIXED_EVENT_ID } from '../../../../../mocks/sample-events.js';
 import { createGateway } from '#lib/server/gateway.js';
 import type { ReferralRow } from './+page.server.js';
 
@@ -84,6 +85,29 @@ describe('an event’s referral codes in the Studio (a4)', () => {
 			['INSTAGRAM', 'http://studio.test/r/INSTAGRAM']
 		]);
 		expect(page.nextCursor).toBeNull();
+	});
+
+	it('warns on a code that leaves one ticket under 50 cents, naming the prices (F7 b4)', async () => {
+		for (const [code, discount] of [
+			['NEARLY', { kind: 'percent', percent: 99 }],
+			['PISTA-20C', { kind: 'fixed', amountCents: 1480 }],
+			['ALL-FREE', { kind: 'percent', percent: 100 }],
+			['NO-DISCOUNT', null]
+		] as const)
+			expect(
+				createReferral(
+					MIXED_EVENT_ID,
+					{ code, label: code, discount, maxTickets: null },
+					BUSINESS_ID
+				).ok
+			).toBe(true);
+		const page = await open(MIXED_EVENT_ID);
+		if (!('codes' in page) || !page.codes) throw new Error('no codes');
+		const warning = Object.fromEntries(page.codes.map((c) => [c.code, c.warning]));
+		expect(warning.NEARLY).toContain('$15, $25, or $35');
+		expect(warning.NEARLY).toContain('$0.50');
+		expect(warning['PISTA-20C']).toContain('One ticket at $15 would');
+		expect([warning['ALL-FREE'], warning['NO-DISCOUNT']]).toEqual([null, null]);
 	});
 
 	it('a draft goes back to its page; another business’s event is a 404; a bad cursor restarts', async () => {

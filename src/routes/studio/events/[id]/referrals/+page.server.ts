@@ -1,8 +1,9 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
-import { ReferralCode } from '#lib/api/schemas.js';
+import { type Discount, MIN_CHARGE_CENTS, ReferralCode } from '#lib/api/schemas.js';
+import { money } from '#lib/format.js';
 import { m } from '#lib/paraglide/messages.js';
-import { localizeHref } from '#lib/paraglide/runtime.js';
+import { getLocale, localizeHref } from '#lib/paraglide/runtime.js';
 import { gatewayFor } from '#lib/server/gateway-instance.js';
 import {
 	type ReferralFormField,
@@ -10,6 +11,7 @@ import {
 	readReferralForm
 } from '#lib/server/referral-form.js';
 import { loginRedirect, sessionRejected } from '#lib/server/session.js';
+import { pricesLeftTooSmall } from '#lib/server/small-charge.js';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 /** One code as the page lists it, with the link to share. */
@@ -20,6 +22,8 @@ export type ReferralRow = {
 	maxTickets: number | null;
 	active: boolean;
 	used: boolean;
+	/** Why one ticket with this code may not be payable, in the page's language; else null. */
+	warning: string | null;
 	/** `/r/{code}` on TicketStudio (decision 1 of the spec): absolute, as it is copied. */
 	url: string;
 };
@@ -31,6 +35,22 @@ const target = (event: RequestEvent) => {
 	if (!id.success) error(404, 'not_found');
 	return { token: event.locals.session.token, id: id.data, here };
 };
+
+/**
+ * A code that leaves one ticket at 1 to 49 cents (F7 slice b, decision 7): which prices, and that
+ * a card cannot be charged so little. Written here: this page is at its JavaScript budget.
+ */
+function smallCharge(prices: number[], discount: Discount | null, currency: string) {
+	const small = pricesLeftTooSmall(prices, discount);
+	if (!small.length) return null;
+	const locale = getLocale();
+	return m.referrals_small_charge({
+		prices: new Intl.ListFormat(locale, { type: 'disjunction' }).format(
+			small.map((price) => money(price, currency, locale))
+		),
+		min: money(MIN_CHARGE_CENTS, currency, locale)
+	});
+}
 
 /**
  * An event's referral codes in the Studio (F5 slice a, decision 5): the newest first, a page at
@@ -65,6 +85,10 @@ export const load: PageServerLoad = async (event) => {
 		console.error(`referrals unavailable (${page.error.code}, ${page.error.requestId})`);
 		return { event: eventPart, codes: null, nextCursor: null, more: Boolean(cursor) };
 	}
+	const map = e.seatMap;
+	const prices = (!map ? [] : 'blocks' in map ? map.blocks : map.sections).flatMap(
+		(block) => block.priceCents ?? []
+	);
 	const codes: ReferralRow[] = page.value.items.map((r) => ({
 		code: r.code,
 		label: r.label,
@@ -72,6 +96,7 @@ export const load: PageServerLoad = async (event) => {
 		maxTickets: r.maxTickets,
 		active: r.active,
 		used: r.used,
+		warning: smallCharge(prices, r.discount, e.currency),
 		url: new URL(`/r/${r.code}`, event.url.origin).href
 	}));
 	return { event: eventPart, codes, nextCursor: page.value.nextCursor, more: Boolean(cursor) };
