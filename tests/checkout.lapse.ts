@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { leaveUnpaid } from './pay-on-page.js';
 
 // Checkpoint (c): a hold that runs out at checkout. Run by playwright.lapse.config.ts, where mock
 // holds last 6 seconds instead of 10 minutes.
@@ -37,6 +38,27 @@ test('the countdown reaches zero at checkout and the page says the hold ran out'
 	// The seat is back on sale.
 	await page.goto(platea);
 	await expect(page.locator(`[data-seat="${id}"]`)).toHaveAttribute('data-state', 'available');
+});
+
+test('an order left unpaid says so when its hold runs out, and stays in My tickets, expired', async ({
+	page
+}) => {
+	const { checkout } = await holdAndCheckout(page);
+	await page.goto(checkout);
+	await leaveUnpaid(page);
+	const link = await page.getByRole('link', { name: 'Continue to payment' }).getAttribute('href');
+	await expect(page.locator('h1[data-status="expired"]')).toHaveText('Your hold ran out', {
+		timeout: 15_000
+	});
+	await expect(page.getByRole('link', { name: 'Continue to payment' })).toHaveCount(0);
+
+	// Its payment page is closed too, so nobody pays for seats that went back on sale.
+	await page.goto(link!);
+	await expect(page.getByRole('heading', { name: 'This payment is closed' })).toBeVisible();
+	await page.goto('/orders');
+	const row = page.locator('[data-status="expired"]:visible');
+	await expect(row).toHaveCount(1);
+	await expect(row).toContainText('Expired');
 });
 
 test('without JavaScript, paying a hold that ran out says so, and no order is placed', async ({

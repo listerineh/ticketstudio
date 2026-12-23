@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { menu, registerBuyer } from './accounts.js';
+import { ORDER, SETTLE_MS, leaveUnpaid } from './pay-on-page.js';
 import { EVENT as event } from './sample-event.js';
 
 // Checkpoint F2: axe at 0 on every box-office page, in both languages and both themes. The
@@ -67,14 +68,26 @@ for (const colorScheme of ['light', 'dark'] as const) {
 				await expectNoAxeViolations(page, url);
 			}
 			await page.goto(checkout);
-			await page.getByRole('radio', { name: 'Approved card' }).check();
-			await page.getByRole('button', { name: /^Pay / }).click();
-			await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid');
-			const order = new URL(page.url()).pathname;
-			for (const url of [order, es(order), '/orders', es('/orders')]) {
+			// F7: the order while it waits for its payment, the sample payment page, then paid.
+			const order = await leaveUnpaid(page);
+			const orderPages = [order, es(order), '/orders', es('/orders')];
+			for (const url of orderPages) {
 				await page.goto(url);
-				await expectNoAxeViolations(page, url);
+				await expectNoAxeViolations(page, `${url}, waiting for its payment`);
+			}
+			await page.goto(order);
+			await page.getByRole('link', { name: 'Continue to payment' }).click();
+			await expectNoAxeViolations(page, 'the payment page');
+			await page.getByRole('button', { name: 'Refuse' }).click();
+			await expectNoAxeViolations(page, 'the payment page, refused');
+			await page.getByRole('button', { name: 'Approve' }).click();
+			await expect(page).toHaveURL(ORDER);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid', {
+				timeout: SETTLE_MS
+			});
+			for (const url of orderPages) {
+				await page.goto(url);
+				await expectNoAxeViolations(page, `${url}, paid`);
 			}
 		});
 

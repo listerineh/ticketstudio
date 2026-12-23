@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { type Page, type TestInfo, expect, test } from '@playwright/test';
 import { ADMIN, BUSINESS, ORGANIZER, REAL, logIn, registerBuyer } from './accounts.js';
+import { SETTLE_MS, approveInAnotherTab, leaveUnpaid } from './pay-on-page.js';
 import { eventId } from './referral-codes.js';
 import { EVENT as event } from './sample-event.js';
 
@@ -166,20 +167,24 @@ test('a buyer’s pages start under the logo: the hold, checkout, the order, My 
 	const checkout = new URL(page.url()).pathname;
 	await checkPages(page, info, [`${event}/pista`, checkout]);
 	await page.goto(checkout);
-	// Desktop pass B2: what is held on the left, the total, the cards and Pay beside it, in view.
+	// Desktop pass B2: what is held on the left, the total and Pay beside it, in view.
 	const held = (await page.locator('section[aria-labelledby="checkout-hold"]').boundingBox())!;
 	const pay = page.getByRole('button', { name: /^Pay / });
 	await expect(pay).toBeInViewport();
 	expect((await pay.boundingBox())!.x).toBeGreaterThan(held.x + held.width);
-	await page.getByRole('radio', { name: 'Approved card' }).check();
-	await pay.click();
-	await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	// The order waiting for its payment, then paid.
+	const order = await leaveUnpaid(page);
+	await expect(page.getByRole('link', { name: 'Continue to payment' })).toBeInViewport();
+	await checkPages(page, info, [order]);
+	await page.goto(order);
+	await approveInAnotherTab(page);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid', { timeout: SETTLE_MS });
 	// The order: the tickets on the left, the total and the way back beside them.
 	const tickets = (await page.locator('section[aria-labelledby="order-event"]').boundingBox())!;
 	const back = page.getByRole('link', { name: 'Back to the event' });
 	await expect(back).toBeInViewport();
 	expect((await back.boundingBox())!.x).toBeGreaterThan(tickets.x + tickets.width);
-	await checkPages(page, info, [new URL(page.url()).pathname, '/orders']);
+	await checkPages(page, info, [order, '/orders']);
 	// My tickets from 1024 px: a table with its columns, the order a row whose name opens it.
 	await page.goto('/orders');
 	const table = page.getByRole('table', { name: 'My tickets' });

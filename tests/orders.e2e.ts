@@ -1,5 +1,6 @@
 import { type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { ORDER, SETTLE_MS, leaveUnpaid, payOnPage } from './pay-on-page.js';
 import { EVENT } from './sample-event.js';
 
 // e3, S7: My tickets. playwright.config.ts pages it by 2 (ORDERS_PAGE_SIZE), so three orders
@@ -7,7 +8,6 @@ import { EVENT } from './sample-event.js';
 // Balcón, not Platea: CI runs this file beside storefront.e2e.ts on another worker, and the mock's
 // seats are shared, so two files taking "the first free seats" of one section race each other.
 const balcon = `${EVENT}/balcon`;
-const ORDER = /\/orders\/[0-9a-f-]{36}$/;
 const name = (id: string) => id.replace(/^balcon-/, 'Balcón ');
 const bar = (page: Page) => page.getByRole('complementary', { name: 'Held for you' });
 // An order's row: a card below 1024 px, a table row from there (desktop pass B5); one shows.
@@ -34,13 +34,6 @@ async function holdToCheckout(page: Page, id: string): Promise<string> {
 	return new URL(page.url()).pathname;
 }
 
-async function pay(page: Page, card: 'Approved card' | 'Declined card', settled: string) {
-	await page.getByRole('radio', { name: card }).check();
-	await page.getByRole('button', { name: /^Pay / }).click();
-	await expect(page).toHaveURL(ORDER);
-	await expect(page.getByRole('heading', { level: 1 })).toHaveText(settled, { timeout: 15_000 });
-}
-
 test.describe('e3: my tickets', () => {
 	test.describe.configure({ mode: 'serial' });
 	let context: BrowserContext;
@@ -51,7 +44,7 @@ test.describe('e3: my tickets', () => {
 		context = await browser.newContext();
 		page = await context.newPage();
 		await registerBuyer(page);
-		seats = await freeSeats(page, 3);
+		seats = await freeSeats(page, 4);
 	});
 	test.afterAll(async () => context.close());
 
@@ -62,39 +55,53 @@ test.describe('e3: my tickets', () => {
 		await expect(page.getByRole('heading', { name: 'No tickets yet' })).toBeVisible();
 	});
 
-	test('newest first: paid, the declined one muted as cancelled, then a second page', async () => {
-		const [a, b] = seats;
+	test('newest first: one waiting for its payment, a paid one, then a second page', async () => {
+		const [a, b, c] = seats;
 		await holdToCheckout(page, a);
-		await pay(page, 'Approved card', 'Paid');
-		const checkout = await holdToCheckout(page, b);
-		await pay(page, 'Declined card', 'Card declined');
-		await page.goto(checkout); // the hold is kept: another card pays it
-		await pay(page, 'Approved card', 'Paid');
+		await payOnPage(page);
+		await holdToCheckout(page, b);
+		await payOnPage(page);
+		await holdToCheckout(page, c);
+		const waiting = await leaveUnpaid(page);
 
 		await page.goto('/orders');
 		await expect(list(page)).toHaveCount(2);
-		await expect(list(page).nth(0)).toHaveAttribute('data-status', 'paid');
-		await expect(list(page).nth(0)).toContainText(name(b));
-		await expect(list(page).nth(1)).toHaveAttribute('data-status', 'cancelled');
-		await expect(list(page).nth(1)).toContainText('Cancelled');
+		await expect(list(page).nth(0)).toHaveAttribute('data-status', 'awaiting_payment');
+		await expect(list(page).nth(0)).toContainText('Payment pending');
+		await expect(list(page).nth(0)).toContainText(name(c));
+		await expect(list(page).nth(1)).toHaveAttribute('data-status', 'paid');
+		await expect(list(page).nth(1)).toContainText(name(b));
 
 		await page.getByRole('link', { name: 'Older orders' }).click();
 		await expect(list(page)).toHaveCount(1);
 		await expect(list(page).nth(0)).toContainText(name(a));
 		await page.getByRole('link', { name: 'Newest orders' }).click();
-		await expect(list(page).nth(0)).toContainText(name(b));
+		await expect(list(page).nth(0)).toContainText(name(c));
 
-		await list(page).nth(0).getByRole('link').click();
+		// Its hold leads the list, and Pay there goes on with the order that waits.
+		const held = page.getByRole('region', { name: 'Held for you' });
+		await held.getByRole('link', { name: 'Pay' }).click();
+		await expect(page).toHaveURL(new RegExp(`${waiting}$`));
+		await page.getByRole('link', { name: 'Continue to payment' }).click();
+		await page.getByRole('button', { name: 'Approve' }).click();
 		await expect(page).toHaveURL(ORDER);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Paid', {
+			timeout: SETTLE_MS
+		});
+		await page.goto('/orders');
+		await expect(held).toHaveCount(0);
+		await expect(list(page).nth(0)).toHaveAttribute('data-status', 'paid');
+		await list(page).nth(0).getByRole('link').click();
+		await expect(page).toHaveURL(new RegExp(`${waiting}$`));
 	});
 
 	test('a running hold heads the list with its time left and Pay', async () => {
-		await page.goto(`${balcon}?seats=${seats[2]}`);
+		await page.goto(`${balcon}?seats=${seats[3]}`);
 		await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
 		await expect(bar(page)).toBeVisible();
 		await page.goto('/orders');
 		const held = page.getByRole('region', { name: 'Held for you' });
-		await expect(held).toContainText(name(seats[2]));
+		await expect(held).toContainText(name(seats[3]));
 		await expect(held.getByRole('timer')).toHaveText(/^(10:00|9:\d\d) left$/);
 		await held.getByRole('link', { name: 'Pay' }).click();
 		await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);

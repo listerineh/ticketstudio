@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount } from '../scripts/sample-gateway.js';
 import { ADMIN, BUSINESS, REAL, logIn, registerBuyer } from './accounts.js';
+import { payOnPage } from './pay-on-page.js';
 import { createDraft, publishNew } from './new-event.js';
 
 // F3 slice (d): the event wizard (T5, C11). Each step saves the draft and goes on (d3a, d3b); a
@@ -367,8 +368,7 @@ test('the review publishes once the box is ticked; the event is then on sale (e2
 		.getByRole('link', { name: 'Pay' })
 		.click();
 	await expect(buyer.getByRole('button', { name: 'Pay $20' })).toBeVisible();
-	await buyer.getByRole('button', { name: /^Pay / }).click();
-	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+	await payOnPage(buyer, 'Pay $20');
 	await context.close();
 });
 

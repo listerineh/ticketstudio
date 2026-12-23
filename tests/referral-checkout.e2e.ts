@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { ORDER, payOnPage } from './pay-on-page.js';
 import { makeCode, turnOff } from './referral-codes.js';
 import { EVENT } from './sample-event.js';
 
@@ -10,7 +11,6 @@ import { EVENT } from './sample-event.js';
 // (15 each), so these tests never race the seat tests for Platea or Balcón seats. axe runs on
 // checkout and the order with a discount, in both themes and both languages.
 const run = Date.now().toString(36).slice(-5).toUpperCase();
-const ORDER = /\/orders\/[0-9a-f-]{36}$/;
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 /** axe at 0 on the page now open, in both themes and both languages (checkpoint c). */
@@ -77,18 +77,13 @@ test.describe('c4: the discount at checkout', () => {
 		await expect(lines(checkout).locator('[data-total]')).toHaveText('$24');
 		await expectNoAxeViolations(checkout);
 
-		await checkout.getByRole('radio', { name: 'Approved card' }).check();
-		await checkout.getByRole('button', { name: 'Pay $24' }).click();
-		await expect(checkout).toHaveURL(ORDER);
-		await expect(checkout.getByRole('heading', { level: 1 })).toHaveText('Paid', {
-			timeout: 15_000
-		});
+		await payOnPage(checkout, 'Pay $24');
 		await expect(checkout.locator('[data-discount]')).toHaveText('−$6');
 		await expect(checkout.locator('[data-total]')).toHaveText('$24');
 		await expectNoAxeViolations(checkout);
 	});
 
-	test('a 100% code: no card, "Get tickets", paid at once', async ({ page, browser }) => {
+	test('a 100% code: nothing to pay, "Get tickets", paid at once', async ({ page, browser }) => {
 		const code = await makeCode(page, `Free ${run}`, false, 100);
 		const buyer = await buyerAtCheckout(browser, code, 1);
 		contexts.push(buyer.context);
@@ -96,9 +91,8 @@ test.describe('c4: the discount at checkout', () => {
 
 		await expect(checkout.locator('[data-total]')).toHaveText('$0');
 		await expect(
-			checkout.getByText('Your code covers the whole price: no card needed.')
+			checkout.getByText('Your code covers the whole price: nothing to pay.')
 		).toBeVisible();
-		await expect(checkout.getByRole('radio')).toHaveCount(0);
 		await checkout.getByRole('button', { name: 'Get tickets' }).click();
 		await expect(checkout).toHaveURL(ORDER);
 		await expect(checkout.getByRole('heading', { level: 1 })).toHaveText('Paid');
@@ -122,20 +116,12 @@ test.describe('c4: the discount at checkout', () => {
 		await expect(checkout.locator('[data-total]')).toHaveText('$12');
 
 		await turnOff(page, code);
-		await checkout.getByRole('radio', { name: 'Approved card' }).check();
 		await checkout.getByRole('button', { name: 'Pay $12' }).click();
 		await expect(
 			checkout.getByText('The price changed to $15. Check it, then confirm to go on.')
 		).toBeVisible();
 		await expect(checkout.locator('[data-total]')).toHaveText('$15');
-		await checkout.getByRole('radio', { name: 'Approved card' }).check();
-		await checkout.getByRole('button', { name: 'Pay $15' }).click();
-		await expect(checkout).toHaveURL(ORDER);
-		// No JavaScript follows the payment live: the order page says where it is on each load.
-		await expect(async () => {
-			await checkout.reload();
-			await expect(checkout.getByRole('heading', { level: 1 })).toHaveText('Paid');
-		}).toPass({ timeout: 15_000 });
+		await payOnPage(checkout, 'Pay $15');
 		await expect(checkout.locator('[data-total]')).toHaveText('$15');
 	});
 });

@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
+import { payOnPage } from './pay-on-page.js';
 import { eventId, makeCode, turnOff } from './referral-codes.js';
 import { EVENT } from './sample-event.js';
 
@@ -59,9 +60,7 @@ test.describe('d3: results per referral code', () => {
 			.getByRole('complementary', { name: 'Held for you' })
 			.getByRole('link', { name: 'Pay' })
 			.click();
-		await shop.getByRole('radio', { name: 'Approved card' }).check();
-		await shop.getByRole('button', { name: 'Pay $24' }).click();
-		await expect(shop.getByRole('heading', { level: 1 })).toHaveText('Paid', { timeout: 15_000 });
+		await payOnPage(shop, 'Pay $24');
 		await buyer.close();
 
 		// The organizer, from the codes page's link.

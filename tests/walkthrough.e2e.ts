@@ -1,6 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 import { createBusinessAccount } from '../scripts/sample-gateway.js';
 import { ADMIN, REAL, logIn, registerBuyer } from './accounts.js';
+import { payOnPage } from './pay-on-page.js';
 
 // F3 e4, SPEC-studio's success measure: a first-time business creates and publishes an event
 // with two blocks (a seated section and a standing zone) in at most 3 minutes, and a buyer then
@@ -90,10 +91,7 @@ test('a first-time business publishes a two-block event within 3 minutes, and it
 		.getByRole('complementary', { name: 'Held for you' })
 		.getByRole('link', { name: 'Pay' })
 		.click();
-	await buyer.getByRole('radio', { name: 'Approved card' }).check();
-	await buyer.getByRole('button', { name: 'Pay $25' }).click();
-	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-	await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Paid', { timeout: 15_000 });
+	await payOnPage(buyer, 'Pay $25');
 	await context.close();
 	const bought = Date.now() - buying;
 

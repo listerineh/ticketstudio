@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { REAL, logIn, registerBuyer } from './accounts.js';
+import {
+	ORDER,
+	PAYMENT_PAGE,
+	SETTLE_MS,
+	approveInAnotherTab,
+	leaveUnpaid,
+	payOnPage
+} from './pay-on-page.js';
 import { EVENT } from './sample-event.js';
 
 // Storefront v1 (SPEC-storefront.md). Against the mock the sample events are known; against
@@ -692,43 +700,37 @@ test.describe('b4: holding the pick', () => {
 			await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
 			return { id, checkout: new URL(page.url()).pathname };
 		}
-		const ORDER = /\/orders\/[0-9a-f-]{36}$/;
 
-		test('Pay in the bar opens checkout: the seats, the total, the time left and the cards', async ({
+		test('Pay in the bar opens checkout: the seats, the total, the time left and Pay', async ({
 			page
 		}) => {
 			const { id } = await toCheckout(page);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pay for your seats');
 			await expect(page.getByText(name(id))).toBeVisible();
 			await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:5\d) left$/);
-			const cards = page.getByRole('group', { name: 'Card' });
-			await expect(cards.getByRole('radio')).toHaveCount(3);
-			await expect(cards.getByRole('radio', { name: 'Approved card' })).toBeChecked();
+			// Nothing here asks for a card: it is the provider's page that does (F7).
+			await expect(page.getByText(/^You pay on the next page/)).toBeVisible();
+			await expect(page.getByRole('main').getByRole('radio')).toHaveCount(0);
+			await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
 			await expect(page.getByRole('button', { name: 'Pay $35' })).toBeVisible();
 		});
 
-		test('paying with the approved card goes to the order', async ({ page }) => {
+		test('Pay leads to the payment page and back to a paid order', async ({ page }) => {
 			await toCheckout(page);
-			await page.getByRole('button', { name: /^Pay / }).click();
-			await expect(page).toHaveURL(ORDER);
+			await payOnPage(page, 'Pay $35');
 		});
 
-		test('a declined card goes to the order and the hold stays, ready for another card', async ({
-			page
-		}) => {
+		test('leaving the payment page keeps the hold, ready to go on', async ({ page }) => {
 			const { id } = await toCheckout(page);
-			await page.getByRole('radio', { name: 'Declined card' }).check();
+			const order = await leaveUnpaid(page);
+			await page.goto(EVENT);
+			await expect(bar(page)).toContainText(name(id));
+			await bar(page).getByRole('link', { name: 'Pay' }).click();
 			await page.getByRole('button', { name: /^Pay / }).click();
-			await expect(page).toHaveURL(ORDER);
-			// Once the decline settles, the hold is still the buyer's, with Pay.
-			await expect(async () => {
-				await page.goto(EVENT);
-				await expect(bar(page)).toContainText(name(id), { timeout: 500 });
-				await expect(bar(page).getByRole('link', { name: 'Pay' })).toBeVisible({ timeout: 500 });
-			}).toPass({ timeout: 10_000 });
+			await expect(page).toHaveURL(new RegExp(`${order}$`));
 		});
 
-		test('without JavaScript a card is chosen and paid, and the same form twice is one order', async ({
+		test('without JavaScript the same form posted twice is one order', async ({
 			browser,
 			baseURL
 		}) => {
@@ -745,9 +747,8 @@ test.describe('b4: holding the pick', () => {
 			await bar(page).getByRole('link', { name: 'Pay' }).click();
 			const checkout = new URL(page.url()).pathname;
 
-			// The form, posted twice as a double tap would: one order, the same redirect.
+			// The form, posted twice as a double tap would: one order, the same payment page.
 			const form = {
-				card: 'tok_ok',
 				// The total the page showed (C18): the order must cost exactly that.
 				expected: (await page.locator('input[name="expected"]').getAttribute('value')) ?? '',
 				page: (await page.locator('input[name="page"]').getAttribute('value')) ?? '',
@@ -762,7 +763,7 @@ test.describe('b4: holding the pick', () => {
 				});
 			const [first, second] = [await post(), await post()];
 			expect(first.status()).toBe(303);
-			expect(first.headers().location).toMatch(ORDER);
+			expect(first.headers().location).toMatch(PAYMENT_PAGE);
 			expect(second.headers().location).toBe(first.headers().location);
 			await context.close();
 		});
@@ -800,77 +801,59 @@ test.describe('b4: holding the pick', () => {
 		});
 
 		test.describe('c4: the order page, live', () => {
-			// ticketmesh's unstable card is retried after 1 s and 5 s of backoff; the mock's is quicker.
-			const SETTLE_MS = REAL ? 20_000 : 5_000;
-
-			/** Pays a fresh hold with `card` and lands on the order page, counting ticket requests. */
-			async function pay(page: Page, card: string) {
+			/**
+			 * Leaves a fresh hold's payment page and lands on the waiting order, counting ticket
+			 * requests. Paying in another tab keeps this document, so what it shows it learned live.
+			 */
+			async function unpaid(page: Page) {
 				const tickets = { count: 0 };
 				page.on('request', (r) => {
 					if (r.url().endsWith('/orders/ws-ticket')) tickets.count++;
 				});
-				const { checkout } = await toCheckout(page);
-				await page.getByRole('radio', { name: card }).check();
+				await toCheckout(page);
+				await leaveUnpaid(page);
 				// Marks this document: a full reload would lose it.
 				await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
-				await page.getByRole('button', { name: /^Pay / }).click();
-				await expect(page).toHaveURL(ORDER);
-				return { checkout, tickets };
+				return { tickets };
 			}
 			const title = (page: Page) => page.getByRole('heading', { level: 1 });
 			const sameDocument = (page: Page) =>
 				page.evaluate(() => (window as unknown as { same?: boolean }).same === true);
 
-			for (const [card, outcome] of [
-				['Approved card', 'Paid'],
-				['Unstable card', 'Paid']
-			] as const) {
-				test(`${card}: the status turns to "${outcome}" without a reload`, async ({ page }) => {
-					const { tickets } = await pay(page, card);
-					await expect(title(page)).toHaveText(outcome, { timeout: SETTLE_MS });
-					expect(await sameDocument(page)).toBe(true);
-					await expect(page.getByText('The seats are yours.')).toBeVisible();
-					// One ticket for the one socket: a refresh must not open it again.
-					expect(tickets.count).toBeLessThanOrEqual(1);
-				});
-			}
-
-			test('a declined card says so, live, and offers the same hold with another card', async ({
+			test('paid elsewhere, the waiting order turns to "Paid" without a reload', async ({
 				page
 			}) => {
-				const { checkout, tickets } = await pay(page, 'Declined card');
-				await expect(title(page)).toHaveText('Card declined', { timeout: SETTLE_MS });
-				expect(await sameDocument(page)).toBe(true);
-				await expect(page.getByRole('link', { name: 'Try another card' })).toHaveAttribute(
-					'href',
-					checkout
-				);
-				expect(tickets.count).toBeLessThanOrEqual(1);
-
-				await page.getByRole('link', { name: 'Try another card' }).click();
-				await page.getByRole('radio', { name: 'Approved card' }).check();
-				await page.getByRole('button', { name: /^Pay / }).click();
+				const { tickets } = await unpaid(page);
+				await expect(page.getByRole('timer')).toHaveText(/^(10:00|9:\d\d) left$/);
+				await approveInAnotherTab(page);
 				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS });
+				expect(await sameDocument(page)).toBe(true);
+				await expect(page.getByText('The seats are yours.')).toBeVisible();
+				await expect(page.getByRole('link', { name: 'Continue to payment' })).toHaveCount(0);
+				// One ticket for the one socket: a refresh must not open it again.
+				expect(tickets.count).toBeLessThanOrEqual(1);
 			});
 
 			test('a reload mid-payment shows where it is and keeps following', async ({ page }) => {
-				await pay(page, 'Unstable card');
+				await unpaid(page);
 				await page.reload();
-				await expect(title(page)).toHaveText(/^(Paying…|Paid)$/);
+				await expect(title(page)).toHaveText('Waiting for your payment');
+				await approveInAnotherTab(page);
 				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS });
 			});
 
 			test('without a socket it polls, and still settles', async ({ page }) => {
 				await page.route('**/orders/ws-ticket', (route) => route.fulfill({ status: 503 }));
-				await pay(page, 'Approved card');
-				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS + 4_000 });
+				await unpaid(page);
+				await approveInAnotherTab(page);
+				await expect(title(page)).toHaveText('Paid', { timeout: SETTLE_MS });
 				expect(await sameDocument(page)).toBe(true);
 			});
 
 			test('the ticket never reaches the HTML, and only the notifier joins connect-src', async ({
 				page
 			}) => {
-				await pay(page, 'Approved card');
+				await unpaid(page);
 				const response = await page.request.get(page.url());
 				expect(await response.text()).not.toContain('ticket=');
 				expect(response.headers()['cache-control']).toBe('private, no-store');
@@ -878,7 +861,7 @@ test.describe('b4: holding the pick', () => {
 				expect(connect?.[1].split(' ')).toEqual(["'self'", expect.stringMatching(/^wss?:\/\//)]);
 			});
 
-			test('tap Pay → "Paid" on screen: the page adds at most 300 ms to the saga (p95)', async ({
+			test('tap Pay → the payment page (p95 ≤ 2 s), approve → "Paid" (p95 ≤ 1.5 s)', async ({
 				page
 			}) => {
 				// Paid seats stay sold: ticketmesh keeps them across runs, and the mock for the whole
@@ -886,22 +869,25 @@ test.describe('b4: holding the pick', () => {
 				// pays here left d5 3 seats in CI. 10 pays: the p95 is the slowest of them.
 				const pays = 10;
 				test.setTimeout(pays * 10_000);
-				// Each document notes when the notifier's messages arrive, before the page reads them.
+				// This tab waits on the order and notes when the notifier's messages arrive, before the
+				// page reads them. Another tab pays, as a buyer coming back from the provider does.
 				await page.addInitScript(() => {
-					const w = window as unknown as { wsAt: number[] };
-					w.wsAt = [];
+					const w = window as unknown as { listening?: boolean; wsAt?: number };
 					const Native = window.WebSocket;
 					window.WebSocket = class extends Native {
 						constructor(...args: ConstructorParameters<typeof WebSocket>) {
 							super(...args);
 							this.addEventListener('message', (m) => {
-								if (String(m.data).includes('"paid"')) w.wsAt.push(performance.now());
+								if (String(m.data).includes('"ready"')) w.listening = true;
+								if (String(m.data).includes('"paid"')) w.wsAt = performance.now();
 							});
 						}
 					};
 				});
 				await registerBuyer(page);
-				const total: number[] = [];
+				const buyer = await page.context().newPage();
+				const toPage: number[] = [];
+				const toPaid: number[] = [];
 				const share: number[] = [];
 				for (let i = 0; i < pays; i++) {
 					const [id] = await freeSeats(page, 1);
@@ -909,58 +895,71 @@ test.describe('b4: holding the pick', () => {
 					await page.getByRole('button', { name: 'Hold 1 for 10 minutes' }).click();
 					await bar(page).getByRole('link', { name: 'Pay' }).click();
 					await expect(page).toHaveURL(/\/checkout\//);
-					// Timed in the page: from Pay's submit to "Paid" in the DOM, across the redirect.
+					const pay = page.getByRole('button', { name: /^Pay / });
+					await expect(pay).toBeVisible();
+					const pressed = Date.now();
+					await pay.click();
+					await page.waitForURL(PAYMENT_PAGE, { waitUntil: 'domcontentloaded' });
+					toPage.push(Date.now() - pressed);
+
+					const link = page.url();
+					await page.getByRole('link', { name: 'Leave without paying' }).click();
+					await expect(page).toHaveURL(ORDER);
+					await page.waitForFunction(
+						() => (window as unknown as { listening?: boolean }).listening
+					);
 					await page.evaluate(() => {
 						const w = window as unknown as { paid?: Promise<number> };
 						w.paid = new Promise((resolve) => {
-							const onSubmit = (event: Event) => {
-								const form = event.target as HTMLFormElement;
-								if (!form.getAttribute('action')?.endsWith('?/pay')) return;
-								document.removeEventListener('submit', onSubmit, true);
-								const observer = new MutationObserver(() => {
-									if (!document.querySelector('h1[data-status="paid"]')) return;
-									observer.disconnect();
-									resolve(performance.now());
-								});
-								observer.observe(document.body, {
-									childList: true,
-									subtree: true,
-									attributes: true
-								});
-								(w as { start?: number }).start = performance.now();
-							};
-							document.addEventListener('submit', onSubmit, true);
+							const observer = new MutationObserver(() => {
+								if (!document.querySelector('h1[data-status="paid"]')) return;
+								observer.disconnect();
+								resolve(performance.now());
+							});
+							observer.observe(document.body, {
+								childList: true,
+								subtree: true,
+								attributes: true
+							});
 						});
 					});
-					await page.getByRole('button', { name: /^Pay / }).click();
+
+					await buyer.goto(link);
+					const approved = Date.now();
+					await buyer.getByRole('button', { name: 'Approve' }).click();
+					await buyer.locator('h1[data-status="paid"]').waitFor({ timeout: SETTLE_MS });
+					toPaid.push(Date.now() - approved);
 					const t = await page.evaluate(async () => {
-						const w = window as unknown as { paid: Promise<number>; start: number; wsAt: number[] };
+						const w = window as unknown as { paid: Promise<number>; wsAt?: number };
 						const painted = await w.paid;
-						return { total: painted - w.start, ws: w.wsAt.at(-1), painted };
+						return { ws: w.wsAt, painted };
 					});
-					total.push(t.total);
-					// Only when the socket said it first: otherwise the first read already showed it.
+					// Only when the socket said it first: otherwise a poll already showed it.
 					if (t.ws !== undefined && t.ws <= t.painted) share.push(t.painted - t.ws);
 				}
+				await buyer.close();
 				const p = (xs: number[], q: number) => {
 					const sorted = [...xs].sort((a, b) => a - b);
 					return sorted[Math.ceil(q * sorted.length) - 1];
 				};
+				const times = (xs: number[]) =>
+					`p50 ${p(xs, 0.5).toFixed(0)} ms, p95 ${p(xs, 0.95).toFixed(0)} ms`;
 				console.log(
-					`tap Pay → "Paid" (${REAL ? 'ticketmesh' : 'mock'}, ${pays} pays): ` +
-						`p50 ${p(total, 0.5).toFixed(0)} ms, p95 ${p(total, 0.95).toFixed(0)} ms; ` +
-						`notification → painted over ${share.length}: ` +
-						`p50 ${p(share, 0.5).toFixed(0)} ms, p95 ${p(share, 0.95).toFixed(0)} ms`
+					`${REAL ? 'ticketmesh' : 'mock'}, ${pays} pays: tap Pay → payment page ${times(toPage)}; ` +
+						`approve → "Paid" ${times(toPaid)}; ` +
+						`notification → painted over ${share.length}: ${times(share)}`
 				);
 				expect(share.length).toBeGreaterThan(pays / 2);
 				expect(p(share, 0.95)).toBeLessThanOrEqual(300);
+				expect(p(toPage, 0.95)).toBeLessThanOrEqual(2_000);
+				expect(p(toPaid, 0.95)).toBeLessThanOrEqual(1_500);
 			});
 
 			test('someone else’s order is the designed 404, and an anonymous visit logs in first', async ({
 				browser,
 				page
 			}) => {
-				await pay(page, 'Approved card');
+				await unpaid(page);
 				const order = new URL(page.url()).pathname;
 				const other = await browser.newPage();
 				await registerBuyer(other);

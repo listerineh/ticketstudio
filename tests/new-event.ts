@@ -1,4 +1,5 @@
 import { type Page, expect } from '@playwright/test';
+import { payOnPage } from './pay-on-page.js';
 
 // Building an event through the Studio's wizard, shared by tests/wizard.e2e.ts and
 // tests/unpublish.e2e.ts. The page must be logged in as a business member.
@@ -35,8 +36,8 @@ export async function publishNew(page: Page, name: string): Promise<string> {
 }
 
 /**
- * A logged-in buyer holds the first free seat of the event's section and pays it with the
- * approved card; returns the order's path once it is paid.
+ * A logged-in buyer holds the first free seat of the event's section and pays it on the
+ * provider's page; returns the order's path once it is paid.
  */
 export async function buyOneSeat(buyer: Page, publicHref: string): Promise<string> {
 	await buyer.goto(publicHref);
@@ -55,9 +56,6 @@ export async function buyOneSeat(buyer: Page, publicHref: string): Promise<strin
 		.getByRole('complementary', { name: 'Held for you' })
 		.getByRole('link', { name: 'Pay' })
 		.click();
-	await buyer.getByRole('radio', { name: 'Approved card' }).check();
-	await buyer.getByRole('button', { name: /^Pay / }).click();
-	await expect(buyer).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
-	await expect(buyer.getByRole('heading', { level: 1 })).toHaveText('Paid', { timeout: 15_000 });
+	await payOnPage(buyer);
 	return new URL(buyer.url()).pathname;
 }

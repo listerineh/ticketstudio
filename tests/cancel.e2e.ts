@@ -157,7 +157,7 @@ test.describe('c5 and c6: an admin cancels an event', () => {
 	});
 
 	test('the paid order, open since before, says so by itself: refunded, how much and why (c6)', async () => {
-		await expect(paid).toHaveURL(new RegExp(`${orderPath}$`));
+		await expect(paid).toHaveURL(new RegExp(`${orderPath}(\\?payment=done)?$`));
 		await expect(paid.getByRole('heading', { level: 1 })).toHaveText('Event cancelled, refunded', {
 			timeout: 20_000
 		});
