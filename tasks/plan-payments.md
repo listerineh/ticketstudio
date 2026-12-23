@@ -93,7 +93,7 @@ A buyer is never charged without seats or a refund, whatever the webhook does: 2
 ### Tasks
 
 - [x] **b1, a session ends with its order (ticketmesh, `payments`).** `read_session` and `close_session` in the port and Stripe's adapter; `expired` and migration 0003; `orders.order.expired` consumed; paid first → settled once. Verify: unit tests against the adapter and `psp-sandbox`; on Postgres, a close racing a webhook 20 times → one `succeeded` and one message, or one `expired` and none; the owner's `make test-payments-it`.
-- [ ] **b2, the check for lost webhooks (ticketmesh).** The worker, its limits, the GCP tick, `settled by`; `approve_silently` in `psp-sandbox`. Verify: unit tests with a fixed clock; two replicas never ask about the same session at once; the owner's `make test-payments-it`.
+- [x] **b2, the check for lost webhooks (ticketmesh).** The worker, its limits, the GCP tick, `settled by`; `approve_silently` in `psp-sandbox`. Verify: unit tests with a fixed clock; two replicas never ask about the same session at once; the owner's `make test-payments-it`.
 - [ ] **b3, the webhook from outside (ticketmesh, `gateway` and e2e).** The webhook's budget; e2e through the gateway: 20 copies at once → one payment and one notification; forged, altered and old ones → 400 and nothing changes; a lost one → paid within 30 s; seats given back and then paid → refunded as `hold_lapsed`. Verify: the owner's `make e2e`.
 - [ ] **b4, what the buyer and the business see (TicketStudio).** The Studio's warning, en/es; e2e on both stacks for a payment that lands without its seats (the order says it is refunded and why) and for the warning, axe at 0. Verify: the owner's `npm run test:e2e`, then `E2E_GATEWAY=real npm run test:e2e`.
 
