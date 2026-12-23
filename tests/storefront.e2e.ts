@@ -1034,8 +1034,7 @@ test.describe('d5: standing places and one pick across sections', () => {
 		await expect(bar(page)).toContainText(`${id.replace(/^platea-/, 'Platea ')}, Pista × 2 · $65`);
 		await bar(page).getByRole('link', { name: 'Pay' }).click();
 		await expect(page.getByText('Pista × 2')).toBeVisible();
-		await page.getByRole('button', { name: 'Pay $65' }).click();
-		await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+		await payOnPage(page, 'Pay $65');
 		await expect(page.getByText('Pista × 2')).toBeVisible();
 	});
 
@@ -1045,8 +1044,7 @@ test.describe('d5: standing places and one pick across sections', () => {
 		await page.getByRole('button', { name: 'Hold 2 for 10 minutes' }).click();
 		await expect(bar(page)).toContainText('Pista × 2 · $30');
 		await bar(page).getByRole('link', { name: 'Pay' }).click();
-		await page.getByRole('button', { name: 'Pay $30' }).click();
-		await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}$/);
+		await payOnPage(page, 'Pay $30');
 	});
 
 	test('without JavaScript, the stepper’s buttons count and the places are held', async ({
