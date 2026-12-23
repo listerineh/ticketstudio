@@ -91,6 +91,27 @@ test('leave and continue later, in Spanish: from the order, My tickets and check
 	await paid(page, 'Pagado');
 });
 
+// Slice (b), P5: the webhook never comes, so ticketmesh asks the provider (after 20 s in Compose).
+// The buyer does nothing: the page they came back to turns to "Paid". The mock has no webhooks.
+test('a webhook is lost: the order still turns to "Paid" by itself, within 30 s', async ({
+	page
+}) => {
+	test.skip(process.env.E2E_GATEWAY !== 'real', 'the mock settles a payment without webhooks');
+	test.setTimeout(60_000);
+	await toCheckout(page);
+	await toPaymentPage(page);
+	// No button loses a webhook: the page's form is sent with the action only tests know.
+	await page
+		.getByRole('button', { name: 'Approve' })
+		.evaluate((button: HTMLButtonElement) => (button.value = 'approve_silently'));
+	const approved = Date.now();
+	await page.getByRole('button', { name: 'Approve' }).click();
+	await expect(page).toHaveURL(ORDER);
+	await expect(title(page)).not.toHaveText('Paid');
+	await expect(title(page)).toHaveText('Paid', { timeout: 30_000 });
+	console.log(`webhook lost: approve → "Paid" on screen in ${Date.now() - approved} ms`);
+});
+
 // Slice (b), b4: the money arrives for a place that is no longer the buyer's. Giving the place back
 // is how a test gets there: ticketmesh's saga takes the same path when the 10 minutes run out.
 test.describe('paid too late', () => {

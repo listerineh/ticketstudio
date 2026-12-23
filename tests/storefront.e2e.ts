@@ -866,8 +866,9 @@ test.describe('b4: holding the pick', () => {
 			}) => {
 				// Paid seats stay sold: ticketmesh keeps them across runs, and the mock for the whole
 				// run. Platea has 63 seats outside b3 for every test that holds or pays one, and 20
-				// pays here left d5 3 seats in CI. 10 pays: the p95 is the slowest of them.
-				const pays = 10;
+				// pays here left d5 3 seats in CI. 10 pays: the p95 is the slowest of them, so E2E_PAYS
+				// asks for more when this test runs alone (`-g`).
+				const pays = Number(process.env.E2E_PAYS ?? 10);
 				test.setTimeout(pays * 10_000);
 				// This tab waits on the order and notes when the notifier's messages arrive, before the
 				// page reads them. Another tab pays, as a buyer coming back from the provider does.
@@ -947,7 +948,8 @@ test.describe('b4: holding the pick', () => {
 				console.log(
 					`${REAL ? 'ticketmesh' : 'mock'}, ${pays} pays: tap Pay → payment page ${times(toPage)}; ` +
 						`approve → "Paid" ${times(toPaid)}; ` +
-						`notification → painted over ${share.length}: ${times(share)}`
+						`notification → painted over ${share.length}: ${times(share)}; ` +
+						`approve → "Paid" in order: ${toPaid.join(' ')}`
 				);
 				expect(share.length).toBeGreaterThan(pays / 2);
 				expect(p(share, 0.95)).toBeLessThanOrEqual(300);
