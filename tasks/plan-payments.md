@@ -101,9 +101,9 @@ Order: b1 → b2 → b3; b4 can go at any point after b1. Docs with each task: A
 
 ### Checkpoint (b)
 
-- [ ] CI of both repos green; contracts identical.
+- [x] CI of both repos green (ticketmesh `ad2332c`, TicketStudio `61c8309`); contracts identical.
 - [x] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
-- [ ] Measured on the real stack: a lost webhook → "Paid"; Pay → payment page and approve → "Paid" still within (a)'s targets.
+- [x] Measured on the real stack: a lost webhook → "Paid" in 24.5 s; Pay → payment page p95 843 ms and approve → "Paid" p95 874 ms over 30 pays, within (a)'s targets. The test rounded the second one up; it now reads the page's own clock.
 - [x] Docs improved in both repos; review and follow-ups; slice (c) planned in detail with its decisions proposed. The review found that a refund still waiting at the provider is reported as done, and that a cancelled event keeps its payment pages open; both are in slice (c).
 
 ## Slice (c): refunds that wait or fail, and refusals (P5, P6)
