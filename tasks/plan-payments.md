@@ -123,7 +123,7 @@ Order: b1 → b2 → b3; b4 can go at any point after b1. Docs with each task: A
 | Problems says an unfinished refund "keeps being tried on its own", which is not true of a refused one.                                                | The sentence changes; the contract does not (decision 6).                                                                                       |
 | A cancelled event's waiting orders keep their payment pages open until the hold runs out.                                                             | `orders` ends them at once (decision 4). That also gives the e2e that is missing today, a page closed by its order, without waiting 10 minutes. |
 
-### Decisions this slice needs (proposed 2026-12-23, waiting for the owner)
+### Decisions this slice needs (proposed 2026-12-23; all six confirmed by the owner on 2026-12-23)
 
 1. **An order says "Refunded" only when the provider says `succeeded`.** A `pending` refund leaves the payment `refunding` (migration 0005, with the refund's id). `refund.updated` and `refund.failed` move it, and the check for lost webhooks asks about it too: after 60 s, then once an hour, as a refund can take days.
 2. **A refund that fails, before or after it succeeded, is an admin's to fix, and is not retried by us.** `payments` publishes a new message, `payments.payment.refund_failed` v1 (order, payment, amount), read by `reporting` alone, and Problems lists it as an unfinished refund. The owner refunds it from the provider's dashboard; the webhook then settles it and it leaves the list. The buyer's order does not change: it already says the money is on its way.
@@ -134,7 +134,7 @@ Order: b1 → b2 → b3; b4 can go at any point after b1. Docs with each task: A
 
 ### Tasks
 
-- [ ] **c1, the stand-in learns refunds and refusals (ticketmesh, `psp-sandbox`).** Decision 5. Verify: `go test -race`; each new webhook signed and sent again until taken. Size: S.
+- [x] **c1, the stand-in learns refunds and refusals (ticketmesh, `psp-sandbox`), built 2026-12-23.** Decision 5. Verify: `go test -race`; each new webhook signed and sent again until taken. Size: S.
 - [ ] **c2, refunded means refunded (ticketmesh, `payments`).** Decision 1: `refunding`, migration 0005, the two webhooks, the check. Verify: unit tests; on Postgres, 20 copies of a refund's webhook → one message, a webhook that beats our own write, a refund retried after its key was forgotten → one refund; the owner's `make test-payments-it`. Size: M.
 - [ ] **c3, a failed refund and a refused card reach Problems (ticketmesh, `payments` and `reporting`).** Decisions 2 and 3, both messages with schema, example and README. Verify: messages in any order, twice, and after a rebuild leave the same rows; the owner's `make test-payments-it` and `make test-reporting-it`. Size: M.
 - [ ] **c4, a cancelled event stops taking money (ticketmesh, `orders` and e2e).** Decision 4, and the slice's e2e: cancel with a page open → the page is closed; a refund that waits → `refunding`, then `refunded`; one that fails → in Problems; refuse → counted. Verify: the owner's `make test-orders-it` and `make e2e`. Size: M.
