@@ -1,26 +1,26 @@
 # Spec: real payments (F7) with ticketmesh B17
 
-> Status: **approved by the owner on 2026-12-23**, all eleven decisions as proposed. Nothing is built; the plan is in [tasks/plan-payments.md](tasks/plan-payments.md).
+> Status: **approved by the owner on 2026-12-23**, all eleven decisions as proposed. Slice (a) is done (2026-12-23, against the local stand-in); the plan is in [tasks/plan-payments.md](tasks/plan-payments.md).
 
 Phase F7 of [SPEC.md](SPEC.md#capability-map): the hosted payment step in checkout. It needs ticketmesh's phase 17, a real payment gateway behind a provider port.
 
 ## Objective
 
-Today a buyer pays by choosing one of three sample cards, and `payments` decides the outcome from the token (`tok_ok`, `tok_declined`, `tok_flaky`). No provider is involved, so the hard parts of taking money are missing: a buyer who leaves the site to pay, a bank that asks for a second step, a provider that reports by webhook, late, twice or never.
+Before F7 a buyer paid by choosing one of three sample cards, and `payments` decided the outcome from the token (`tok_ok`, `tok_declined`, `tok_flaky`). No provider was involved, so the hard parts of taking money were missing: a buyer who leaves the site to pay, a bank that asks for a second step, a provider that reports by webhook, late, twice or never.
 
 F7 makes the payment real in everything but the money: the buyer pays on the provider's own page, in its test mode, and ticketmesh learns the result from a signed webhook.
 
 Success looks like this:
 
-- [ ] A buyer presses Pay, pays on the provider's page and comes back to an order that says "Paid", with and without JavaScript.
+- [x] A buyer presses Pay, pays on the provider's page and comes back to an order that says "Paid", with and without JavaScript.
 - [ ] A buyer whose bank asks for 3-D Secure completes it there and comes back to a paid order.
-- [ ] A buyer who leaves the provider's page finds the order waiting, with the time left and a way back to pay, until the hold runs out.
+- [x] A buyer who leaves the provider's page finds the order waiting, with the time left and a way back to pay, until the hold runs out.
 - [ ] A payment that lands after the hold ran out is refunded, and the order says so.
 - [ ] A forged, altered or old webhook changes nothing; the same webhook 20 times at once has one effect.
 - [ ] A webhook that never arrives leaves no buyer charged without seats or a refund.
 - [ ] A cancelled event refunds its orders through the provider.
-- [ ] No card number reaches TicketStudio or ticketmesh.
-- [ ] Everything runs locally and in CI with no account, no key and no network.
+- [x] No card number reaches TicketStudio or ticketmesh.
+- [x] Everything runs locally and in CI with no account, no key and no network.
 
 ### User stories (v1)
 

@@ -56,15 +56,55 @@ Order: a1, then a2 → a3 → a4, then a5 → a6. Each leaves both stacks workin
 
 ### Checkpoint (a)
 
+- [x] CI of both repos green; contracts identical.
+- [x] TicketStudio's e2e on both stacks; `make e2e`; axe at 0; budgets recorded.
+- [x] Measured on the real stack: Pay → on the payment page, p95 863 ms (≤ 2 s) and approve → "Paid" on screen, p95 876 ms (≤ 1.5 s). If either misses, waking the relays on commit comes before slice (b).
+- [x] Docs improved in both repos: READMEs en/es, architecture and C4 (`psp-sandbox`, `payments`' route), contracts READMEs, verified-facts.
+- [x] Review, follow-ups, and slice (b) planned in detail with its decisions proposed. The review found the hosted payment missing from Terraform in four places (now in ticketmesh's follow-ups, for slice (d)) and drawings that still paid with a sample card.
+
+## Slice (b): webhooks that repeat, lie or never come (P3, P5; C28)
+
+A buyer is never charged without seats or a refund, whatever the webhook does: 20 copies have one effect, a forged one has none, and one that never comes is found by asking the provider. A payment page stops taking money when its order ends.
+
+### What reading the code changed
+
+| Found                                                                                                              | So                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Twenty webhooks at once already make one payment, and a bad signature is refused, in `payments`' own tests (a3).   | (b) proves both through the gateway and the sidecar, on the real stack, instead of building them.                                                                        |
+| The body limit exists: 1 MiB at the gateway and 256 KB in `payments`, before the signature.                        | Only the rate limit is missing.                                                                                                                                          |
+| The gateway counts a webhook as a write, per IP (10 a second by default), and a provider calls from few addresses. | A busy sale would get 429s and wait for the provider's next try. Webhooks get their own budget, as referral visits have (decision 1).                                    |
+| An abandoned payment stays `pending` for ever, and its page takes money for 31 minutes after the hold.             | It gains an end, `expired`, once the provider says the session is closed (decision 2).                                                                                   |
+| `orders.order.expired` can reach `payments` before the order's own message, or while its session is being opened.  | With no payment yet it is only recorded: the late order message already opens nothing after the hold. With no session yet the buyer never got a link, so it just closes. |
+| The three free Cloud Scheduler jobs are taken; `payments`' runs every 5 minutes.                                   | On GCP the check runs with that tick, inside the 10-minute hold. Every 30 seconds would need a new job and keep an instance awake (decision 4).                          |
+| Compose holds seats for 10 minutes, too long for a test to wait.                                                   | The late payment is tested by giving the seats back and then paying, which takes the same path in the saga (decision 6).                                                 |
+| The referral codes page ships 67.8 KB of a 68 KB budget.                                                           | The Studio's warning is written by the server and adds no JavaScript to speak of; the budget does not move (decision 7).                                                 |
+
+### Decisions this slice needs (**proposed** 2026-12-23, for the owner to confirm)
+
+1. **The webhook has its own rate limit at the gateway,** per IP: 50 a second with a burst of 100, as the visits have (200 and 400 in Compose). A 429 loses nothing: the provider tries again, and the check finds the payment.
+2. **A payment can end as `expired`** (migration 0003), set only when the provider says the session closed unpaid, or when no session was ever opened. It sends no message: the order has already expired. If a paid webhook still arrives for it, the money wins: it becomes `succeeded` and the saga refunds it.
+3. **`payments` closes the session when the order expires.** It starts to read `orders.order.expired` v1, as it is today. If the provider answers that the buyer paid first, `payments` settles the payment as a webhook would, and the saga refunds it as `hold_lapsed`. If the provider is down, the message is retried and then dead-lettered, and the check below still ends the payment.
+4. **The check for lost webhooks:** `payments` asks about sessions still pending after 60 s, every 30 s, the least recently asked first, at most 10 requests a second and 20 s a pass (Stripe's sandbox takes 25 a second). On GCP it runs with the 5-minute tick: $0, and a lost webhook is found while the hold still lasts, unless the buyer paid near its end; then it is refunded. In Compose it is 20 s and 5 s, so a test can wait for it.
+5. **The check never hides a broken webhook:** every settled payment is logged and counted by who found it (`webhook`, `check` or `close`), and the e2e fails if a normal payment was not settled by its webhook.
+6. **`psp-sandbox` learns to lose a webhook:** its page accepts a fourth action, `approve_silently`, that no button shows, so only a test can send it.
+7. **The Studio's warning, on a code's row:** when the code leaves one ticket of any price of the event between 1 and 49 cents, the row says which price and that a card cannot be charged so little. It warns and does not block: two tickets together may pass the minimum.
+8. **No HTTP or message contract changes.**
+
+### Tasks
+
+- [ ] **b1, a session ends with its order (ticketmesh, `payments`).** `read_session` and `close_session` in the port and Stripe's adapter; `expired` and migration 0003; `orders.order.expired` consumed; paid first → settled once. Verify: unit tests against the adapter and `psp-sandbox`; on Postgres, a close racing a webhook 20 times → one `succeeded` and one message, or one `expired` and none; the owner's `make test-payments-it`.
+- [ ] **b2, the check for lost webhooks (ticketmesh).** The worker, its limits, the GCP tick, `settled by`; `approve_silently` in `psp-sandbox`. Verify: unit tests with a fixed clock; two replicas never ask about the same session at once; the owner's `make test-payments-it`.
+- [ ] **b3, the webhook from outside (ticketmesh, `gateway` and e2e).** The webhook's budget; e2e through the gateway: 20 copies at once → one payment and one notification; forged, altered and old ones → 400 and nothing changes; a lost one → paid within 30 s; seats given back and then paid → refunded as `hold_lapsed`. Verify: the owner's `make e2e`.
+- [ ] **b4, what the buyer and the business see (TicketStudio).** The Studio's warning, en/es; e2e on both stacks for a payment that lands without its seats (the order says it is refunded and why) and for the warning, axe at 0. Verify: the owner's `npm run test:e2e`, then `E2E_GATEWAY=real npm run test:e2e`.
+
+Order: b1 → b2 → b3; b4 can go at any point after b1. Docs with each task: ADR 0016, architecture, README en/es, `docs/plan.md`, verified-facts.
+
+### Checkpoint (b)
+
 - [ ] CI of both repos green; contracts identical.
-- [ ] TicketStudio's e2e on both stacks; `make e2e`; axe at 0; budgets recorded.
-- [ ] Measured on the real stack: Pay → on the payment page (≤ 2 s at p95) and approve → "Paid" on screen (≤ 1.5 s at p95). If either misses, waking the relays on commit comes before slice (b).
-- [ ] Docs improved in both repos: READMEs en/es, architecture and C4 (`psp-sandbox`, `payments`' route), contracts READMEs, verified-facts.
-- [ ] Review, follow-ups, and slice (b) planned in detail with its decisions proposed.
-
-## Slice (b), outline: webhooks that repeat, lie or never come (P3, P5; C28)
-
-20 deliveries at once with one effect; the check that asks the provider about sessions with no webhook; closing the session when the order expires, and the race with a buyer who paid first; the webhook's own rate and body limits; the Studio's warning for codes that leave a price from 1 to 49 cents.
+- [ ] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
+- [ ] Measured on the real stack: a lost webhook → "Paid"; Pay → payment page and approve → "Paid" still within (a)'s targets.
+- [ ] Docs improved in both repos; review and follow-ups; slice (c) planned in detail with its decisions proposed.
 
 ## Slice (c), outline: refunds and refusals (P6)
 
@@ -72,7 +112,7 @@ Refunds that stay pending or fail; one retried after its key was forgotten; a ca
 
 ## Slice (d), outline: Stripe's sandbox (P2)
 
-The owner's manual run with test cards, 3-D Secure included; the recorded webhooks as fixtures compared with `psp-sandbox`'s; Terraform for the secrets and the route, planned but not applied.
+The owner's manual run with test cards, 3-D Secure included; the recorded webhooks as fixtures compared with `psp-sandbox`'s; Terraform for the secrets, the gateway's route, the sidecar's policy and the two missing subscriptions (`payments.payment.action_required` for `orders`, `orders.order.expired` for `payments`), planned but not applied.
 
 ## Risks
 
