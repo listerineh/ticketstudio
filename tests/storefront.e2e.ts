@@ -887,6 +887,15 @@ test.describe('b4: holding the pick', () => {
 				});
 				await registerBuyer(page);
 				const buyer = await page.context().newPage();
+				// The page itself notes when it says "Paid": waitFor looks again only every 500 ms after
+				// the first tries, so its own time is rounded up to the next look.
+				await buyer.addInitScript(() => {
+					new MutationObserver((_, observer) => {
+						if (!document.querySelector('h1[data-status="paid"]')) return;
+						observer.disconnect();
+						(window as unknown as { paidAt?: number }).paidAt = Date.now();
+					}).observe(document, { childList: true, subtree: true, attributes: true });
+				});
 				const toPage: number[] = [];
 				const toPaid: number[] = [];
 				const share: number[] = [];
@@ -929,7 +938,11 @@ test.describe('b4: holding the pick', () => {
 					const approved = Date.now();
 					await buyer.getByRole('button', { name: 'Approve' }).click();
 					await buyer.locator('h1[data-status="paid"]').waitFor({ timeout: SETTLE_MS });
-					toPaid.push(Date.now() - approved);
+					const paidAt = await buyer.evaluate(
+						() => (window as unknown as { paidAt?: number }).paidAt
+					);
+					expect(paidAt).toBeGreaterThan(approved);
+					toPaid.push(paidAt! - approved);
 					const t = await page.evaluate(async () => {
 						const w = window as unknown as { paid: Promise<number>; wsAt?: number };
 						const painted = await w.paid;
