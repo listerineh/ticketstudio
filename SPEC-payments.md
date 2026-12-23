@@ -1,6 +1,6 @@
 # Spec: real payments (F7) with ticketmesh B17
 
-> Status: **proposed on 2026-12-23, waiting for the owner's approval.** Nothing is built.
+> Status: **approved by the owner on 2026-12-23**, all eleven decisions as proposed. Nothing is built; the plan is in [tasks/plan-payments.md](tasks/plan-payments.md).
 
 Phase F7 of [SPEC.md](SPEC.md#capability-map): the hosted payment step in checkout. It needs ticketmesh's phase 17, a real payment gateway behind a provider port.
 
@@ -75,7 +75,7 @@ buyer       TicketStudio (BFF)        orders                 payments           
 
 ## Backend contract it needs (ticketmesh B17)
 
-New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26).
+New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26). [The plan](tasks/plan-payments.md) for slice (a) proposes two refinements, waiting for the owner: paying on the provider's page is asked for by name (a `checkout` object) and `payment_required` stays for a request with neither, and the signed webhook comes in slice (a), since no order could be paid without it.
 
 - **C27, an order paid on the provider's page:** `POST /v1/orders` without `paymentToken` and with a total above 0 answers the order in `awaiting_payment`, instead of today's 422 `payment_required`. `GET /v1/orders/{id}` gains an optional `payment: {url, expiresAt}` for its buyer while it waits. C6's list gains `payable: true`, never the link.
 - **C28, the provider's webhook:** `POST /v1/payments/webhooks/stripe`, public, with its own rate limit and a body limit. 400 for a bad or old signature, 200 for an event already seen or one we do not use. It is not a TicketStudio contract: its fixtures live in ticketmesh.
@@ -84,7 +84,7 @@ New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26).
   - `payments.payment.attempt_refused` v1 (order, reason), read by `reporting` for Problems. It never changes an order.
 - **`payments` gets a public route,** so it gains a sidecar locally, as it has on GCP.
 
-## Decisions (proposed 2026-12-23)
+## Decisions (proposed 2026-12-23; all eleven approved by the owner on 2026-12-23)
 
 1. **Stripe, in test mode only.** Its documentation, CLI and test cards cover every case above, and a sandbox may need no account. `payments` refuses to start with a live key and refuses a live event. Real money is out of F7.
 2. **The hosted page, by redirect.** No provider script runs on our pages, which keeps the CSP, the JavaScript budgets and pages without JavaScript as they are. The embedded form would need all three to change.
@@ -164,7 +164,6 @@ class PaymentProvider(Protocol):
 | The webhook endpoint is flooded                     | Its own rate limit and body limit, and the signature is checked before the database.                                                |
 | An anonymous sandbox disappears                     | Nothing depends on it: CI and local runs use the stand-in.                                                                          |
 
-## Open questions for the owner
+## Open questions
 
-1. Are the eleven decisions right as proposed? The ones that change what a buyer sees are 4 (the sample cards go), 7 (totals under 0.50 USD) and 8 (no cancel button).
-2. Is test mode enough, given that neither provider lists Ecuador? A provider that serves Ecuador would be a later adapter; none has been researched yet.
+None. The owner approved the eleven decisions and test mode only on 2026-12-23. A provider that serves Ecuador would be a later adapter; none has been researched yet.

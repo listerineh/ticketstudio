@@ -126,7 +126,7 @@ Each frontend phase lands with the ticketmesh phase it needs, and the whole syst
 - [SPEC-studio.md](SPEC-studio.md) and [tasks/plan-studio.md](tasks/plan-studio.md): phase F3, the Studio, its contract with ticketmesh B11 and B12 (C8–C11) and the slices (a)–(e)
 - [tasks/plan-desktop.md](tasks/plan-desktop.md): the desktop pass, before F6: its decisions (the grid, the shell, the Studio's sidebar, motion and the budgets for it) and slices (a)–(c)
 - [SPEC-admin.md](SPEC-admin.md) and [tasks/plan-admin.md](tasks/plan-admin.md): phase F6, the admin console (businesses, unpublish, cancel with refunds, the audit log, reports), its contract with ticketmesh B13 and B16 (C20–C26) and its slices
-- [SPEC-payments.md](SPEC-payments.md): phase F7, real payments in test mode, on the provider's own page, with ticketmesh B17 (C27–C28); proposed, waiting for approval
+- [SPEC-payments.md](SPEC-payments.md) and [tasks/plan-payments.md](tasks/plan-payments.md): phase F7, real payments in test mode, on the provider's own page, with ticketmesh B17 (C27–C28)
 - [contracts/http](contracts/http): the HTTP and WebSocket contract TicketStudio reads from ticketmesh, as JSON Schema with an example each. They are exported from the zod schemas by `npm run contracts:export`; a test fails when they drift, and the mock is checked against them.
 - [docs/architecture.md](docs/architecture.md): C4 views (containers, the BFF, checkout, the live seat map) and the edge-cache rules
 - [ticketmesh's docs/observability.md](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): follow a request from this app through the backend: the gateway's `X-Trace-Id`, the trace in Jaeger, the Grafana dashboards
