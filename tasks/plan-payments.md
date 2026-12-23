@@ -79,7 +79,7 @@ A buyer is never charged without seats or a refund, whatever the webhook does: 2
 | Compose holds seats for 10 minutes, too long for a test to wait.                                                   | The late payment is tested by giving the seats back and then paying, which takes the same path in the saga (decision 6).                                                 |
 | The referral codes page ships 67.8 KB of a 68 KB budget.                                                           | The Studio's warning is written by the server and adds no JavaScript to speak of; the budget does not move (decision 7).                                                 |
 
-### Decisions this slice needs (**proposed** 2026-12-23, for the owner to confirm)
+### Decisions this slice needs (proposed 2026-12-23; all eight confirmed by the owner on 2026-12-23)
 
 1. **The webhook has its own rate limit at the gateway,** per IP: 50 a second with a burst of 100, as the visits have (200 and 400 in Compose). A 429 loses nothing: the provider tries again, and the check finds the payment.
 2. **A payment can end as `expired`** (migration 0003), set only when the provider says the session closed unpaid, or when no session was ever opened. It sends no message: the order has already expired. If a paid webhook still arrives for it, the money wins: it becomes `succeeded` and the saga refunds it.
