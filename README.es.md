@@ -126,6 +126,7 @@ Cada fase del frontend llega junto con la fase de ticketmesh que necesita, y tod
 - [SPEC-studio.md](SPEC-studio.md) y [tasks/plan-studio.md](tasks/plan-studio.md): la fase F3, el Estudio, su contrato con ticketmesh B11 y B12 (C8–C11) y los slices (a)–(e)
 - [tasks/plan-desktop.md](tasks/plan-desktop.md): la pasada de desktop, antes de F6: sus decisiones (la grilla, el shell, el sidebar del Studio, el movimiento y su presupuesto) y los slices (a)–(c)
 - [SPEC-admin.md](SPEC-admin.md) y [tasks/plan-admin.md](tasks/plan-admin.md): la fase F6, la consola de admin (negocios, despublicar, cancelar con reembolsos, el log de auditoría, reportes), su contrato con ticketmesh B13 y B16 (C20–C26) y sus slices
+- [SPEC-payments.md](SPEC-payments.md): la fase F7, pagos reales en modo de prueba, en la página del proveedor, con ticketmesh B17 (C27–C28); propuesta, pendiente de aprobación
 - [contracts/http](contracts/http): el contrato HTTP y WebSocket que TicketStudio lee de ticketmesh, en JSON Schema con un ejemplo cada uno. Se exportan desde los esquemas zod con `npm run contracts:export`; un test falla si se desincronizan, y el mock se valida contra ellos.
 - [docs/architecture.md](docs/architecture.md): vistas C4 (contenedores, el BFF, el checkout, el mapa en vivo) y las reglas de caché del edge
 - [docs/observability.md de ticketmesh](https://github.com/listerineh/ticketmesh/blob/main/docs/observability.md): seguir una petición de esta app por el backend: el `X-Trace-Id` del gateway, la traza en Jaeger, los dashboards de Grafana
