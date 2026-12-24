@@ -17,6 +17,20 @@ export async function toPaymentPage(page: Page, button: RegExp | string = /^Pay 
 	return page.url();
 }
 
+/**
+ * Approves with an action no button shows and only tests know: the page's form is sent with it.
+ * `approve_silently` loses the webhook; the other two decide what becomes of a later refund.
+ */
+export async function approveWith(
+	page: Page,
+	action: 'approve_silently' | 'approve_refund_waits' | 'approve_refund_fails'
+) {
+	const approve = page.getByRole('button', { name: 'Approve' });
+	await approve.evaluate((button: HTMLButtonElement, value) => (button.value = value), action);
+	await approve.click();
+	await expect(page).toHaveURL(ORDER);
+}
+
 /** From checkout, pays and comes back to the order, which says "Paid" by itself. */
 export async function payOnPage(page: Page, button: RegExp | string = /^Pay /) {
 	await toPaymentPage(page, button);

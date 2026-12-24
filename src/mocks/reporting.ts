@@ -5,7 +5,8 @@
  *
  * - A sale counts on the day it was paid and a refund on the day it was made, in Ecuador's time
  *   zone. A refund counts only when its sale does, whichever came first.
- * - A refund is a problem after 10 minutes. A dead letter leaves the list when an admin retries
+ * - A refund is a problem after 10 minutes, or at once when it failed, until it is made again (F7
+ *   slice c). Every refused card counts, also those tried again on one order. A dead letter leaves the list when an admin retries
  *   it; one that can never be applied comes back as a new one, tried once more.
  *
  * Two dead letters are seeded, one that a retry fixes and one that it does not, as nothing in the
@@ -38,6 +39,8 @@ const paid = new Map<string, Seen>();
 const refundsAsked = new Map<string, Seen & { cause: RefundCause }>();
 const refunded = new Map<string, Seen>();
 const failed = new Map<string, { at: string; reason: FailureReason }>();
+/** Orders whose refund came back to us and nobody has made again. */
+const refundsFailed = new Set<string>();
 
 interface MockLetter {
 	problem: DeadLetterProblem;
@@ -52,7 +55,7 @@ export const DEAD_LETTER_ID = 'f0000000-0000-4000-8000-000000000001';
 export const POISON_LETTER_ID = 'f0000000-0000-4000-8000-000000000002';
 
 export function resetReporting() {
-	for (const log of [paid, refundsAsked, refunded, failed, letters]) log.clear();
+	for (const log of [paid, refundsAsked, refunded, failed, refundsFailed, letters]) log.clear();
 	retries.length = 0;
 	addDeadLetter({
 		id: DEAD_LETTER_ID,
@@ -101,9 +104,13 @@ export const refundAsked = (order: Order, cause: RefundCause) =>
 	once(refundsAsked, order.orderId, { order, at: now(), cause });
 /** `orders.order.refunded`. */
 export const orderRefunded = (order: Order) => once(refunded, order.orderId, { order, at: now() });
-/** `payments.payment.failed`. */
-export const paymentFailed = (orderId: string, reason: FailureReason) =>
-	once(failed, orderId, { at: now(), reason });
+/** `payments.payment.failed`, by its order; `payments.payment.attempt_refused`, by its own id. */
+export const paymentFailed = (id: string, reason: FailureReason) =>
+	once(failed, id, { at: now(), reason });
+/** `payments.payment.refund_failed`. */
+export const refundFailed = (orderId: string) => refundsFailed.add(orderId);
+/** `payments.payment.refunded` after a failure: true when there was one. */
+export const refundMadeAgain = (orderId: string) => refundsFailed.delete(orderId);
 
 const localDay = new Intl.DateTimeFormat('en-CA', {
 	timeZone: REPORT_TIME_ZONE,
@@ -267,7 +274,10 @@ export function problems(limit: number, cursor: string | null): ProblemPage | nu
 	const late = Date.now() - REFUND_LATE_MINUTES * 60_000;
 	const items: ReportProblem[] = [
 		...[...refundsAsked.values()]
-			.filter((r) => !refunded.has(r.order.orderId) && Date.parse(r.at) <= late)
+			.filter(
+				({ order: { orderId }, at }) =>
+					refundsFailed.has(orderId) || (!refunded.has(orderId) && Date.parse(at) <= late)
+			)
 			.map(({ order, at, cause }) => ({
 				kind: 'refund_unfinished' as const,
 				id: order.orderId,

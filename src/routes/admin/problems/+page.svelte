@@ -2,8 +2,8 @@
 	// Problems (F6 slice d, A9): what an admin can act on, newest first, and beside it the payments
 	// refused in the last 7 days, which are a buyer's everyday event and so only counts. A message
 	// has its retry in a disclosure of its own row, a plain form that asks for the reason, so all
-	// of it works without JavaScript and ships none. An unfinished refund has nothing to press:
-	// orders keeps trying it, and the page says so.
+	// of it works without JavaScript and ships none. An unfinished refund has nothing to press: it
+	// waits at the payment provider, or failed there, where only a person can make it again.
 	import type { Href } from '#lib/href.js';
 	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/button/index.js';

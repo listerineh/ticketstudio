@@ -35,11 +35,8 @@ export async function publishNew(page: Page, name: string): Promise<string> {
 	return id;
 }
 
-/**
- * A logged-in buyer holds the first free seat of the event's section and pays it on the
- * provider's page; returns the order's path once it is paid.
- */
-export async function buyOneSeat(buyer: Page, publicHref: string): Promise<string> {
+/** A logged-in buyer holds the first free seat of the event's section and opens checkout. */
+export async function seatToCheckout(buyer: Page, publicHref: string) {
 	await buyer.goto(publicHref);
 	// The plan's link ends in "#section" (it scrolls to the map): the pick goes before it.
 	const sectionLink = await buyer.getByRole('link', { name: /^Section/ }).getAttribute('href');
@@ -56,6 +53,11 @@ export async function buyOneSeat(buyer: Page, publicHref: string): Promise<strin
 		.getByRole('complementary', { name: 'Held for you' })
 		.getByRole('link', { name: 'Pay' })
 		.click();
+}
+
+/** The same, paid on the provider's page; returns the order's path once it is paid. */
+export async function buyOneSeat(buyer: Page, publicHref: string): Promise<string> {
+	await seatToCheckout(buyer, publicHref);
 	await payOnPage(buyer);
 	return new URL(buyer.url()).pathname;
 }

@@ -1,7 +1,14 @@
 import { createRequire } from 'node:module';
 import { type Browser, type Page, expect, test } from '@playwright/test';
 import { registerBuyer } from './accounts.js';
-import { ORDER, PAYMENT_PAGE, SETTLE_MS, leaveUnpaid, toPaymentPage } from './pay-on-page.js';
+import {
+	ORDER,
+	PAYMENT_PAGE,
+	SETTLE_MS,
+	approveWith,
+	leaveUnpaid,
+	toPaymentPage
+} from './pay-on-page.js';
 import { EVENT } from './sample-event.js';
 
 // F7 slice (a), C27: Pay leaves for the provider's page and the buyer comes back to the order.
@@ -100,13 +107,8 @@ test('a webhook is lost: the order still turns to "Paid" by itself, within 30 s'
 	test.setTimeout(60_000);
 	await toCheckout(page);
 	await toPaymentPage(page);
-	// No button loses a webhook: the page's form is sent with the action only tests know.
-	await page
-		.getByRole('button', { name: 'Approve' })
-		.evaluate((button: HTMLButtonElement) => (button.value = 'approve_silently'));
 	const approved = Date.now();
-	await page.getByRole('button', { name: 'Approve' }).click();
-	await expect(page).toHaveURL(ORDER);
+	await approveWith(page, 'approve_silently');
 	await expect(title(page)).not.toHaveText('Paid');
 	await expect(title(page)).toHaveText('Paid', { timeout: 30_000 });
 	console.log(`webhook lost: approve → "Paid" on screen in ${Date.now() - approved} ms`);

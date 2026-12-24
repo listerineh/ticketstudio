@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Order } from '#lib/api/schemas.js';
-import { BUSINESS_ID } from './fixtures.js';
+import type { Order, ProblemPage } from '#lib/api/schemas.js';
+import { resetCatalog } from './catalog.js';
+import { BUSINESS_ID, mockJwt } from './fixtures.js';
 import { GATEWAY } from './handlers.js';
 import { releaseHold, resetHolds } from './holds.js';
 import { mockGateway } from './node.js';
@@ -25,6 +26,7 @@ afterEach(() => {
 	resetNotifier();
 	resetAvailability();
 	resetReferrals();
+	resetCatalog();
 });
 afterAll(async () => {
 	mockGateway.close();
@@ -173,6 +175,77 @@ describe('an order paid on the provider’s page (C27)', () => {
 			status: 'refunded',
 			refund: { cause: 'hold_lapsed', message: null }
 		});
+	});
+});
+
+// F7 slice (c): what ticketmesh does once money is held, comes back or is refused.
+describe('refusals, and refunds that wait or fail', () => {
+	const asAdmin = mockJwt('admin-c5', ['admin'], 900, Date.now(), { email: 'admin@sample.test' });
+	const problems = async () =>
+		(await call('GET', '/v1/admin/reports/problems', asAdmin)).body as ProblemPage;
+	const refunds = async () => (await problems()).items.filter((p) => p.kind !== 'dead_letter');
+	const cancelEvent = async () => {
+		const path = `/v1/admin/events/${MIXED_EVENT_ID}/cancel`;
+		const res = await call('POST', path, asAdmin, { reason: 'The artist is ill.' });
+		expect(res.status).toBe(200);
+	};
+	/** What an admin does in the provider's dashboard, by the provider's own API. */
+	async function refundAgain(url: string) {
+		const session = await fetch(url.replace('/pay/', '/v1/checkout/sessions/'));
+		const { payment_intent } = (await session.json()) as { payment_intent: string };
+		return fetch(`${page.origin}/v1/refunds`, {
+			method: 'POST',
+			body: new URLSearchParams({ payment_intent })
+		});
+	}
+
+	it('counts every refused card, and none on a closed page', async () => {
+		const { url } = await waiting('buyer-1');
+		await press(url, 'refuse');
+		await press(url, 'refuse');
+		await press(url, 'approve');
+		expect((await press(url, 'refuse')).status).toBe(410);
+		expect((await problems()).failedPayments.rows).toMatchObject([
+			{ reason: 'declined', count: 2 }
+		]);
+	});
+
+	it('a cancelled event ends its waiting orders at once and closes their pages', async () => {
+		const { id, url } = await waiting('buyer-1');
+		const heard: unknown[] = [];
+		subscribe('buyer-1', (m) => heard.push(m));
+		await cancelEvent();
+		expect(heard).toMatchObject([{ type: 'notification', notification: { kind: 'expired' } }]);
+		expect(await read('buyer-1', id)).toMatchObject({ status: 'expired', payment: null });
+		expect((await press(url, 'approve')).status).toBe(410);
+	});
+
+	it('a refund the provider holds is not told as done until it is', async () => {
+		const { id, url } = await waiting('buyer-1');
+		await press(url, 'approve_refund_waits');
+		settleOrders();
+		await cancelEvent();
+		settleOrders();
+		expect((await read('buyer-1', id)).status).toBe('refunding');
+		settleOrders();
+		expect((await read('buyer-1', id)).status).toBe('refunded');
+		expect(await refunds()).toEqual([]);
+	});
+
+	it('a refund that fails is listed at once, until it is made again', async () => {
+		const { id, url } = await waiting('buyer-1');
+		await press(url, 'approve_refund_fails');
+		settleOrders();
+		await cancelEvent();
+		settleOrders();
+		expect((await read('buyer-1', id)).status).toBe('refunded');
+		expect(await refunds()).toEqual([]);
+		settleOrders();
+		expect(await refunds()).toMatchObject([{ id, cause: 'event_cancelled' }]);
+		expect((await read('buyer-1', id)).status).toBe('refunded');
+		expect((await refundAgain(url)).status).toBe(200);
+		expect(await refunds()).toEqual([]);
+		expect((await refundAgain(url)).status).toBe(400); // the money goes back once
 	});
 });
 

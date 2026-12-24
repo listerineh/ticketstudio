@@ -23,6 +23,9 @@
  * the buyer gives back does not end it, as on ticketmesh: an approval that lands after that is
  * refunded, as its saga does (`hold_lapsed`).
  *
+ * A refund may wait at the provider or fail after it succeeded (F7 slice c), as the payment page was
+ * asked. A failed one changes nothing for the buyer: Problems lists it until it is made again.
+ *
  * Every outcome is told to `reporting.ts` (C26, F6 slice d), as ticketmesh's messages do.
  */
 import {
@@ -53,8 +56,15 @@ import {
 	orderRefunded,
 	paymentFailed,
 	refundAsked,
+	refundFailed,
+	refundMadeAgain,
 	resetReporting
 } from './reporting.js';
+
+/** What the provider will do with a refund of this payment, when not simply make it. */
+export type RefundCourse = 'waits' | 'fails';
+/** How long it takes to do it, as in ticketmesh's `psp-sandbox`. */
+const REFUND_COURSE_MS = 3000;
 
 interface MockOrder {
 	order: Order;
@@ -68,6 +78,7 @@ interface MockOrder {
 		sessionId: string;
 		open: boolean;
 		approved: boolean;
+		refunds?: RefundCourse;
 		lapse?: ReturnType<typeof setTimeout>;
 	};
 }
@@ -267,11 +278,25 @@ export function paymentSession(id: string): PaymentSession | null {
 	};
 }
 
+/** The card was refused on the page, which stays open. False when it is closed. */
+export function refusePayment(id: string): boolean {
+	if (!paymentSession(id)?.open) return false;
+	paymentFailed(crypto.randomUUID(), 'declined');
+	return true;
+}
+
+/** The refund that failed, made again at the provider. False when there is none to make. */
+export function refundAgain(id: string): boolean {
+	const o = bySession(id);
+	return o !== undefined && refundMadeAgain(o.order.orderId);
+}
+
 /** The buyer approved on the page; the order hears it a moment later. False when it is closed. */
-export function approvePayment(id: string): boolean {
+export function approvePayment(id: string, refunds?: RefundCourse): boolean {
 	const o = bySession(id);
 	if (!o?.checkout || !paymentSession(id)?.open) return false;
 	o.checkout.approved = true;
+	o.checkout.refunds = refunds;
 	clearTimeout(o.checkout.lapse);
 	if (settleMs !== null) o.timer = setTimeout(() => settle(o), settleMs);
 	return true;
@@ -373,18 +398,25 @@ export function listOrders(
 	return { items, nextCursor: mine.length > limit ? cursorOf(items[items.length - 1]) : null };
 }
 
-/** Settles every payment and every refund still pending, now. */
+/** Settles every payment and every refund still pending, now; a refund's course takes one more. */
 export function settleOrders() {
 	for (const o of orders.values()) {
 		settle(o);
-		finishRefund(o);
+		if (o.order.status === 'refunded') refundComesBack(o);
+		else finishRefund(o);
 	}
 }
 
-/** Orders' handling of `catalog.event.cancelled`: every paid order of the event goes back. */
+/**
+ * Orders' handling of `catalog.event.cancelled`: every paid order of the event goes back, and the
+ * ones waiting on the payment page end, so nobody pays for it (their holds are released by now).
+ */
 export function refundEvent(eventId: string) {
-	for (const o of orders.values())
-		if (o.order.eventId === eventId && o.order.status === 'paid') startRefund(o);
+	for (const o of orders.values()) {
+		if (o.order.eventId !== eventId) continue;
+		if (o.order.status === 'paid') startRefund(o);
+		else lapse(o);
+	}
 }
 
 /** `GET /v1/admin/events/{id}/refunds` (C23). */
@@ -412,9 +444,23 @@ function startRefund(o: MockOrder, cause: OrderRefund['cause'] = 'event_cancelle
 function finishRefund(o: MockOrder) {
 	clearTimeout(o.timer);
 	if (o.order.status !== 'refunding') return;
+	if (o.checkout?.refunds === 'waits') {
+		o.checkout.refunds = undefined;
+		if (settleMs !== null) o.timer = setTimeout(() => finishRefund(o), REFUND_COURSE_MS);
+		return;
+	}
 	o.order = { ...o.order, status: 'refunded' };
 	orderRefunded(o.order);
 	tell(o, 'refunded');
+	if (settleMs !== null) o.timer = setTimeout(() => refundComesBack(o), REFUND_COURSE_MS);
+}
+
+/** The bank sends a refund back after it succeeded: the order stays as the buyer was told. */
+function refundComesBack(o: MockOrder) {
+	clearTimeout(o.timer);
+	if (o.checkout?.refunds !== 'fails') return;
+	o.checkout.refunds = undefined;
+	refundFailed(o.order.orderId);
 }
 
 function settle(o: MockOrder) {

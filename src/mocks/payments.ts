@@ -5,10 +5,29 @@
  *
  * Approve sends the buyer back at once and the order settles a moment later, as the provider's
  * webhook does; `?payment=done` on the way back is a hint for the page, never a proof of payment.
+ *
+ * Two actions no button shows, for tests, as on `psp-sandbox` (F7 slice c): a payment whose refund
+ * waits, and one whose refund fails. A failed one is made again through the provider's own API, as
+ * the owner does from its dashboard: `GET /v1/checkout/sessions/{id}`, then `POST /v1/refunds`.
  */
 import { createServer, type IncomingMessage } from 'node:http';
 import { money } from '#lib/format.js';
-import { approvePayment, paymentSession, setPaymentOrigin, type PaymentSession } from './orders.js';
+import {
+	approvePayment,
+	paymentSession,
+	refundAgain,
+	refusePayment,
+	setPaymentOrigin,
+	type PaymentSession,
+	type RefundCourse
+} from './orders.js';
+
+/** The form's actions that pay, and what becomes of their refund. */
+const APPROVALS = new Map<string, RefundCourse | undefined>([
+	['approve', undefined],
+	['approve_refund_waits', 'waits'],
+	['approve_refund_fails', 'fails']
+]);
 
 const WORDS = {
 	en: {
@@ -78,14 +97,14 @@ function html(s: PaymentSession, view: 'pay' | 'refused' | 'bank' | 'closed') {
 	return `<!doctype html><html lang="${s.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>${STYLE}</style></head><body><main><h1>${title}</h1><p>${t.note}</p>${body}</main></body></html>`;
 }
 
-/** The form's one field; anything longer than a few bytes is not this form. */
-async function actionOf(req: IncomingMessage): Promise<string | null> {
+/** One field of a small form; anything longer than a few bytes is not one of ours. */
+async function fieldOf(req: IncomingMessage, name: string): Promise<string | null> {
 	let body = '';
 	for await (const chunk of req) {
 		body += String(chunk);
 		if (body.length > 1000) return null;
 	}
-	return new URLSearchParams(body).get('action');
+	return new URLSearchParams(body).get(name);
 }
 
 export interface PaymentPage {
@@ -105,6 +124,17 @@ export function startPaymentPage(port: number): Promise<PaymentPage> {
 						'referrer-policy': 'no-referrer'
 					})
 					.end(body);
+			const json = (status: number, body: object) =>
+				res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+			const read = /^\/v1\/checkout\/sessions\/([0-9a-f-]{36})$/.exec(req.url ?? '')?.[1];
+			if (read)
+				return paymentSession(read)
+					? json(200, { id: read, payment_intent: read })
+					: json(404, { error: { code: 'resource_missing' } });
+			if (req.method === 'POST' && req.url === '/v1/refunds')
+				return refundAgain((await fieldOf(req, 'payment_intent')) ?? '')
+					? json(200, { object: 'refund', status: 'succeeded' })
+					: json(400, { error: { code: 'charge_already_refunded' } });
 			const id = /^\/pay\/([0-9a-f-]{36})$/.exec(req.url ?? '')?.[1];
 			const session = id ? paymentSession(id) : null;
 			if (!id || !session) return answer(404, 'No such payment.');
@@ -112,12 +142,14 @@ export function startPaymentPage(port: number): Promise<PaymentPage> {
 				return session.open
 					? answer(200, html(session, 'pay'))
 					: answer(410, html(session, 'closed'));
-			const action = await actionOf(req);
-			if (!['approve', 'refuse', 'bank'].includes(action ?? ''))
+			const action = (await fieldOf(req, 'action')) ?? '';
+			if (!APPROVALS.has(action) && action !== 'refuse' && action !== 'bank')
 				return answer(400, 'Unknown action.');
 			if (!session.open) return answer(410, html(session, 'closed'));
-			if (action === 'approve') {
-				if (!approvePayment(id)) return answer(410, html({ ...session, open: false }, 'closed'));
+			if (action === 'refuse') refusePayment(id);
+			if (APPROVALS.has(action)) {
+				if (!approvePayment(id, APPROVALS.get(action)))
+					return answer(410, html({ ...session, open: false }, 'closed'));
 				res.writeHead(303, { location: `${session.returnUrl}?payment=done` }).end();
 				return;
 			}
