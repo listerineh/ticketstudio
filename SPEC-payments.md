@@ -71,7 +71,7 @@ buyer       TicketStudio (BFF)        orders                 payments           
 - **Nothing new decides the order.** `payments.payment.succeeded` confirms the hold as today, and ADR 0007's saga keeps its states.
 - **The hold runs out:** `orders` expires the order as today. `payments` starts to consume `orders.order.expired` and closes the session. If the buyer had already paid, it reports the payment, and the saga refunds it as `hold_lapsed`.
 - **No webhook came:** a worker in `payments` asks the provider about sessions still open after a minute, every 30 seconds. On GCP a scheduled tick runs it, as with the other sweepers.
-- **A refund** goes to the provider with the payment's id as its key. `payments.payment.refunded` goes out only when the provider says it succeeded. One that fails stays `refunding`, which Problems already shows after 10 minutes.
+- **A refund** goes to the provider with the payment's id as its key. `payments.payment.refunded` goes out only when the provider says it succeeded. One the provider holds stays `refunding`, which Problems shows after 10 minutes. One that fails, even after it succeeded, is in Problems at once, until a person makes it again in the provider's dashboard (slice (c), decision 2).
 
 ## Backend contract it needs (ticketmesh B17)
 

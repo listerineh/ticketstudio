@@ -107,7 +107,7 @@ tests/admin.e2e.ts                         A1–A9 on both stacks; tests/desktop
 | Risk                                                        | Mitigation                                                                                                                       |
 | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | A redelivered message refunds an order twice                | Refunds are idempotent by order id in `payments` (as payments are today), and phase 13's integration test redelivers on purpose. |
-| A refund fails and the buyer is never paid back             | The refund stays `refunding`, shows in Problems after 10 minutes (A9), and the saga retries it.                                  |
+| A refund fails and the buyer is never paid back             | It shows in Problems at once (A9), and an admin makes it again at the payment provider (since F7 slice c).                       |
 | An admin cancels the wrong event                            | Decision 4's typed name, the reason, and the audit log.                                                                          |
 | `reporting` can rebuild only what NATS still holds (7 days) | ticketmesh's follow-up from phase 15 (catalog republishes on demand) is needed before phase 16; its plan decides it first.       |
 | Slice (d) is a new service and could stall the phase        | Decision 10: (d) can become its own phase without blocking (a)–(c).                                                              |
