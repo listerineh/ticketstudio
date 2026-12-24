@@ -153,9 +153,54 @@ Order: c1 → c2 → c3 → c4; c5 after c4. Docs with each task: ADR 0016, arch
 
 - That Stripe's hosted page sends `payment_intent.payment_failed` for each refused card: its documentation says when the event occurs, not that this page causes it. Slice (d)'s manual run shows it.
 
-## Slice (d), outline: Stripe's sandbox (P2)
+## Slice (d): Stripe's sandbox (P2)
 
-The owner's manual run with test cards, 3-D Secure included; the recorded webhooks as fixtures compared with `psp-sandbox`'s; Terraform for the secrets, the gateway's route, the sidecar's policy and the two missing subscriptions (`payments.payment.action_required` for `orders`, `orders.order.expired` for `payments`), planned but not applied.
+The code that has only talked to `psp-sandbox` pays, authenticates and refunds against Stripe in test mode. What Stripe really sends becomes the fixtures that keep the stand-in honest, and GCP gets the wiring it lacks, planned and not applied.
+
+### What reading the code and Stripe's documentation changed (2026-12-23)
+
+| Found                                                                                                           | So                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `stripe sandbox create` gives a sandbox with working keys and no account.                                       | The owner can start with no sign-up (decision 1). How long such a sandbox lasts was not found in the documentation. |
+| Every endpoint of a sandbox gets all of its events, and an event about a payment we do not have is a 500.       | One sandbox per environment (decision 1).                                                                           |
+| `stripe listen --forward-to` now ends with an error unless `--events` or `--all-snapshot` says what to forward. | The command names our five events and no others (decision 3).                                                       |
+| A sandbox sends a refused webhook again three times over a few hours, not for three days as in live mode.       | On a laptop the check finds a lost payment long before Stripe tries again.                                          |
+| Compose has `psp-sandbox`'s address and keys written in, and every e2e needs them.                              | Stripe goes in a second Compose file, so no test can reach it by accident (decision 2).                             |
+| `payments` handles one message at a time, sessions and refunds alike, and a sandbox takes 25 requests a second. | Both are measured before anything is changed (decision 6).                                                          |
+| On GCP `payments` has no provider key and does not take tokens.                                                 | Nobody could pay there today: the wiring comes before phase 10's first apply (decision 7).                          |
+
+### Decisions this slice needs (proposed 2026-12-23, waiting for the owner)
+
+1. **A Stripe sandbox for the laptop alone,** created by the owner with the CLI, with or without an account. If GCP is ever applied, it gets its own. The keys go in ticketmesh's untracked `.env`, typed by the owner; nobody pastes them in a chat, a commit or CI.
+2. **`docker-compose.stripe.yml` and `make up-stripe`:** `payments` with Stripe's address, the two keys from the environment, no test tokens, and the check's normal times (60 s and 30 s). It does not start if a key is missing. `make up` and `make e2e` keep `psp-sandbox`. TicketStudio only needs `PAYMENTS_ORIGIN=https://checkout.stripe.com`.
+3. **We listen to five events:** `checkout.session.completed`, `payment_intent.payment_failed`, `refund.created`, `refund.updated` and `refund.failed`.
+4. **The owner's manual run has ten cases,** each with what must be seen in TicketStudio, recorded in verified-facts as manual: paid; 3-D Secure accepted; 3-D Secure failed, then paid; refused, then paid; no funds; left, then continued; the hold ends with the page open; `stripe listen` stopped while paying (the check finds it); a refund that waits; one that fails and is made again in the dashboard. Only Stripe's published test cards, typed on Stripe's page.
+5. **Recorded events become fixtures, cleaned first.** A script keeps the event's envelope and the fields `payments` reads, and drops everything else (name, email, address, links); the owner reads them before the commit. One test feeds them to the webhook; another checks that `psp-sandbox` sends the same fields with the same types.
+6. **Measure, then decide:** ten checkouts at once (target: the last link within the 3 s checkout waits) and twenty refunds of a cancelled event. If the links miss it, `payments` handles up to five messages at once. That would be its own task, asked first.
+7. **Terraform, planned and never applied:** the gateway's `/v1/payments` route; the sidecar's rule for the webhook alone; `payments.payment.action_required` for `orders` and `orders.order.expired` for `payments`; two secrets with no value, which cost nothing. `stripe_enabled` (off by default) makes `payments` read them, after the owner adds their values with `gcloud`. Turned on, about $0.12 a month more, $0.24 in all.
+8. **No HTTP or message contract changes, and no new dependency.** If Stripe behaves unlike the stand-in, the adapter and `psp-sandbox` change together, and the finding goes in ADR 0016.
+
+### Tasks
+
+- [ ] **d1, Stripe on the laptop (ticketmesh).** The second Compose file, `make up-stripe`, and a runbook (`docs/stripe.md`): create the sandbox, where the keys go, `stripe listen`, the ten cases, refunding in full from the dashboard.
+  - Accept: a missing or live key stops it with a clear message; `make e2e` never uses it.
+  - Verify: `docker compose config` with made-up keys; the owner's `make up-stripe`, one payment and its webhook. Size: S.
+- [ ] **d2, the owner's manual run,** with the measurements of decision 6. Results in both repos' verified-facts; what differs from the stand-in becomes a fix here or a follow-up.
+  - Accept: the ten cases seen, or the failed ones written down; whether Stripe's page sends a webhook for each refused card is known. Size: M, most of it the owner's.
+- [ ] **d3, the fixtures (ticketmesh).** The cleaning script, the recorded events, and the two tests of decision 5.
+  - Accept: no name, email, link or key in a fixture; removing a field from `psp-sandbox`'s webhook turns a test red.
+  - Verify: `payments` and `psp-sandbox` tests in the sandbox. Size: M.
+- [ ] **d4, the wiring for GCP (ticketmesh).** Decision 7, with tests on the mock provider: off, there is no key and no secret to pay for; on, both are read; the sidecar opens the webhook's path and nothing else.
+  - Verify: the owner's `make tf-check`. Size: M.
+
+Order: d1 → d2 → d3; d4 can go at any point.
+
+### Checkpoint (d), which closes F7 and phase 17
+
+- [ ] CI of both repos green; contracts identical.
+- [ ] `make e2e` and TicketStudio's e2e on both stacks, unchanged by Stripe; axe at 0; budgets recorded.
+- [ ] The ten manual cases and the measurements recorded; nothing left under "Not verified yet".
+- [ ] Docs improved in both repos; review and follow-ups; what comes after F7 proposed.
 
 ## Risks
 

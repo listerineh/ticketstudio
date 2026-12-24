@@ -104,7 +104,7 @@ New contracts continue after [SPEC-admin.md](SPEC-admin.md) (C20–C26). [The pl
 
 ## Commands
 
-The same as [SPEC.md](SPEC.md). For slice (d), on the owner's laptop only, `stripe listen --forward-to` sends the sandbox's webhooks to the local gateway.
+The same as [SPEC.md](SPEC.md). For slice (d), on the owner's laptop only, `stripe listen --events … --forward-to` sends the sandbox's webhooks to the local gateway.
 
 ## Project structure (additions)
 
