@@ -144,10 +144,10 @@ Order: c1 → c2 → c3 → c4; c5 after c4. Docs with each task: ADR 0016, arch
 
 ### Checkpoint (c)
 
-- [ ] CI of both repos green; contracts identical.
-- [ ] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
-- [ ] Measured on the real stack: 100 paid orders refunded through `psp-sandbox` (budget 30 s, as with tokens), and cancel → an open payment page closed.
-- [ ] Docs improved in both repos; review and follow-ups; slice (d) planned in detail with its decisions proposed.
+- [x] CI of both repos green; contracts identical (ticketmesh `f3f7109`, TicketStudio `3d9da97`).
+- [x] `make e2e`; TicketStudio's e2e on both stacks; axe at 0; budgets recorded.
+- [x] Measured on the real stack: 100 paid orders refunded through `psp-sandbox` (budget 30 s, as with tokens), and cancel → an open payment page closed. 1.13 s and 158 ms.
+- [x] Docs improved in both repos; review and follow-ups; slice (d) planned in detail with its decisions proposed. The review found no fault in what was built, and three things to settle before Stripe is real: a sandbox per environment, refunds sent one at a time, and partial refunds.
 
 ### Not verified yet
 
